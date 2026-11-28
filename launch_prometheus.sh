@@ -10,6 +10,18 @@ export BMAS_HOME="${BMAS_HOME:-$PROMETHEUS_HOME}"
 
 cd "$PROMETHEUS_HOME"
 
+# Load persisted dual-stack / multi-home bind settings if present
+if [ -f "$PROMETHEUS_HOME/network.env" ]; then
+    set -a
+    # shellcheck disable=SC1091
+    source "$PROMETHEUS_HOME/network.env"
+    set +a
+fi
+
+export BMAS_BIND_HOST="${BMAS_BIND_HOST:-${BMAS_HOST:-::}}"
+export BMAS_CONTROLLER_PORT="${BMAS_CONTROLLER_PORT:-5000}"
+export BMAS_ENGINE_PORT="${BMAS_ENGINE_PORT:-8000}"
+
 if [ -x "$PROMETHEUS_HOME/venv/bin/python" ]; then
     PYTHON_BIN="$PROMETHEUS_HOME/venv/bin/python"
 elif [ -x "$PROMETHEUS_HOME/.venv/bin/python" ]; then

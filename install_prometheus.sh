@@ -8,6 +8,8 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 TARGET_DIR="${PROMETHEUS_HOME:-${BMAS_HOME:-/opt/bmas-prometheus}}"
 WHEELS_DIR=""
 CHECK_ONLY=0
+BIND_HOST="${BMAS_BIND_HOST:-::}"
+CONFIGURE_NETWORK=0
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -22,6 +24,14 @@ while [ "$#" -gt 0 ]; do
         --target-dir)
             TARGET_DIR="${2:?Missing argument for --target-dir}"
             shift 2
+            ;;
+        --bind-host)
+            BIND_HOST="${2:?Missing argument for --bind-host}"
+            shift 2
+            ;;
+        --configure-network)
+            CONFIGURE_NETWORK=1
+            shift
             ;;
         *)
             echo "[ERROR] Unknown option: $1" >&2
@@ -94,6 +104,18 @@ for check_path in /home "$TARGET_DIR"; do
     fi
 done
 
+
+echo "--- Multi-Home NIC / VLAN / IPv6 Audit ---"
+echo "Bind Host  : ${BIND_HOST} (dual-stack :: covers all IPv4/IPv6 NICs & VLANs)"
+if command -v ip >/dev/null 2>&1; then
+    ip -br addr show | grep -v '^lo ' | sed 's/^/  NIC: /' || true
+    VLAN_LINES="$(ip -d link show type vlan 2>/dev/null | awk '/^[0-9]+:/{iface=$2} /vlan protocol/{print "  VLAN: " iface " " $0}' || true)"
+    [ -n "$VLAN_LINES" ] && echo "$VLAN_LINES" || echo "  VLAN: none currently configured (use bmas_net_manager.sh to add 802.1Q VLANs)"
+fi
+if [ -f /proc/sys/net/ipv6/conf/all/disable_ipv6 ] && [ "$(cat /proc/sys/net/ipv6/conf/all/disable_ipv6)" = "1" ]; then
+    echo "[WARN] IPv6 is disabled in kernel sysctl; consider --bind-host 0.0.0.0 if IPv6 is intentionally off."
+fi
+
 echo "--- SELinux & fapolicyd Audit ---"
 if command -v getenforce >/dev/null 2>&1; then
     SE_MODE="$(getenforce 2>/dev/null || true)"
@@ -150,6 +172,17 @@ fi
 "$VENV_DIR/bin/python" -m pip install --upgrade pip --no-input "${PIP_OFFLINE_ARGS[@]}"
 if [ -f "$TARGET_DIR/requirements.txt" ]; then
     "$VENV_DIR/bin/pip" install "${PIP_OFFLINE_ARGS[@]}" -r "$TARGET_DIR/requirements.txt"
+fi
+
+cat <<NET_EOF > "$TARGET_DIR/network.env"
+BMAS_BIND_HOST=${BIND_HOST}
+BMAS_CONTROLLER_PORT=${BMAS_CONTROLLER_PORT:-5000}
+BMAS_ENGINE_PORT=${BMAS_ENGINE_PORT:-8000}
+NET_EOF
+echo "[OK] Persisted dual-stack network config to $TARGET_DIR/network.env"
+
+if [ "$CONFIGURE_NETWORK" -eq 1 ] && [ -x "$TARGET_DIR/bmas_net_manager.sh" ]; then
+    "$TARGET_DIR/bmas_net_manager.sh"
 fi
 
 echo "=== Project Prometheus v1.2.0 installed at $TARGET_DIR ==="

@@ -317,9 +317,50 @@ def get_logs():
         return jsonify({"logs": "Log read error."})
 
 
+
+@app.route("/api/network/interfaces", methods=["GET"])
+def get_network_interfaces():
+    """Return multi-homed NICs, 802.1Q VLANs, and IPv4/IPv6 addresses."""
+    import json as _json
+    interfaces = []
+    try:
+        raw = subprocess.check_output(["ip", "-j", "-d", "addr", "show"], text=True, timeout=5)
+        for item in _json.loads(raw):
+            ifname = item.get("ifname", "")
+            if ifname == "lo":
+                continue
+            linkinfo = item.get("linkinfo", {}) or {}
+            info_data = linkinfo.get("info_data", {}) or {}
+            vlan_id = info_data.get("id") if linkinfo.get("info_kind") == "vlan" else None
+            addrs = []
+            for a in item.get("addr_info", []):
+                if a.get("family") in ("inet", "inet6"):
+                    addrs.append({
+                        "family": a.get("family"),
+                        "address": a.get("local"),
+                        "prefixlen": a.get("prefixlen"),
+                        "scope": a.get("scope"),
+                        "dynamic": bool(a.get("dynamic", False)),
+                    })
+            interfaces.append({
+                "ifname": ifname,
+                "state": item.get("operstate", "UNKNOWN"),
+                "vlan_id": vlan_id,
+                "parent": item.get("link"),
+                "addresses": addrs,
+            })
+    except Exception as exc:
+        return jsonify({"error": str(exc), "interfaces": []}), 500
+    return jsonify({
+        "bind_host": os.environ.get("BMAS_BIND_HOST", os.environ.get("BMAS_HOST", "::")),
+        "controller_port": CONTROLLER_PORT,
+        "engine_port": CURRENT_ENGINE_PORT,
+        "interfaces": interfaces,
+    })
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="BMAS Project Prometheus Server")
-    parser.add_argument("--host", default=os.environ.get("BMAS_HOST", "0.0.0.0"), help="Controller bind host")
+    parser.add_argument("--host", default=os.environ.get("BMAS_BIND_HOST", os.environ.get("BMAS_HOST", "::")), help="Controller bind host (default: :: dual-stack all NICs/VLANs)")
     parser.add_argument("--port", type=int, default=int(os.environ.get("BMAS_CONTROLLER_PORT", "5000")), help="Web Controller TCP port (default: 5000)")
     parser.add_argument("--engine-port", type=int, default=int(os.environ.get("BMAS_ENGINE_PORT", "8000")), help="Inference Engine TCP port (default: 8000)")
     args = parser.parse_args()
@@ -327,5 +368,6 @@ if __name__ == "__main__":
     CONTROLLER_PORT = args.port
     CURRENT_ENGINE_PORT = args.engine_port
 
-    print(f"[BMAS-PROMETHEUS] Starting C-Extension Controller v1.2.0 on http://{args.host}:{CONTROLLER_PORT} (Engine Port :{CURRENT_ENGINE_PORT})")
+    display_host = f"[{args.host}]" if ":" in args.host and not args.host.startswith("[") else args.host
+    print(f"[BMAS-PROMETHEUS] Starting C-Extension Controller v1.2.0 on http://{display_host}:{CONTROLLER_PORT} (Engine Port :{CURRENT_ENGINE_PORT})")
     app.run(host=args.host, port=CONTROLLER_PORT, threaded=True)
