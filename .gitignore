@@ -17,3 +17,5 @@ dist/
 # Protect Raw Cython Source from Public Repo
 src_cython/
 setup.py
+issued_licenses/
+issue_license.py
