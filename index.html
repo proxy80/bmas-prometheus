@@ -1216,5 +1216,118 @@
 })();
 </script>
 
+
+<!-- BMAS Multi-Home NIC / 802.1Q VLAN / IPv6 / DHCP Live Telemetry Drawer -->
+<style>
+  #bmas-net-toggle {
+    position: fixed; bottom: 14px; right: 14px; z-index: 9998;
+    background: #0d1117; color: #58a6ff; border: 1px solid #30363d;
+    border-radius: 6px; padding: 7px 12px; font-family: monospace; font-size: 12px;
+    cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+  }
+  #bmas-net-toggle:hover { border-color: #58a6ff; }
+  #bmas-net-drawer {
+    display: none; position: fixed; bottom: 54px; right: 14px; z-index: 9999;
+    width: 680px; max-width: 94vw; max-height: 55vh; overflow-y: auto;
+    background: #0d1117; color: #c9d1d9; border: 1px solid #30363d;
+    border-radius: 8px; padding: 14px; font-family: monospace; font-size: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+  }
+  #bmas-net-drawer table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  #bmas-net-drawer th, #bmas-net-drawer td {
+    text-align: left; padding: 6px 8px; border-bottom: 1px solid #21262d; vertical-align: top;
+  }
+  #bmas-net-drawer th { color: #8b949e; font-size: 11px; text-transform: uppercase; }
+  .bmas-badge {
+    display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: bold;
+  }
+  .bmas-up { background: rgba(63,185,80,0.18); color: #3fb950; border: 1px solid #3fb950; }
+  .bmas-down { background: rgba(248,81,73,0.15); color: #f85149; border: 1px solid #f85149; }
+  .bmas-vlan { background: rgba(88,166,255,0.18); color: #58a6ff; border: 1px solid #58a6ff; }
+  .bmas-dhcp { background: rgba(227,179,65,0.18); color: #e3b341; border: 1px solid #e3b341; }
+  .bmas-static { background: rgba(139,148,158,0.18); color: #c9d1d9; border: 1px solid #30363d; }
+</style>
+
+<button id="bmas-net-toggle" onclick="toggleBmasNetDrawer()">NET: Loading...</button>
+
+<div id="bmas-net-drawer">
+  <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #30363d; padding-bottom:8px;">
+    <div>
+      <strong style="color:#58a6ff;">MULTI-HOME NETWORKS / 802.1Q VLANs / IPv6</strong>
+      <div id="bmas-net-bind" style="color:#8b949e; font-size:11px; margin-top:2px;">Bind: ::</div>
+    </div>
+    <div>
+      <button onclick="pollBmasNetworks()" style="background:#161b22;color:#c9d1d9;border:1px solid #30363d;border-radius:4px;padding:4px 8px;cursor:pointer;font-family:monospace;">Refresh</button>
+      <button onclick="toggleBmasNetDrawer()" style="background:#161b22;color:#f85149;border:1px solid #30363d;border-radius:4px;padding:4px 8px;cursor:pointer;font-family:monospace;margin-left:4px;">X</button>
+    </div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Interface</th>
+        <th>State</th>
+        <th>VLAN</th>
+        <th>IPv4 / IPv6 Subnets &amp; Mode</th>
+      </tr>
+    </thead>
+    <tbody id="bmas-net-tbody">
+      <tr><td colspan="4" style="color:#8b949e;">Polling /api/network/interfaces...</td></tr>
+    </tbody>
+  </table>
+  <div style="margin-top:8px; color:#8b949e; font-size:11px;">
+    Add/remove VLANs or toggle DHCP anytime via console: <code>sudo /opt/bmas-prometheus/bmas_net_manager.sh</code> (auto-refreshes every 5s).
+  </div>
+</div>
+
+<script>
+  function toggleBmasNetDrawer() {
+    const el = document.getElementById('bmas-net-drawer');
+    el.style.display = (el.style.display === 'block') ? 'none' : 'block';
+    if (el.style.display === 'block') pollBmasNetworks();
+  }
+  async function pollBmasNetworks() {
+    try {
+      const res = await fetch('/api/network/interfaces');
+      const data = await res.json();
+      const ifaces = data.interfaces || [];
+      const vlanCount = ifaces.filter(i => i.vlan_id !== null && i.vlan_id !== undefined).length;
+      document.getElementById('bmas-net-toggle').innerText =
+        `NET: ${ifaces.length} NICs | ${vlanCount} VLANs (${data.bind_host || '::'})`;
+      document.getElementById('bmas-net-bind').innerText =
+        `Bind Host: ${data.bind_host || '::'} | Controller :${data.controller_port || 5000} | Engine :${data.engine_port || 8000}`;
+
+      const tbody = document.getElementById('bmas-net-tbody');
+      if (!ifaces.length) {
+        tbody.innerHTML = '<tr><td colspan="4" style="color:#8b949e;">No non-loopback interfaces detected.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = ifaces.map(i => {
+        const stCls = (i.state === 'UP') ? 'bmas-up' : 'bmas-down';
+        const vlanHtml = (i.vlan_id !== null && i.vlan_id !== undefined)
+          ? `<span class="bmas-badge bmas-vlan">VLAN ${i.vlan_id}</span>${i.parent ? '<div style="color:#8b949e;font-size:10px;">@ ' + i.parent + '</div>' : ''}`
+          : '<span style="color:#8b949e;">Native</span>';
+        const addrsHtml = (i.addresses && i.addresses.length)
+          ? i.addresses.map(a => {
+              const modeCls = a.dynamic ? 'bmas-dhcp' : 'bmas-static';
+              const modeLbl = a.dynamic ? 'DHCP' : 'STATIC';
+              const fam = a.family === 'inet6' ? 'IPv6' : 'IPv4';
+              return `<div style="margin-bottom:3px;"><span style="color:#8b949e;">${fam}</span> ${a.address}/${a.prefixlen} <span class="bmas-badge ${modeCls}">${modeLbl}</span></div>`;
+            }).join('')
+          : '<span style="color:#8b949e;">No IP assigned</span>';
+        return `<tr>
+          <td><strong>${i.ifname}</strong></td>
+          <td><span class="bmas-badge ${stCls}">${i.state}</span></td>
+          <td>${vlanHtml}</td>
+          <td>${addrsHtml}</td>
+        </tr>`;
+      }).join('');
+    } catch (e) {
+      document.getElementById('bmas-net-toggle').innerText = 'NET: Offline';
+    }
+  }
+  pollBmasNetworks();
+  setInterval(pollBmasNetworks, 5000);
+</script>
+
 </body>
 </html>

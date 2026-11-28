@@ -92,3 +92,40 @@ Project Prometheus core orchestration and telemetry routines are compiled into a
 * **RHEL 9 / Rocky 9 & `glibc 2.34` Compatibility:** RHEL 9 and Rocky Linux 9 ship with `glibc 2.34`. Pre-built `.so` shared libraries must be built against a compatible `glibc` baseline (`<= 2.34` when targeting RHEL 9 / Rocky 9) or compiled directly on the target host via `setup.py` / Cython.
 * **SELinux `Enforcing` & `fapolicyd` Allowlisting:** On STIG-hardened hosts running SELinux in `Enforcing` mode or `fapolicyd` application allowlisting, default policies may block execution from custom directories. Label `/opt/bmas-prometheus` with `semanage fcontext` / `restorecon`, configure required booleans via `setsebool -P`, and register trusted paths/binaries with `fapolicyd-cli`.
 * **`systemd` Service Sandboxing (No `root` / No `chroot`):** Run Project Prometheus under a dedicated non-privileged service account using a `systemd` unit hardened with `User=`/`Group=`, `NoNewPrivileges=yes`, `ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`, `PrivateDevices=yes`, and explicit `ReadWritePaths=` scoped only to required state/log/license paths—without running as `root` or relying on legacy `chroot` jails.
+
+## Multi-Home NIC, 802.1Q VLAN, IPv6 & DHCP Administration
+
+Project Prometheus v1.2.0 supports dual-stack IPv6/IPv4 (`::`) across multi-homed servers with multiple NICs and 802.1Q VLANs. To preserve non-root `systemd` / DISA STIG sandboxing, privileged host network changes (adding VLANs, toggling DHCP) are performed via the console admin utility, while live interface/VLAN/subnet visibility and runtime port adjustments are available directly in the Web UI.
+
+### 1. Install-Time Network Setup (Console)
+* **Default Dual-Stack Install:** Binds to `::` (IPv6 + IPv4 across all NICs and VLANs) and writes `$PROMETHEUS_HOME/network.env`:
+```bash
+sudo ./install_prometheus.sh
+```
+* **Pin to a Specific Management NIC/VLAN IP:**
+```bash
+sudo ./install_prometheus.sh --bind-host 10.20.30.10
+# or IPv6:
+sudo ./install_prometheus.sh --bind-host fd00:20:30::10
+```
+* **Interactive VLAN & DHCP Setup During Install:**
+```bash
+sudo ./install_prometheus.sh --configure-network
+```
+
+### 2. Post-Install VLAN, IPv6 & DHCP Management (Console)
+Run the idempotent network manager anytime after installation (auto-detects **NetworkManager / `nmcli`** on RHEL 9 / Rocky 9 and **Netplan** on Ubuntu):
+```bash
+sudo /opt/bmas-prometheus/bmas_net_manager.sh
+```
+From the menu, administrators can:
+1. **Add 802.1Q VLAN Interface:** Select a physical parent NIC, enter a VLAN ID (`1-4094`), and choose `dhcp`, `static`, or `disabled` independently for IPv4 and IPv6.
+2. **Remove BMAS-Managed VLAN Interface:** Cleanly delete previously added VLANs.
+3. **Update Bind Host & Ports:** Switch between `::` (all NICs/VLANs), `0.0.0.0` (IPv4 only), or a specific management IP in `network.env`.
+4. **Audit Active Interfaces:** Run `./bmas_net_manager.sh --status` (no root required) to inspect all NICs, VLANs, and IPv4/IPv6 addresses.
+
+### 3. Live Web UI & API Visibility
+* **Live Multi-Home & VLAN Drawer:** Click the **NET: X NICs | Y VLANs** button in the bottom-right corner of the Web UI to view all active NICs, 802.1Q VLAN IDs, IPv4/IPv6 CIDR subnets, and `DHCP` vs `STATIC` status. Newly added VLANs and DHCP leases appear automatically every 5 seconds without restarting Prometheus.
+* **Accessing over IPv6:** Wrap IPv6 addresses in brackets—e.g. `http://[fd00:20:30::10]:5000`.
+* **Live Engine Port Switching:** Update the **Engine Port** field in the Web UI Environment Status panel without restarting the controller.
+* **REST Telemetry Endpoint:** Query `GET /api/network/interfaces` for live JSON status of all host NICs, VLANs, subnets, and DHCP flags.
