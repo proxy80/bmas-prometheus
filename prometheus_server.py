@@ -199,6 +199,7 @@ def scan_source():
         full_path = os.path.join(path, item)
         if os.path.isdir(full_path) and not item.startswith("."):
             meta = inspect_model_directory(full_path, shm_total_gb)
+            meta = _enrich_model_autofix(meta, path)
             models.append(meta)
     return jsonify({"models": models, "shm_total_gb": shm_total_gb})
 
@@ -280,7 +281,19 @@ def launch_engine():
     if not meta.get("ready_for_coli", True):
         return jsonify({"error": f"Cannot boot {model_name} in Colibrì: {meta.get('hint')}"}), 400
 
-    res = launch_detached_coli(target_path, mode_label="RAM Mapped /dev/shm", engine_port=CURRENT_ENGINE_PORT)
+    ggufs_in_ram = sorted(_glob.glob(os.path.join(target_path, "*.gguf")))
+    if ggufs_in_ram:
+        llama_bin = _find_llama_server()
+        if not llama_bin:
+            return jsonify({"error": "llama-server not installed."}), 400
+        subprocess.Popen(
+            [llama_bin, "-m", ggufs_in_ram[0], "--host", "::", "--port", str(CURRENT_ENGINE_PORT), "-ngl", "99", "-c", "4096"],
+            stdout=open("/tmp/colibri.log", "a"),
+            stderr=subprocess.STDOUT,
+        )
+        res = {"status": f"Booted GGUF from RAM (/dev/shm): {os.path.basename(ggufs_in_ram[0])} on :{CURRENT_ENGINE_PORT}"}
+    else:
+        res = launch_detached_coli(target_path, mode_label="RAM Mapped /dev/shm", engine_port=CURRENT_ENGINE_PORT)
     if "error" in res:
         return jsonify(res), 400
     return jsonify(res)
@@ -357,6 +370,251 @@ def get_network_interfaces():
         "engine_port": CURRENT_ENGINE_PORT,
         "interfaces": interfaces,
     })
+
+# ==============================================================================
+# BMAS AUTO-FIX WIZARD & GGUF RUNTIME BRIDGE
+# ==============================================================================
+import shutil as _shutil
+import glob as _glob
+
+_AUTOFIX_STATE = {"running": False, "status": "idle", "message": "", "pid": None}
+
+def _find_llama_server():
+    candidates = [
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "bin", "llama-server"),
+        "/opt/bmas-prometheus/bin/llama-server",
+        os.path.expanduser("~/llama.cpp/build/bin/llama-server"),
+        _shutil.which("llama-server") or "",
+    ]
+    for c in candidates:
+        if c and os.path.isfile(c) and os.access(c, os.X_OK):
+            return c
+    return None
+
+def _enrich_model_autofix(meta, parent_dir):
+    badge = str(meta.get("badge", "")).upper()
+    meta["runtime"] = "colibri"
+    meta["fixable"] = False
+    meta["fix_type"] = ""
+    meta["fix_reason"] = ""
+
+    if "GGUF" in badge:
+        llama_bin = _find_llama_server()
+        if llama_bin:
+            meta["badge"] = "GGUF READY"
+            meta["badge_color"] = "success"
+            meta["ready_for_coli"] = True
+            meta["runtime"] = "llama.cpp"
+            meta["hint"] = f"GGUF runtime ready ({llama_bin}). Click Direct Run to boot on Engine Port."
+        else:
+            meta["fixable"] = True
+            meta["fix_type"] = "install_llama_cpp"
+            meta["fix_reason"] = (
+                "GGUF runtime (llama-server) is not installed. "
+                "Prometheus can build llama-server with CUDA support into ./bin/llama-server and automatically rescan."
+            )
+    elif "QUANT" in badge:
+        meta["fixable"] = True
+        meta["fix_type"] = "quant_convert_info"
+        siblings = [
+            d for d in os.listdir(parent_dir)
+            if os.path.isdir(os.path.join(parent_dir, d)) and ("i4" in d.lower() or "i8" in d.lower())
+        ]
+        sib_note = f" Already-converted Colibri models found: {', '.join(siblings)}." if siblings else ""
+        meta["fix_reason"] = (
+            "Raw Hugging Face weights must be quantized to Colibri INT4/INT8 format before Direct Run." + sib_note
+        )
+    return meta
+
+
+@app.route("/api/model/autofix", methods=["POST"])
+def api_model_autofix():
+    data = request.json or {}
+    fix_type = data.get("fix_type", "").strip()
+
+    if fix_type == "install_llama_cpp":
+        if _AUTOFIX_STATE["running"]:
+            return jsonify({"ok": True, "status": "running", "message": "llama-server build is already in progress."})
+        if _find_llama_server():
+            return jsonify({"ok": True, "status": "done", "message": "llama-server is already installed."})
+
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        bin_dir = os.path.join(base_dir, "bin")
+        build_dir = os.path.join(base_dir, ".llama_build")
+        os.makedirs(bin_dir, exist_ok=True)
+
+        cmd = (
+            f"set -e; "
+            f"echo '[AUTOFIX] Starting llama.cpp CUDA build for GGUF support...' >> /tmp/colibri.log; "
+            f"if [ ! -d '{build_dir}' ]; then git clone --depth 1 https://github.com/ggml-org/llama.cpp.git '{build_dir}' >> /tmp/colibri.log 2>&1; fi; "
+            f"cmake -S '{build_dir}' -B '{build_dir}/build' -DGGML_CUDA=ON -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_TESTS=OFF >> /tmp/colibri.log 2>&1; "
+            f"cmake --build '{build_dir}/build' --target llama-server -j$(nproc) >> /tmp/colibri.log 2>&1; "
+            f"cp -f '{build_dir}/build/bin/llama-server' '{bin_dir}/llama-server'; "
+            f"chmod +x '{bin_dir}/llama-server'; "
+            f"echo '[AUTOFIX] COMPLETE: llama-server installed at {bin_dir}/llama-server' >> /tmp/colibri.log"
+        )
+        proc = subprocess.Popen(["/bin/bash", "-lc", cmd])
+        _AUTOFIX_STATE.update({"running": True, "status": "running", "pid": proc.pid, "message": "Building llama-server with CUDA (watch Engine Stream logs)..."})
+
+        def _watch(p):
+            rc = p.wait()
+            _AUTOFIX_STATE["running"] = False
+            if rc == 0 and _find_llama_server():
+                _AUTOFIX_STATE["status"] = "done"
+                _AUTOFIX_STATE["message"] = "llama-server installed successfully. Rescanning models..."
+            else:
+                _AUTOFIX_STATE["status"] = "error"
+                _AUTOFIX_STATE["message"] = f"Build exited with code {rc}. Check /tmp/colibri.log for details."
+
+        import threading as _th
+        _th.Thread(target=_watch, args=(proc,), daemon=True).start()
+        return jsonify({"ok": True, "status": "running", "message": _AUTOFIX_STATE["message"]})
+
+    if fix_type == "quant_convert_info":
+        model_path = data.get("model_path", "").strip()
+        if not model_path or not os.path.isdir(model_path):
+            return jsonify({"ok": False, "status": "error", "message": f"Invalid model directory: {model_path}"}), 400
+        if _AUTOFIX_STATE["running"]:
+            return jsonify({"ok": True, "status": "running", "message": "Another Auto-Fix job is already running."})
+
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        build_dir = os.path.join(base_dir, ".llama_build")
+        converter = os.path.join(build_dir, "convert_hf_to_gguf.py")
+        model_name = os.path.basename(model_path.rstrip("/"))
+        out_gguf = os.path.join(model_path, f"{model_name}-Q8_0.gguf")
+
+        # Self-healing pre-flight + conversion script
+        helper_script = os.path.join(base_dir, ".bmas_smart_quant.py")
+        import sys as _sys
+        with open(helper_script, "w", encoding="utf-8") as _hf:
+            _hf.write(r"""
+import json, os, shutil, subprocess, sys
+from pathlib import Path
+
+model_dir = Path(sys.argv[1])
+converter = Path(sys.argv[2])
+out_gguf = Path(sys.argv[3])
+
+def log(msg):
+    print(f"[AUTOFIX] {msg}", flush=True)
+
+log(f"Auditing checkpoint: {model_dir.name}")
+
+# 1. Check config.json & tokenizer files
+cfg_path = model_dir / "config.json"
+if not cfg_path.is_file():
+    log("FAIL: config.json is missing. This directory is not a complete Hugging Face checkpoint.")
+    sys.exit(2)
+
+has_tok = any((model_dir / f).is_file() for f in ("tokenizer.json", "tokenizer.model", "vocab.json"))
+if not has_tok:
+    log("FAIL: Missing tokenizer files (tokenizer.json / vocab.json / tokenizer.model). Resume the full HF download via /mnt/ssd/fetch_models.sh.")
+    sys.exit(3)
+
+# 2. Check safetensors index & shard integrity
+idx_path = model_dir / "model.safetensors.index.json"
+missing_shards = []
+corrupt_shards = []
+if idx_path.is_file():
+    try:
+        idx_data = json.loads(idx_path.read_text(encoding="utf-8"))
+        shards = sorted(set(idx_data.get("weight_map", {}).values()))
+        log(f"Manifest lists {len(shards)} safetensors shard(s). Verifying on disk...")
+        for s in shards:
+            sp = model_dir / s
+            if not sp.is_file():
+                missing_shards.append(s)
+            elif sp.stat().st_size < 1024 * 1024:
+                corrupt_shards.append(s)
+    except Exception as e:
+        log(f"WARN: Could not parse model.safetensors.index.json: {e}")
+
+if missing_shards or corrupt_shards:
+    log(f"INCOMPLETE CHECKPOINT: {len(missing_shards)} missing shard(s), {len(corrupt_shards)} truncated/LFS-pointer shard(s).")
+    if missing_shards:
+        log(f"Example missing shard: {missing_shards[0]}")
+    free_gb = shutil.disk_usage(model_dir).free / (1024 ** 3)
+    log(f"Free space on target drive: {free_gb:.1f} GiB.")
+    log("REMEDIATION: Resume the full download using /mnt/ssd/fetch_models.sh (or use your already-converted Colibri model directory).")
+    sys.exit(3)
+
+# 3. Auto-install missing Python converter dependencies
+for pkg in ("gguf", "sentencepiece", "protobuf", "tiktoken"):
+    rc = subprocess.run([sys.executable, "-c", f"import {pkg}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+    if rc != 0:
+        log(f"Installing missing Python dependency: {pkg}...")
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", pkg], check=False)
+
+# 4. Verify converter exists and run conversion
+if not converter.is_file():
+    log(f"FAIL: {converter} not found. Run GGUF llama-server build first.")
+    sys.exit(4)
+
+log(f"All shards verified. Converting {model_dir.name} -> {out_gguf.name} (Q8_0)...")
+rc = subprocess.run([sys.executable, str(converter), str(model_dir), "--outfile", str(out_gguf), "--outtype", "q8_0"]).returncode
+if rc != 0:
+    log(f"FAIL: Converter exited with code {rc}. Model architecture may require a newer llama.cpp or native Colibri quantizer.")
+    sys.exit(rc)
+
+log(f"COMPLETE: Successfully created {out_gguf}")
+""")
+
+        proc = subprocess.Popen(
+            [_sys.executable, helper_script, model_path, converter, out_gguf],
+            stdout=open("/tmp/colibri.log", "a"),
+            stderr=subprocess.STDOUT,
+        )
+        _AUTOFIX_STATE.update({
+            "running": True,
+            "status": "running",
+            "pid": proc.pid,
+            "message": f"Auditing & converting {model_name} (watch Colibrì Engine Stream)..."
+        })
+
+        def _watch_quant(p, name):
+            rc = p.wait()
+            _AUTOFIX_STATE["running"] = False
+            if rc == 0:
+                _AUTOFIX_STATE["status"] = "done"
+                _AUTOFIX_STATE["message"] = f"{name} converted successfully. Rescanning models..."
+            elif rc == 3:
+                _AUTOFIX_STATE["status"] = "error"
+                _AUTOFIX_STATE["message"] = f"{name} has missing/incomplete shards. See Colibrì Engine Stream for remediation."
+            else:
+                _AUTOFIX_STATE["status"] = "error"
+                _AUTOFIX_STATE["message"] = f"Audit/conversion stopped (exit {rc}). Check Colibrì Engine Stream logs."
+
+        import threading as _th
+        _th.Thread(target=_watch_quant, args=(proc, model_name), daemon=True).start()
+        return jsonify({"ok": True, "status": "running", "message": _AUTOFIX_STATE["message"]})
+
+    return jsonify({"ok": False, "status": "info", "message": "Unknown fix_type requested."})
+
+
+@app.route("/api/model/autofix/status", methods=["GET"])
+def api_model_autofix_status():
+    return jsonify(_AUTOFIX_STATE)
+
+
+@app.route("/api/launch_gguf", methods=["POST"])
+def api_launch_gguf():
+    data = request.json or {}
+    model_dir = data.get("path", "").strip()
+    llama_bin = _find_llama_server()
+    if not llama_bin:
+        return jsonify({"error": "llama-server not installed. Click Fix & Rescan first."}), 400
+    ggufs = sorted(_glob.glob(os.path.join(model_dir, "*.gguf")))
+    if not ggufs:
+        return jsonify({"error": f"No .gguf file found in {model_dir}"}), 400
+    model_file = ggufs[0]
+    port = str(CURRENT_ENGINE_PORT)
+    subprocess.Popen(
+        [llama_bin, "-m", model_file, "--host", "::", "--port", port, "-ngl", "99", "-c", "4096"],
+        stdout=open("/tmp/colibri.log", "a"),
+        stderr=subprocess.STDOUT,
+    )
+    return jsonify({"ok": True, "message": f"Launched GGUF {os.path.basename(model_file)} on port :{port}"})
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="BMAS Project Prometheus Server")

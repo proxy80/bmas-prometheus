@@ -779,7 +779,14 @@
                 const tbody = document.getElementById('source-models-body');
                 if (data.error) { logToConsole(`[ERROR] ${data.error}`); tbody.innerHTML = `<tr><td colspan="4" style="color:var(--bmas-danger);">${data.error}</td></tr>`; return; }
                 logToConsole(`[SCAN] Found ${data.models.length} model directories.`);
-                tbody.innerHTML = data.models.map(m => `<tr title="${m.hint}"><td style="color:var(--bmas-accent); font-weight:600;">${m.name}</td><td>${m.size}</td><td><span class="status-badge ${m.badge_color}">${m.badge}</span></td><td style="text-align:right; white-space:nowrap;"><button class="small" ${(m.ready_for_coli && m.fits_shm) ? '' : 'disabled'} onclick="startTransfer('${m.path}')" title="${m.hint}">Load to RAM</button> <button class="warning small" ${m.ready_for_coli ? '' : 'disabled'} onclick="launchDirect('${m.path}')" title="${m.hint}">Direct Run</button></td></tr>`).join('');
+                tbody.innerHTML = data.models.map(m => {
+                    const isGguf = (m.runtime === 'llama.cpp');
+                    const runFn = isGguf ? `launchGguf('${m.path}')` : `launchDirect('${m.path}')`;
+                    const fixBtn = m.fixable
+                        ? `<button class="accent small" onclick="openAutofixWizard('${m.name}', '${m.fix_type}', '${(m.fix_reason || '').replace(/'/g, '')}', '${m.path}')" style="margin-right:4px;">Fix &amp; Rescan</button>`
+                        : '';
+                    return `<tr title="${m.hint}"><td style="color:var(--bmas-accent); font-weight:600;">${m.name}</td><td>${m.size}</td><td><span class="status-badge ${m.badge_color}">${m.badge}</span></td><td style="text-align:right; white-space:nowrap;">${fixBtn}<button class="small" ${(m.ready_for_coli && m.fits_shm) ? '' : 'disabled'} onclick="startTransfer('${m.path}')" title="${m.hint}">Load to RAM</button> <button class="warning small" ${m.ready_for_coli ? '' : 'disabled'} onclick="${runFn}" title="${m.hint}">Direct Run</button></td></tr>`;
+                }).join('');
             });
         }
         function startTransfer(fullPath) {
@@ -1327,6 +1334,376 @@
   }
   pollBmasNetworks();
   setInterval(pollBmasNetworks, 5000);
+</script>
+
+
+<!-- BMAS Auto-Fix & Rescan Wizard Modal -->
+<div id="bmas-autofix-modal" style="display:none; position:fixed; inset:0; z-index:10000; background:transparent; pointer-events:none;">
+  <div id="bmas-autofix-card" style="pointer-events:auto; position:fixed; top:22%; left:50%; transform:translateX(-50%); background:#0d1117; color:#c9d1d9; border:1px solid #58a6ff; border-radius:8px; width:520px; max-width:92vw; padding:18px; font-family:monospace; box-shadow:0 14px 38px rgba(0,0,0,0.85);">
+    <div id="bmas-autofix-drag-handle" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #30363d; padding-bottom:8px; cursor:move; user-select:none;" title="Drag to move anywhere on screen">
+      <strong style="color:#58a6ff;">&#x2630; BMAS AUTO-FIX &amp; RESCAN WIZARD</strong>
+      <button onclick="closeAutofixWizard()" style="background:#161b22;color:#f85149;border:1px solid #30363d;border-radius:4px;padding:2px 8px;cursor:pointer;">X</button>
+    </div>
+    <div id="bmas-autofix-body" style="margin:14px 0; font-size:12px; line-height:1.5;"></div>
+    <div id="bmas-autofix-status" style="margin:10px 0; font-size:12px; color:#e3b341;"></div>
+    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+      <button onclick="closeAutofixWizard()" class="small">Cancel</button>
+      <button id="bmas-autofix-run-btn" onclick="executeAutofix()" class="accent small">Fix &amp; Auto-Rescan</button>
+    </div>
+  </div>
+</div>
+<script>
+  let _pendingFixType = '';
+  let _pendingModelPath = '';
+  let _autofixPoll = null;
+
+  function openAutofixWizard(modelName, fixType, reason, modelPath) {
+    _pendingFixType = fixType;
+    _pendingModelPath = modelPath || '';
+    document.getElementById('bmas-autofix-body').innerHTML =
+      `<div><strong>Model:</strong> ${modelName}</div><div style="margin-top:6px;">${reason}</div>`;
+    document.getElementById('bmas-autofix-status').innerText = '';
+    document.getElementById('bmas-autofix-run-btn').style.display =
+      (fixType === 'install_llama_cpp' || fixType === 'quant_convert_info') ? 'inline-block' : 'none';
+    document.getElementById('bmas-autofix-modal').style.display = 'flex';
+  }
+
+  function closeAutofixWizard() {
+    document.getElementById('bmas-autofix-modal').style.display = 'none';
+  }
+
+  async function executeAutofix() {
+    const st = document.getElementById('bmas-autofix-status');
+    const btn = document.getElementById('bmas-autofix-run-btn');
+    btn.disabled = true;
+    st.innerText = 'Starting automated remediation...';
+    try {
+      const res = await fetch('/api/model/autofix', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ fix_type: _pendingFixType, model_path: _pendingModelPath })
+      });
+      const data = await res.json();
+      st.innerText = data.message || 'Running...';
+      if (data.status === 'done') {
+        btn.disabled = false;
+        closeAutofixWizard();
+        document.querySelector('button[onclick*="scan"]')?.click();
+        return;
+      }
+      if (_autofixPoll) clearInterval(_autofixPoll);
+      _autofixPoll = setInterval(async () => {
+        const r = await fetch('/api/model/autofix/status');
+        const s = await r.json();
+        st.innerText = s.message || s.status;
+        if (!s.running) {
+          clearInterval(_autofixPoll);
+          btn.disabled = false;
+          if (s.status === 'done') {
+            closeAutofixWizard();
+            document.querySelector('button[onclick*="scan"]')?.click();
+          }
+        }
+      }, 3000);
+    } catch (e) {
+      st.innerText = 'Error: ' + e.message;
+      btn.disabled = false;
+    }
+  }
+
+  async function launchGguf(modelPath) {
+    const res = await fetch('/api/launch_gguf', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ path: modelPath })
+    });
+    const data = await res.json();
+    alert(data.message || data.error || 'GGUF launch triggered');
+  }
+</script>
+
+
+<!-- BMAS Draggable Wizard + Resizable 3-Column Layout -->
+<style>
+  .bmas-col-splitter {
+    width: 8px;
+    cursor: col-resize;
+    background: transparent;
+    position: relative;
+    z-index: 50;
+    user-select: none;
+    transition: background 0.15s ease;
+  }
+  .bmas-col-splitter::after {
+    content: "";
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    left: 3px;
+    width: 2px;
+    border-radius: 2px;
+    background: #30363d;
+  }
+  .bmas-col-splitter:hover::after,
+  .bmas-col-splitter.dragging::after {
+    background: #58a6ff;
+    width: 3px;
+    left: 2.5px;
+  }
+</style>
+<script>
+(function() {
+  // --- A. Make Auto-Fix Wizard Draggable Anywhere on Screen ---
+  const card = document.getElementById('bmas-autofix-card');
+  const handle = document.getElementById('bmas-autofix-drag-handle');
+  if (card && handle) {
+    let dragging = false, offsetX = 0, offsetY = 0;
+    handle.addEventListener('mousedown', (e) => {
+      if (e.target.tagName === 'BUTTON') return;
+      dragging = true;
+      const rect = card.getBoundingClientRect();
+      card.style.transform = 'none';
+      card.style.left = rect.left + 'px';
+      card.style.top = rect.top + 'px';
+      offsetX = e.clientX - rect.left;
+      offsetY = e.clientY - rect.top;
+      document.body.style.userSelect = 'none';
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      const x = Math.max(0, Math.min(window.innerWidth - 80, e.clientX - offsetX));
+      const y = Math.max(0, Math.min(window.innerHeight - 40, e.clientY - offsetY));
+      card.style.left = x + 'px';
+      card.style.top = y + 'px';
+    });
+    window.addEventListener('mouseup', () => {
+      if (dragging) {
+        dragging = false;
+        document.body.style.userSelect = '';
+      }
+    });
+  }
+
+  // --- B. Make the 3-Column Dashboard Resizable Left/Right ---
+  function initColumnResizers() {
+    // Locate the 3-column grid container holding the main dashboard panels
+    const containers = Array.from(document.querySelectorAll('div, main, section')).filter(el => {
+      const st = window.getComputedStyle(el);
+      if (st.display !== 'grid' && st.display !== 'flex') return false;
+      const kids = Array.from(el.children).filter(c => window.getComputedStyle(c).display !== 'none');
+      return kids.length === 3 && el.getBoundingClientRect().width > 800;
+    });
+    const grid = containers[0];
+    if (!grid || grid.dataset.bmasResizable === '1') return;
+    grid.dataset.bmasResizable = '1';
+
+    const cols = Array.from(grid.children);
+    cols.forEach(c => { c.style.minWidth = '240px'; });
+
+    const s1 = document.createElement('div');
+    s1.className = 'bmas-col-splitter';
+    s1.title = 'Drag left/right to resize columns';
+    const s2 = document.createElement('div');
+    s2.className = 'bmas-col-splitter';
+    s2.title = 'Drag left/right to resize columns';
+
+    grid.insertBefore(s1, cols[1]);
+    grid.insertBefore(s2, cols[2]);
+    grid.style.display = 'grid';
+
+    // Load saved percentages or default to 32% / 36% / 32%
+    let widths = [32, 36, 32];
+    try {
+      const saved = JSON.parse(localStorage.getItem('bmas_col_widths') || 'null');
+      if (Array.isArray(saved) && saved.length === 3) widths = saved;
+    } catch (_) {}
+
+    function applyWidths() {
+      grid.style.gridTemplateColumns =
+        `minmax(240px, ${widths[0]}fr) 8px minmax(240px, ${widths[1]}fr) 8px minmax(240px, ${widths[2]}fr)`;
+      localStorage.setItem('bmas_col_widths', JSON.stringify(widths));
+    }
+    applyWidths();
+
+    function attachDrag(splitter, leftIdx, rightIdx) {
+      let active = false, startX = 0, startLeft = 0, startRight = 0, totalW = 1;
+      splitter.addEventListener('mousedown', (e) => {
+        active = true;
+        splitter.classList.add('dragging');
+        startX = e.clientX;
+        totalW = grid.getBoundingClientRect().width - 16;
+        startLeft = widths[leftIdx];
+        startRight = widths[rightIdx];
+        document.body.style.cursor = 'col-resize';
+        document.body.style.userSelect = 'none';
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!active) return;
+        const deltaPct = ((e.clientX - startX) / totalW) * 100;
+        const minPct = 15;
+        let nextLeft = startLeft + deltaPct;
+        let nextRight = startRight - deltaPct;
+        if (nextLeft < minPct) { nextRight -= (minPct - nextLeft); nextLeft = minPct; }
+        if (nextRight < minPct) { nextLeft -= (minPct - nextRight); nextRight = minPct; }
+        widths[leftIdx] = Math.round(nextLeft * 10) / 10;
+        widths[rightIdx] = Math.round(nextRight * 10) / 10;
+        applyWidths();
+      });
+      window.addEventListener('mouseup', () => {
+        if (!active) return;
+        active = false;
+        splitter.classList.remove('dragging');
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+      });
+    }
+    attachDrag(s1, 0, 1);
+    attachDrag(s2, 1, 2);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initColumnResizers);
+  } else {
+    initColumnResizers();
+  }
+})();
+</script>
+
+
+<!-- BMAS Right-Column Log Viewer Full-Height Flex Fix -->
+<style id="bmas-log-split-css">
+  .bmas-row-splitter {
+    height: 10px;
+    cursor: row-resize;
+    position: relative;
+    flex: 0 0 10px;
+    margin: 4px 0;
+    user-select: none;
+  }
+  .bmas-row-splitter::after {
+    content: "";
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    top: 4px;
+    height: 2px;
+    border-radius: 2px;
+    background: #30363d;
+    transition: background 0.15s ease, height 0.15s ease;
+  }
+  .bmas-row-splitter:hover::after,
+  .bmas-row-splitter.dragging::after {
+    background: #58a6ff;
+    height: 3px;
+    top: 3.5px;
+  }
+</style>
+<script id="bmas-log-flex-fix">
+(function() {
+  function initRightColumnLogSplitter() {
+    const labels = Array.from(document.querySelectorAll('label'));
+    const topLabel = labels.find(l => l.textContent.includes('Dashboard Activity'));
+    const botLabel = labels.find(l =>
+      l.textContent.includes('Colibrì Engine Stream') || l.textContent.includes('/tmp/colibri.log')
+    );
+    if (!topLabel || !botLabel) return;
+
+    const topLog = topLabel.nextElementSibling;
+    const botLog = botLabel.nextElementSibling;
+    const panel = botLabel.closest('.panel') || botLabel.parentElement;
+    if (!topLog || !botLog || !panel || panel.dataset.bmasRowSplit === '1') return;
+    panel.dataset.bmasRowSplit = '1';
+
+    // Stretch right-hand panel to match full height of the 3-column grid row (without touching grid direction)
+    panel.style.alignSelf = 'stretch';
+    panel.style.height = '100%';
+    panel.style.minHeight = 'calc(100vh - 135px)';
+    panel.style.display = 'flex';
+    panel.style.flexDirection = 'column';
+    panel.style.boxSizing = 'border-box';
+
+    // Build two resizable flex panes separated by a horizontal grab bar
+    const splitWrap = document.createElement('div');
+    splitWrap.style.cssText = 'display:flex; flex-direction:column; flex:1 1 auto; min-height:0; overflow:hidden;';
+
+    const topPane = document.createElement('div');
+    topPane.style.cssText = 'display:flex; flex-direction:column; min-height:90px; overflow:hidden;';
+
+    const botPane = document.createElement('div');
+    botPane.style.cssText = 'display:flex; flex-direction:column; min-height:110px; overflow:hidden; flex:1 1 auto;';
+
+    const splitter = document.createElement('div');
+    splitter.className = 'bmas-row-splitter';
+    splitter.title = 'Drag up/down to resize Dashboard Activity vs. Colibrì Engine Stream';
+
+    // Insert wrapper right where topLabel currently sits
+    topLabel.parentNode.insertBefore(splitWrap, topLabel);
+
+    topPane.appendChild(topLabel);
+    topPane.appendChild(topLog);
+    botPane.appendChild(botLabel);
+    botPane.appendChild(botLog);
+
+    splitWrap.appendChild(topPane);
+    splitWrap.appendChild(splitter);
+    splitWrap.appendChild(botPane);
+
+    // Make both log boxes fill their respective panes cleanly
+    [topLog, botLog].forEach(el => {
+      el.style.flex = '1 1 auto';
+      el.style.height = 'auto';
+      el.style.minHeight = '0';
+      el.style.maxHeight = 'none';
+      el.style.overflowY = 'auto';
+      el.style.marginBottom = '0';
+    });
+
+    // Load saved split percentage (default: 32% top / 68% bottom)
+    let topPct = 32;
+    try {
+      const saved = parseFloat(localStorage.getItem('bmas_log_split_pct'));
+      if (!isNaN(saved) && saved >= 15 && saved <= 85) topPct = saved;
+    } catch (_) {}
+
+    function applySplit() {
+      topPane.style.flex = `0 0 ${topPct}%`;
+      botPane.style.flex = '1 1 auto';
+      localStorage.setItem('bmas_log_split_pct', String(topPct));
+    }
+    applySplit();
+
+    let dragging = false, startY = 0, startTopPx = 0, wrapH = 1;
+    splitter.addEventListener('mousedown', (e) => {
+      dragging = true;
+      splitter.classList.add('dragging');
+      startY = e.clientY;
+      wrapH = splitWrap.getBoundingClientRect().height - 10;
+      startTopPx = topPane.getBoundingClientRect().height;
+      document.body.style.cursor = 'row-resize';
+      document.body.style.userSelect = 'none';
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      const nextPx = startTopPx + (e.clientY - startY);
+      const nextPct = Math.max(15, Math.min(85, (nextPx / wrapH) * 100));
+      topPct = Math.round(nextPct * 10) / 10;
+      applySplit();
+    });
+    window.addEventListener('mouseup', () => {
+      if (!dragging) return;
+      dragging = false;
+      splitter.classList.remove('dragging');
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initRightColumnLogSplitter);
+  } else {
+    initRightColumnLogSplitter();
+  }
+})();
 </script>
 
 </body>
