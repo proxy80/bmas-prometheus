@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/prometheus_hero.svg?v=1" alt="BMAS Project Prometheus Live Simulation — /dev/shm Zero-Copy, Auto-Fixer, 8-Slot NVIDIA Multi-GPU P1-P4 Reactor &amp; Hardware Node Fingerprint" width="100%" />
+</p>
+
 # BMAS Project Prometheus (`bmas-prometheus`) v1.2.0
 **Cython-Compiled (`.so`) Bare-Metal Mixture-of-Experts (MoE) `/dev/shm` Zero-Copy Orchestrator, PKI/mTLS Gateway & Live Silicon Telemetry Suite**
 
@@ -39,6 +43,15 @@ Enterprise and sovereign AI teams deploying sparse MoE models on bare-metal or b
 * **Sterile `lsof` & `pgrep` Process Reaper (`bmas_reset_prometheus.sh`):** Audits active TCP port bindings and purges orphaned inference processes before staging or hot-swapping models.
 * **Zero-Dead-Space Telemetry & 64 KB Ring-Buffered Logs:** Full-height Colibrì Engine Stream (`/tmp/colibri.log`) with automatic 64 KB ring-log capping to prevent SSH TTY lockups and browser DOM freezes during multi-week uptime.
 * **Enterprise Security, Licensing & Executive Reporting:** Built-in **Console Lock**, hardware-bound **Commercial Node License** gate, and **1-Click BMAS Executive Landscape PDF Audit Report** exporting a timestamped, STAR-formatted compliance and hardware audit via `@media print`.
+
+### Supported Hardware & Platforms
+
+| Platform / Hardware | Status | Notes |
+| :--- | :--- | :--- |
+| **NVIDIA GPUs (All CUDA Series: RTX 30/40/50, L40S, A100, H100, B200)** | **Supported (1–8 GPUs)** | Full `nvidia-smi` telemetry (`/api/gpus`), CUDA acceleration, VRAM-aware layer auto-offload, and 8-slot P1–P4 Reactor HUD. |
+| **Linux Host CPUs & DDR (AMD EPYC/Ryzen, Intel Xeon/Core, ARM64)** | **Supported** | Zero-copy `/dev/shm` staging, `/proc/stat` CPU flux, and host RAM offloading on RHEL 9, Rocky Linux 9, and Ubuntu LTS. |
+| **AMD GPUs (ROCm / Unified Memory APUs)** | **Not Yet Supported** | Host AMD CPUs and `/dev/shm` work fully; AMD GPU telemetry/offload requires a future `amd-smi`/ROCm backend. |
+| **Apple Silicon / macOS Unified Memory** | **Not Supported** | Linux bare-metal only (requires `/dev/shm`, `/proc/stat`, `systemd`, and Linux ELF `.so` runtime). |
 
 ## 3. Quick Start & Deployment
 

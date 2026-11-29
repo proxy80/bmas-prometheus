@@ -1,0 +1,316 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="100%" role="img" aria-label="BMAS Project Prometheus Live Bare-Metal Simulation">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06090f"/>
+      <stop offset="50%" stop-color="#0d1117"/>
+      <stop offset="100%" stop-color="#09131f"/>
+    </linearGradient>
+    <linearGradient id="cyanGold" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="50%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+    <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22c55e"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+    <linearGradient id="planeGlow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="planeGold" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#eab308" stop-opacity="0.08"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <style>
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+
+      /* Gas gauge sweep 0% -> 23% (circumference = 251.3, 23% fill = offset 193.5) */
+      .gauge-arc {
+        stroke-dasharray: 251.3;
+        stroke-dashoffset: 193.5;
+        animation: gaugeSweep 8s ease-in-out infinite;
+      }
+      @keyframes gaugeSweep {
+        0%, 10% { stroke-dashoffset: 251.3; }
+        35%, 80% { stroke-dashoffset: 193.5; }
+        95%, 100% { stroke-dashoffset: 251.3; }
+      }
+
+      /* Fingerprint biometric scan beam & click ripple */
+      .fp-beam { animation: fpScan 3.2s ease-in-out infinite; }
+      @keyframes fpScan {
+        0%, 100% { transform: translateY(0px); opacity: 0.25; }
+        50% { transform: translateY(20px); opacity: 0.95; }
+      }
+      .fp-ring {
+        transform-origin: 1126px 28px;
+        animation: fpPulse 2.8s ease-out infinite;
+      }
+      @keyframes fpPulse {
+        0% { transform: scale(0.85); opacity: 0.85; }
+        70% { transform: scale(1.35); opacity: 0; }
+        100% { transform: scale(1.35); opacity: 0; }
+      }
+
+      /* Auto-Fixer staggered log reveals */
+      .log1 { animation: logFade1 8s linear infinite; }
+      .log2 { animation: logFade2 8s linear infinite; }
+      .log3 { animation: logFade3 8s linear infinite; }
+      .log4 { animation: logFade4 8s linear infinite; }
+      .log5 { animation: logFade5 8s linear infinite; }
+      @keyframes logFade1 { 0%, 5% { opacity: 0.2; } 12%, 95% { opacity: 1; } 100% { opacity: 0.2; } }
+      @keyframes logFade2 { 0%, 18% { opacity: 0.15; } 26%, 95% { opacity: 1; } 100% { opacity: 0.15; } }
+      @keyframes logFade3 { 0%, 34% { opacity: 0.15; } 42%, 95% { opacity: 1; } 100% { opacity: 0.15; } }
+      @keyframes logFade4 { 0%, 50% { opacity: 0.15; } 58%, 95% { opacity: 1; } 100% { opacity: 0.15; } }
+      @keyframes logFade5 { 0%, 66% { opacity: 0.15; } 74%, 95% { opacity: 1; } 100% { opacity: 0.15; } }
+
+      /* Data packets flowing P1 -> P2 -> P3 -> P4 */
+      .flow-line {
+        stroke-dasharray: 8 10;
+        animation: dashFlow 1.6s linear infinite;
+      }
+      @keyframes dashFlow {
+        to { stroke-dashoffset: -36; }
+      }
+
+      /* Active GPU LED pulse */
+      .led-pulse { animation: ledBlink 2s ease-in-out infinite; }
+      @keyframes ledBlink {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.45; }
+      }
+
+      /* Reactor plane subtle breathing */
+      .plane-p3 { animation: fluxPulse 4s ease-in-out infinite; }
+      @keyframes fluxPulse {
+        0%, 100% { opacity: 0.72; }
+        50% { opacity: 1; }
+      }
+
+      /* Blinking cursor */
+      .cursor { animation: blink 1s step-end infinite; }
+      @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+
+      @media (prefers-reduced-motion: reduce) {
+        * { animation: none !important; }
+      }
+    </style>
+  </defs>
+
+  <!-- Outer Window Frame -->
+  <rect x="2" y="2" width="1196" height="556" rx="14" fill="url(#bgGrad)" stroke="#1e293b" stroke-width="2"/>
+
+  <!-- Top Header Bar -->
+  <rect x="2" y="2" width="1196" height="52" rx="14" fill="#0f172a"/>
+  <rect x="2" y="40" width="1196" height="14" fill="#0f172a"/>
+  <line x1="2" y1="54" x2="1198" y2="54" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- macOS Control Dots -->
+  <circle cx="28" cy="28" r="6" fill="#ef4444"/>
+  <circle cx="48" cy="28" r="6" fill="#f59e0b"/>
+  <circle cx="68" cy="28" r="6" fill="#10b981"/>
+
+  <!-- Title -->
+  <text x="92" y="25" class="sans" fill="#f8fafc" font-size="14" font-weight="700" letter-spacing="0.6">BMAS PROJECT PROMETHEUS</text>
+  <text x="92" y="42" class="mono" fill="#38bdf8" font-size="10.5">v1.2.0 • Cython (.so) Bare-Metal MoE /dev/shm Zero-Copy Orchestrator</text>
+
+  <!-- Right Header Badges -->
+  <rect x="745" y="15" width="116" height="26" rx="6" fill="#0c2438" stroke="#0284c7" stroke-width="1"/>
+  <text x="803" y="32" text-anchor="middle" class="mono" fill="#7dd3fc" font-size="10" font-weight="700">PKI / mTLS VAULT</text>
+
+  <rect x="871" y="15" width="114" height="26" rx="6" fill="#0f291e" stroke="#16a34a" stroke-width="1"/>
+  <text x="928" y="32" text-anchor="middle" class="mono" fill="#86efac" font-size="10" font-weight="700">PORT :8000 LIVE</text>
+
+  <!-- Clickable Hardware Node Fingerprint Pill -->
+  <g>
+    <rect x="995" y="12" width="186" height="32" rx="8" fill="#131c2e" stroke="#38bdf8" stroke-width="1.2"/>
+    <text x="1008" y="25" class="mono" fill="#94a3b8" font-size="8.5" font-weight="700">NODE FINGERPRINT</text>
+    <text x="1008" y="38" class="mono" fill="#f8fafc" font-size="10" font-weight="700">BMAS-7F9A-3070</text>
+    <!-- Fingerprint Icon + Animated Scan Beam -->
+    <circle class="fp-ring" cx="1156" cy="28" r="12" fill="none" stroke="#38bdf8" stroke-width="1.2"/>
+    <g transform="translate(1146, 17)" fill="none" stroke="#38bdf8" stroke-width="1.4" stroke-linecap="round">
+      <path d="M4,11 C4,6 7,3 10,3 C13,3 16,6 16,11"/>
+      <path d="M6.5,14 C6.5,8.5 8,6 10,6 C12,6 13.5,8.5 13.5,14"/>
+      <path d="M9,17 C9,12 9.5,9.5 10,9.5 C10.5,9.5 11,12 11,17"/>
+      <path d="M2,14 C2,11 2.5,8 4,5.5"/>
+      <path d="M18,14 C18,11 17.5,8 16,5.5"/>
+    </g>
+    <line class="fp-beam" x1="1144" y1="18" x2="1168" y2="18" stroke="#22d3ee" stroke-width="1.5" filter="url(#glow)"/>
+  </g>
+
+  <!-- ==================== LEFT COLUMN: /dev/shm GAUGE + PATH LOCK + AUTO-FIXER ==================== -->
+  <!-- Panel 1: /dev/shm Zero-Copy Gas Gauge & Working Path Lock -->
+  <rect x="20" y="72" width="490" height="175" rx="10" fill="#0d1422" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="38" y="96" class="sans" fill="#e2e8f0" font-size="12.5" font-weight="700">ZERO-COPY /dev/shm STAGING &amp; PATH LOCK</text>
+  <text x="38" y="112" class="mono" fill="#64748b" font-size="10">RAM-DISK POOL: /dev/shm/colibri_models (DDR Bandwidth)</text>
+
+  <!-- Live SVG Gas Gauge -->
+  <g transform="translate(96, 178)">
+    <circle cx="0" cy="0" r="40" fill="none" stroke="#1e293b" stroke-width="9"/>
+    <circle class="gauge-arc" cx="0" cy="0" r="40" fill="none" stroke="url(#gaugeGrad)" stroke-width="9" stroke-linecap="round" transform="rotate(-90)"/>
+    <text x="0" y="3" text-anchor="middle" class="mono" fill="#f8fafc" font-size="17" font-weight="700">23%</text>
+    <text x="0" y="17" text-anchor="middle" class="mono" fill="#94a3b8" font-size="8.5">/dev/shm</text>
+  </g>
+
+  <!-- Gauge Details + Default Path Lock -->
+  <text x="160" y="146" class="mono" fill="#cbd5e1" font-size="11" font-weight="700">USED: 7.2 / 31.3 GB (HYBRID_VRAM_SHM)</text>
+  <text x="160" y="164" class="mono" fill="#22c55e" font-size="10">● Resident: Ternary-Bonsai-2.5-27B (PTQ1_0)</text>
+
+  <!-- Working Path Input & Lock Checkbox -->
+  <rect x="160" y="178" width="332" height="28" rx="5" fill="#06090f" stroke="#334155" stroke-width="1"/>
+  <text x="172" y="196" class="mono" fill="#f8fafc" font-size="11">/mnt/ssd/models</text>
+  <rect x="434" y="182" width="52" height="20" rx="4" fill="#0284c7"/>
+  <text x="460" y="196" text-anchor="middle" class="sans" fill="#ffffff" font-size="10" font-weight="700">Scan</text>
+
+  <!-- Checked Lock Box -->
+  <rect x="160" y="214" width="14" height="14" rx="3" fill="#0284c7"/>
+  <path d="M163,221 L166,224 L171,218" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="182" y="225" class="mono" fill="#38bdf8" font-size="10.5">Default working path locked (/mnt/ssd/models)</text>
+
+  <!-- Panel 2: Self-Healing Auto-Fixer Stream -->
+  <rect x="20" y="262" width="490" height="238" rx="10" fill="#0a0f1a" stroke="#1e293b" stroke-width="1.5"/>
+  <rect x="20" y="262" width="490" height="32" rx="10" fill="#111827"/>
+  <rect x="20" y="282" width="490" height="12" fill="#111827"/>
+  <line x1="20" y1="294" x2="510" y2="294" stroke="#1e293b" stroke-width="1"/>
+  <text x="36" y="282" class="mono" fill="#f59e0b" font-size="11" font-weight="700">SELF-HEALING AUTO-FIXER (SCOPED TO WORKING DIR)</text>
+  <rect x="424" y="269" width="74" height="18" rx="4" fill="#1e3a5f" stroke="#38bdf8" stroke-width="0.8"/>
+  <text x="461" y="281" text-anchor="middle" class="mono" fill="#7dd3fc" font-size="9" font-weight="700">64KB RING</text>
+
+  <!-- Terminal Log Lines -->
+  <g class="mono" font-size="10.5">
+    <text x="34" y="318" fill="#64748b">[SYSTEM] Environment Sterilized (Port :8000 &amp; /dev/shm audited)</text>
+    <text class="log1" x="34" y="344" fill="#38bdf8">[AUTOFIX] Auditing /mnt/ssd/models (strict directory isolation)</text>
+    <text class="log2" x="34" y="370" fill="#eab308">[PREFLIGHT] Verifying tokenizer.json, shards &amp; gguf toolchain...</text>
+    <text class="log3" x="34" y="396" fill="#22c55e">[ROUTE] PTQ1_0 detected -&gt; llama-server-prism (CUDA)</text>
+    <text class="log4" x="34" y="422" fill="#a78bfa">[VRAM] Auto-Fit Offload: 8GB RTX 3070 + Host DDR split OK</text>
+    <text class="log5" x="34" y="448" fill="#22c55e">[READY] Zero-Copy Inference Engine Online on :8000</text>
+    <text x="34" y="478" fill="#38bdf8">prometheus@baremetal:~$ <tspan class="cursor" fill="#f8fafc">█</tspan></text>
+  </g>
+
+  <!-- ==================== RIGHT COLUMN: 8-SLOT NVIDIA GPU BANK + P1-P4 3D MLP REACTOR ==================== -->
+  <rect x="528" y="72" width="652" height="428" rx="10" fill="#0b111e" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- Reactor Header -->
+  <text x="546" y="96" class="sans" fill="#f8fafc" font-size="12.5" font-weight="700">P1–P4 SILICON-REACTIVE 3D MLP REACTOR &amp; MULTI-GPU HUD</text>
+  <rect x="964" y="80" width="200" height="22" rx="5" fill="#132a1c" stroke="#22c55e" stroke-width="1"/>
+  <text x="1064" y="94" text-anchor="middle" class="mono" fill="#86efac" font-size="9.5" font-weight="700">ALL NVIDIA CUDA GPUs (1–8)</text>
+
+  <!-- 8-Slot Multi-GPU LED Selector Bar -->
+  <g transform="translate(546, 110)" class="mono" font-size="10">
+    <!-- GPU0 Active -->
+    <rect x="0" y="0" width="144" height="26" rx="6" fill="#0c2d48" stroke="#38bdf8" stroke-width="1.4"/>
+    <circle class="led-pulse" cx="13" cy="13" r="4" fill="#22c55e" filter="url(#glow)"/>
+    <text x="24" y="17" fill="#f8fafc" font-weight="700">GPU0 · RTX 3070</text>
+
+    <!-- GPU1-GPU7 Expansion Slots (Greyed Out) -->
+    <g opacity="0.52">
+      <rect x="152" y="0" width="62" height="26" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+      <circle cx="164" cy="13" r="3.5" fill="#475569"/>
+      <text x="174" y="17" fill="#64748b">GPU1</text>
+
+      <rect x="220" y="0" width="62" height="26" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+      <circle cx="232" cy="13" r="3.5" fill="#475569"/>
+      <text x="242" y="17" fill="#64748b">GPU2</text>
+
+      <rect x="288" y="0" width="62" height="26" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+      <circle cx="300" cy="13" r="3.5" fill="#475569"/>
+      <text x="310" y="17" fill="#64748b">GPU3</text>
+
+      <rect x="356" y="0" width="62" height="26" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+      <circle cx="368" cy="13" r="3.5" fill="#475569"/>
+      <text x="378" y="17" fill="#64748b">GPU4</text>
+
+      <rect x="424" y="0" width="62" height="26" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+      <circle cx="436" cy="13" r="3.5" fill="#475569"/>
+      <text x="446" y="17" fill="#64748b">GPU5</text>
+
+      <rect x="492" y="0" width="62" height="26" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+      <circle cx="504" cy="13" r="3.5" fill="#475569"/>
+      <text x="514" y="17" fill="#64748b">GPU6</text>
+
+      <rect x="560" y="0" width="58" height="26" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+      <circle cx="571" cy="13" r="3.5" fill="#475569"/>
+      <text x="580" y="17" fill="#64748b">GPU7</text>
+    </g>
+  </g>
+
+  <!-- 3D Isometric P1-P4 MLP Reactor Viewport -->
+  <rect x="546" y="148" width="618" height="264" rx="8" fill="#05080f" stroke="#1e293b" stroke-width="1"/>
+
+  <!-- Subtle Grid Lines -->
+  <g stroke="#1e293b" stroke-width="0.6" opacity="0.45">
+    <line x1="546" y1="214" x2="1164" y2="214"/>
+    <line x1="546" y1="280" x2="1164" y2="280"/>
+    <line x1="546" y1="346" x2="1164" y2="346"/>
+    <line x1="670" y1="148" x2="670" y2="412"/>
+    <line x1="794" y1="148" x2="794" y2="412"/>
+    <line x1="918" y1="148" x2="918" y2="412"/>
+    <line x1="1042" y1="148" x2="1042" y2="412"/>
+  </g>
+
+  <!-- Animated Data Flux Beams Between P1 -> P2 -> P3 -> P4 -->
+  <g fill="none" stroke-width="2" filter="url(#glow)">
+    <line class="flow-line" x1="646" y1="250" x2="1064" y2="250" stroke="#38bdf8"/>
+    <line class="flow-line" x1="646" y1="282" x2="1064" y2="282" stroke="#22d3ee"/>
+    <line class="flow-line" x1="646" y1="314" x2="1064" y2="314" stroke="#f59e0b"/>
+  </g>
+
+  <!-- P1 Plane: Storage & Host DDR -->
+  <g transform="translate(596, 200)">
+    <polygon points="0,24 58,0 58,136 0,160" fill="url(#planeGlow)" stroke="#38bdf8" stroke-width="1.6"/>
+    <circle cx="29" cy="50" r="4" fill="#38bdf8"/>
+    <circle cx="29" cy="82" r="4" fill="#38bdf8"/>
+    <circle cx="29" cy="114" r="4" fill="#38bdf8"/>
+    <text x="29" y="178" text-anchor="middle" class="mono" fill="#7dd3fc" font-size="10.5" font-weight="700">P1 · DDR</text>
+  </g>
+
+  <!-- P2 Plane: Volatile /dev/shm Ring -->
+  <g transform="translate(736, 200)">
+    <polygon points="0,24 58,0 58,136 0,160" fill="url(#planeGlow)" stroke="#22d3ee" stroke-width="1.6"/>
+    <circle cx="29" cy="50" r="4.5" fill="#22d3ee"/>
+    <circle cx="29" cy="82" r="4.5" fill="#22c55e"/>
+    <circle cx="29" cy="114" r="4.5" fill="#22d3ee"/>
+    <text x="29" y="178" text-anchor="middle" class="mono" fill="#67e8f9" font-size="10.5" font-weight="700">P2 · /dev/shm</text>
+  </g>
+
+  <!-- P3 Plane: MoE Routing & CPU Flux -->
+  <g class="plane-p3" transform="translate(876, 200)">
+    <polygon points="0,24 58,0 58,136 0,160" fill="url(#planeGold)" stroke="#f59e0b" stroke-width="1.8"/>
+    <circle cx="29" cy="50" r="4.5" fill="#fde047"/>
+    <circle cx="29" cy="82" r="5" fill="#f59e0b"/>
+    <circle cx="29" cy="114" r="4.5" fill="#fde047"/>
+    <text x="29" y="178" text-anchor="middle" class="mono" fill="#fcd34d" font-size="10.5" font-weight="700">P3 · MoE FLUX</text>
+  </g>
+
+  <!-- P4 Plane: NVIDIA GPU Silicon -->
+  <g transform="translate(1016, 200)">
+    <polygon points="0,24 58,0 58,136 0,160" fill="url(#planeGlow)" stroke="#22c55e" stroke-width="1.8"/>
+    <circle cx="29" cy="50" r="4.5" fill="#4ade80"/>
+    <circle cx="29" cy="82" r="5" fill="#22c55e"/>
+    <circle cx="29" cy="114" r="4.5" fill="#4ade80"/>
+    <text x="29" y="178" text-anchor="middle" class="mono" fill="#86efac" font-size="10.5" font-weight="700">P4 · NVIDIA GPU</text>
+  </g>
+
+  <!-- Bottom P4 Telemetry Strip -->
+  <rect x="546" y="424" width="618" height="62" rx="8" fill="#0f172a" stroke="#1e3a5f" stroke-width="1.2"/>
+  <text x="562" y="446" class="mono" fill="#38bdf8" font-size="11" font-weight="700">P4 — GPU0 (NVIDIA GeForce RTX 3070) • RTX 30/40/50 / A100 / H100 / B200 READY</text>
+  <text x="562" y="469" class="mono" fill="#e2e8f0" font-size="11">
+    UTIL: <tspan fill="#22c55e" font-weight="700">42%</tspan>   •   VRAM: <tspan fill="#38bdf8" font-weight="700">6.1 / 8.0 GB</tspan>   •   TEMP: <tspan fill="#f59e0b" font-weight="700">54°C</tspan>   •   ENGINE: <tspan fill="#86efac" font-weight="700">:8000 ACTIVE</tspan>
+  </text>
+
+  <!-- ==================== BOTTOM HARDWARE & PLATFORM BAR ==================== -->
+  <rect x="20" y="512" width="1160" height="32" rx="7" fill="#0f172a" stroke="#1e293b" stroke-width="1"/>
+  <text x="36" y="532" class="mono" fill="#94a3b8" font-size="10">
+    SUPPORTED: <tspan fill="#e2e8f0" font-weight="700">LINUX (RHEL 9 / Rocky 9 / Ubuntu)</tspan> • <tspan fill="#38bdf8" font-weight="700">x86_64 &amp; ARM64</tspan> • <tspan fill="#22c55e" font-weight="700">NVIDIA CUDA (1–8 GPUs)</tspan> • <tspan fill="#f59e0b" font-weight="700">DISA STIG / 802.1Q VLAN / IPv6</tspan>
+  </text>
+  <text x="1164" y="532" text-anchor="end" class="mono" fill="#64748b" font-size="9.5">© 2026 Bare Metal Applied Science LLC</text>
+</svg>
