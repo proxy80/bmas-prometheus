@@ -278,22 +278,35 @@ def launch_engine():
     model_name = data.get("model_name", "").strip()
     target_path = f"/dev/shm/colibri_models/{model_name}"
     meta = inspect_model_directory(target_path)
-    if not meta.get("ready_for_coli", True):
+    if not meta.get("ready_for_coli", True) and not _glob.glob(os.path.join(target_path, "*.gguf")):
         return jsonify({"error": f"Cannot boot {model_name} in Colibrì: {meta.get('hint')}"}), 400
 
     ggufs_in_ram = sorted(_glob.glob(os.path.join(target_path, "*.gguf")))
     if ggufs_in_ram:
-        llama_bin = _find_llama_server()
+        llama_bin = _find_prism_llama_server() if _is_ptq1_dir(target_path if "target_path" in locals() else model_dir) else _find_llama_server()
         if not llama_bin:
             return jsonify({"error": "llama-server not installed."}), 400
         subprocess.Popen(
-            [llama_bin, "-m", ggufs_in_ram[0], "--host", "::", "--port", str(CURRENT_ENGINE_PORT), "-ngl", "99", "-c", "4096"],
+            [llama_bin, "-m", ggufs_in_ram[0], "--host", "::", "--port", str(CURRENT_ENGINE_PORT), *_auto_ngl_args(ggufs_in_ram[0]), "-c", "4096"],
             stdout=open("/tmp/colibri.log", "a"),
             stderr=subprocess.STDOUT,
         )
         res = {"status": f"Booted GGUF from RAM (/dev/shm): {os.path.basename(ggufs_in_ram[0])} on :{CURRENT_ENGINE_PORT}"}
     else:
-        res = launch_detached_coli(target_path, mode_label="RAM Mapped /dev/shm", engine_port=CURRENT_ENGINE_PORT)
+        _ggufs_ram = sorted(_glob.glob(os.path.join(target_path, '*.gguf')))
+        if _ggufs_ram:
+            _is_ptq = _is_ptq1_dir(target_path)
+            _lbin = _find_prism_llama_server() if _is_ptq else _find_llama_server()
+            if not _lbin:
+                return jsonify({'error': 'GGUF runtime not installed. Click Fix & Rescan first.'}), 400
+            subprocess.Popen(
+                [_lbin, '-m', _ggufs_ram[0], '--host', '::', '--port', str(CURRENT_ENGINE_PORT), *_auto_ngl_args(_ggufs_ram[0]), '-c', '4096'],
+                stdout=open('/tmp/colibri.log', 'a'),
+                stderr=subprocess.STDOUT,
+            )
+            res = {'status': f'Booted GGUF via {os.path.basename(_lbin)}: {os.path.basename(_ggufs_ram[0])} on :{CURRENT_ENGINE_PORT}'}
+        else:
+            res = launch_detached_coli(target_path, mode_label="RAM Mapped /dev/shm", engine_port=CURRENT_ENGINE_PORT)
     if "error" in res:
         return jsonify(res), 400
     return jsonify(res)
@@ -308,10 +321,23 @@ def launch_direct():
     data = request.json or {}
     target_path = data.get("target_path", "").strip()
     meta = inspect_model_directory(target_path)
-    if not meta.get("ready_for_coli", True):
+    if not meta.get("ready_for_coli", True) and not _glob.glob(os.path.join(target_path, "*.gguf")):
         return jsonify({"error": f"Format Incompatible with Colibrì: {meta.get('hint')}"}), 400
 
-    res = launch_detached_coli(target_path, mode_label="Direct NVMe/NFS mmap Stream", engine_port=CURRENT_ENGINE_PORT)
+    _ggufs_ram = sorted(_glob.glob(os.path.join(target_path, '*.gguf')))
+    if _ggufs_ram:
+        _is_ptq = _is_ptq1_dir(target_path)
+        _lbin = _find_prism_llama_server() if _is_ptq else _find_llama_server()
+        if not _lbin:
+            return jsonify({'error': 'GGUF runtime not installed. Click Fix & Rescan first.'}), 400
+        subprocess.Popen(
+            [_lbin, '-m', _ggufs_ram[0], '--host', '::', '--port', str(CURRENT_ENGINE_PORT), *_auto_ngl_args(_ggufs_ram[0]), '-c', '4096'],
+            stdout=open('/tmp/colibri.log', 'a'),
+            stderr=subprocess.STDOUT,
+        )
+        res = {'status': f'Booted GGUF via {os.path.basename(_lbin)}: {os.path.basename(_ggufs_ram[0])} on :{CURRENT_ENGINE_PORT}'}
+    else:
+        res = launch_detached_coli(target_path, mode_label="Direct NVMe/NFS mmap Stream", engine_port=CURRENT_ENGINE_PORT)
     if "error" in res:
         return jsonify(res), 400
     return jsonify(res)
@@ -379,6 +405,35 @@ import glob as _glob
 
 _AUTOFIX_STATE = {"running": False, "status": "idle", "message": "", "pid": None}
 
+def _find_prism_llama_server():
+    candidates = [
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "bin", "llama-server-prism"),
+        "/opt/bmas-prometheus/bin/llama-server-prism",
+    ]
+    for c in candidates:
+        if c and os.path.isfile(c) and os.access(c, os.X_OK):
+            return c
+    return None
+
+def _is_ptq1_dir(model_dir):
+    return any("ptq1_0" in os.path.basename(f).lower() for f in _glob.glob(os.path.join(model_dir, "*.gguf")))
+
+def _auto_ngl_args(model_file):
+    """Return ['-ngl', '99'] only if model fits in free GPU VRAM; otherwise let llama.cpp auto-fit GPU+RAM."""
+    try:
+        free_mib = int(
+            subprocess.check_output(
+                ["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
+                stderr=subprocess.DEVNULL,
+            ).decode().strip().splitlines()[0]
+        )
+        model_mib = os.path.getsize(model_file) / (1024 * 1024)
+        if model_mib + 1024 < free_mib:
+            return ["-ngl", "99"]
+    except Exception:
+        pass
+    return []
+
 def _find_llama_server():
     candidates = [
         os.path.join(os.path.dirname(os.path.abspath(__file__)), "bin", "llama-server"),
@@ -399,20 +454,31 @@ def _enrich_model_autofix(meta, parent_dir):
     meta["fix_reason"] = ""
 
     if "GGUF" in badge:
-        llama_bin = _find_llama_server()
+        needs_prism = _is_ptq1_dir(meta.get("path", ""))
+        llama_bin = _find_prism_llama_server() if needs_prism else _find_llama_server()
         if llama_bin:
-            meta["badge"] = "GGUF READY"
+            meta["badge"] = "PTQ1 READY" if needs_prism else "GGUF READY"
             meta["badge_color"] = "success"
             meta["ready_for_coli"] = True
             meta["runtime"] = "llama.cpp"
-            meta["hint"] = f"GGUF runtime ready ({llama_bin}). Click Direct Run to boot on Engine Port."
+            meta["hint"] = f"GGUF runtime ready ({llama_bin}). Click Load to RAM or Direct Run."
         else:
+            meta["ready_for_coli"] = False
             meta["fixable"] = True
-            meta["fix_type"] = "install_llama_cpp"
-            meta["fix_reason"] = (
-                "GGUF runtime (llama-server) is not installed. "
-                "Prometheus can build llama-server with CUDA support into ./bin/llama-server and automatically rescan."
-            )
+            if needs_prism:
+                meta["badge"] = "NEEDS PRISM FORK"
+                meta["badge_color"] = "warning"
+                meta["fix_type"] = "install_prism_llama_cpp"
+                meta["fix_reason"] = (
+                    "PTQ1_0 ternary weights require PrismML's llama.cpp fork (upstream llama-server cannot load PTQ1_0). "
+                    "Prometheus can build llama-server-prism with CUDA support into ./bin/llama-server-prism and automatically rescan."
+                )
+            else:
+                meta["fix_type"] = "install_llama_cpp"
+                meta["fix_reason"] = (
+                    "GGUF runtime (llama-server) is not installed. "
+                    "Prometheus can build llama-server with CUDA support into ./bin/llama-server and automatically rescan."
+                )
     elif "QUANT" in badge:
         meta["fixable"] = True
         meta["fix_type"] = "quant_convert_info"
@@ -431,6 +497,44 @@ def _enrich_model_autofix(meta, parent_dir):
 def api_model_autofix():
     data = request.json or {}
     fix_type = data.get("fix_type", "").strip()
+
+    if fix_type == "install_prism_llama_cpp":
+        if _AUTOFIX_STATE["running"]:
+            return jsonify({"ok": True, "status": "running", "message": "A build is already in progress."})
+        if _find_prism_llama_server():
+            return jsonify({"ok": True, "status": "done", "message": "llama-server-prism is already installed."})
+
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        bin_dir = os.path.join(base_dir, "bin")
+        build_dir = os.path.join(base_dir, ".llama_prism_build")
+        os.makedirs(bin_dir, exist_ok=True)
+
+        cmd = (
+            f"set -e; "
+            f"echo '[AUTOFIX] Starting PrismML llama.cpp CUDA build for PTQ1_0 support...' >> /tmp/colibri.log; "
+            f"if [ ! -d '{build_dir}' ]; then git clone --depth 1 https://github.com/PrismML-Eng/llama.cpp.git '{build_dir}' >> /tmp/colibri.log 2>&1; fi; "
+            f"cmake -S '{build_dir}' -B '{build_dir}/build' -DGGML_CUDA=ON -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_TESTS=OFF >> /tmp/colibri.log 2>&1; "
+            f"cmake --build '{build_dir}/build' --target llama-server -j$(nproc) >> /tmp/colibri.log 2>&1; "
+            f"cp -f '{build_dir}/build/bin/llama-server' '{bin_dir}/llama-server-prism'; "
+            f"chmod +x '{bin_dir}/llama-server-prism'; "
+            f"echo '[AUTOFIX] COMPLETE: llama-server-prism installed at {bin_dir}/llama-server-prism' >> /tmp/colibri.log"
+        )
+        proc = subprocess.Popen(["/bin/bash", "-lc", cmd])
+        _AUTOFIX_STATE.update({"running": True, "status": "running", "pid": proc.pid, "message": "Building PrismML llama-server-prism with CUDA (watch Colibrì Engine Stream)..."})
+
+        def _watch_prism(p):
+            rc = p.wait()
+            _AUTOFIX_STATE["running"] = False
+            if rc == 0 and _find_prism_llama_server():
+                _AUTOFIX_STATE["status"] = "done"
+                _AUTOFIX_STATE["message"] = "PrismML llama-server-prism installed. Rescanning models..."
+            else:
+                _AUTOFIX_STATE["status"] = "error"
+                _AUTOFIX_STATE["message"] = f"PrismML build exited with code {rc}. Check /tmp/colibri.log."
+
+        import threading as _th
+        _th.Thread(target=_watch_prism, args=(proc,), daemon=True).start()
+        return jsonify({"ok": True, "status": "running", "message": _AUTOFIX_STATE["message"]})
 
     if fix_type == "install_llama_cpp":
         if _AUTOFIX_STATE["running"]:
@@ -600,7 +704,7 @@ def api_model_autofix_status():
 def api_launch_gguf():
     data = request.json or {}
     model_dir = data.get("path", "").strip()
-    llama_bin = _find_llama_server()
+    llama_bin = _find_prism_llama_server() if _is_ptq1_dir(target_path if "target_path" in locals() else model_dir) else _find_llama_server()
     if not llama_bin:
         return jsonify({"error": "llama-server not installed. Click Fix & Rescan first."}), 400
     ggufs = sorted(_glob.glob(os.path.join(model_dir, "*.gguf")))
@@ -609,7 +713,7 @@ def api_launch_gguf():
     model_file = ggufs[0]
     port = str(CURRENT_ENGINE_PORT)
     subprocess.Popen(
-        [llama_bin, "-m", model_file, "--host", "::", "--port", port, "-ngl", "99", "-c", "4096"],
+        [llama_bin, "-m", model_file, "--host", "::", "--port", port, *_auto_ngl_args(model_file), "-c", "4096"],
         stdout=open("/tmp/colibri.log", "a"),
         stderr=subprocess.STDOUT,
     )

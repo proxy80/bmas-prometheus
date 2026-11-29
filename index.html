@@ -1364,7 +1364,7 @@
       `<div><strong>Model:</strong> ${modelName}</div><div style="margin-top:6px;">${reason}</div>`;
     document.getElementById('bmas-autofix-status').innerText = '';
     document.getElementById('bmas-autofix-run-btn').style.display =
-      (fixType === 'install_llama_cpp' || fixType === 'quant_convert_info') ? 'inline-block' : 'none';
+      (fixType === 'install_llama_cpp' || fixType === 'install_prism_llama_cpp' || fixType === 'quant_convert_info') ? 'inline-block' : 'none';
     document.getElementById('bmas-autofix-modal').style.display = 'flex';
   }
 
@@ -1702,6 +1702,65 @@
     document.addEventListener('DOMContentLoaded', initRightColumnLogSplitter);
   } else {
     initRightColumnLogSplitter();
+  }
+})();
+</script>
+
+
+<!-- BMAS Top-Left RAM Gas Gauge (+30% Size & Live Poll) -->
+<script id="bmas-gauge-upgrade">
+(function() {
+  function upgradeGasGauge() {
+    // Locate the top-left Environment Status SVG gauge
+    const svgs = Array.from(document.querySelectorAll('svg'));
+    const gauge = svgs.find(s => {
+      const box = s.getBoundingClientRect();
+      return box.width >= 50 && box.width <= 180 && s.textContent.includes('%');
+    });
+    if (!gauge || gauge.dataset.bmasUpgraded === '1') return;
+    gauge.dataset.bmasUpgraded = '1';
+
+    // Scale gauge container +30% cleanly while preserving layout spacing
+    const curW = parseFloat(gauge.getAttribute('width')) || gauge.getBoundingClientRect().width || 90;
+    const curH = parseFloat(gauge.getAttribute('height')) || gauge.getBoundingClientRect().height || 90;
+    if (!gauge.getAttribute('viewBox')) {
+      gauge.setAttribute('viewBox', `0 0 ${curW} ${curH}`);
+    }
+    gauge.setAttribute('width', Math.round(curW * 1.3));
+    gauge.setAttribute('height', Math.round(curH * 1.3));
+    gauge.style.width = Math.round(curW * 1.3) + 'px';
+    gauge.style.height = Math.round(curH * 1.3) + 'px';
+    gauge.style.overflow = 'visible';
+
+    // Make the percentage readout crisp and high-contrast
+    gauge.querySelectorAll('text').forEach(t => {
+      t.style.fontWeight = '700';
+      t.style.fill = '#f0f6fc';
+    });
+  }
+
+  // Trigger rapid status refreshes (every 1s for 12s) right after clicking Load to RAM / Sterilize
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const label = (btn.textContent || '').toLowerCase();
+    if (label.includes('load to ram') || label.includes('sterilize') || label.includes('boot')) {
+      let ticks = 0;
+      const fastPoll = setInterval(() => {
+        if (typeof updateStatus === 'function') updateStatus();
+        if (++ticks >= 12) clearInterval(fastPoll);
+      }, 1000);
+    }
+  });
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      upgradeGasGauge();
+      if (typeof updateStatus === 'function') updateStatus();
+    });
+  } else {
+    upgradeGasGauge();
+    if (typeof updateStatus === 'function') updateStatus();
   }
 })();
 </script>
