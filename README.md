@@ -148,3 +148,10 @@ From the menu, administrators can:
 * **Accessing over IPv6:** Wrap IPv6 addresses in brackets—e.g. `http://[fd00:20:30::10]:5000`.
 * **Live Engine Port Switching:** Update the **Engine Port** field in the Web UI Environment Status panel without restarting the controller.
 * **REST Telemetry Endpoint:** Query `GET /api/network/interfaces` for live JSON status of all host NICs, VLANs, subnets, and DHCP flags.
+
+## v1.2 UI & Telemetry Enhancements
+* **Full 5-Digit Engine Port Support (`1024–65535`):** Expanded the live port selector beyond 4 digits while preserving `8000` as the default, enabling high-port dynamic binding (e.g., `32000`, `50000`) with automatic port availability detection.
+* **Operator-Safe Launch Gating & Boot Pulse:** Added a subtle ready-to-boot oscillation on the **Boot Engine** trigger when a model is staged in RAM, while locking and graying out all **Open Colibrì Web** buttons until the backend confirms the engine is actively listening on the target port.
+* **Single-Bar Thermal Capacity Gauge:** Integrated a linear blue-to-red capacity meter directly below **Model Sourcing & Multi-Protocol** tracking live `/dev/shm` resident RAM utilization (`%` and `GB` usage) without altering the core dashboard layout.
+* **Dynamic Weight Size Sorting:** Added an ascending/descending (`Small → Large` / `Large → Small`) sort toggle on scanned model directories by actual file size for faster model staging and sanity checks.
+* **Live Active MoE I/O Telemetry Fix:** Resolved an SVG DOM rendering bug (`.textContent` vs. `.innerText`) so live `/proc/diskstats` `READ` and `WRITE` throughput (`MB/s`) from `/api/io_metrics` updates in real time during active inference and disk staging.
