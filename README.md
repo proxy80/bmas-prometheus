@@ -19,20 +19,26 @@ Enterprise and sovereign AI teams deploying sparse MoE models on bare-metal or b
 
 ## 2. Core Architectural Capabilities
 
-- **Zero-Copy `/dev/shm` Shared-Memory Staging:** Streams quantized MoE weights directly into volatile Linux RAM disk (`/dev/shm/colibri_models`) so inference engines execute at full host DDR memory bandwidth.
-- **Live Silicon-Reactive 3D `P1–P4` MLP Reactor (`100vw × 100vh` Full-Screen):**
-  - **P1 — Storage & Host DDR Bus:** Tracks active memory tier (`HYBRID_VRAM_SHM`) and available host DDR headroom.
-  - **P2 — Volatile `/dev/shm` Ring:** Monitors real-time `/dev/shm` capacity, utilization percentage, and resident MoE model count.
-  - **P3 — MoE Routing & CPU Flux:** Driven by real-time `/proc/stat` CPU utilization deltas—cruises in calm cyan at idle and automatically surges into gold/white plasma flux (`40%–100%` load) during active prompt generation.
-  - **P4 — GPU Silicon & Port Hygiene:** Streams live `nvidia-smi` GPU utilization, VRAM allocation, thermal telemetry (°C), target port binding, and zombie process counts.
-  - Click the **gold `+`** control on the MLP card to launch the interactive **100% full-screen (`100vw × 100vh`)** 3D reactor with pointer-drag orbit and live 4-plane HUD.
-- **80% Viewport PKI / mTLS Volatile Trust Vault:** Injects PEM Root/Server CA bundles and optional mTLS client keys directly into `/dev/shm/.bmas_secure/` (`chmod 600`) with automatic environment export (`AWS_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`, `SSL_CERT_FILE`). Keys never touch persistent storage and purge automatically on reboot.
-- **Multi-Protocol MoE Ingestion:** Supports Local NVMe/SSD/USB, NFS/Lustre/BeeGFS/Spectrum Scale mounts, AWS S3 / Sovereign MinIO (`s3://`), Azure Blob, Google Cloud Storage, and HuggingFace / HTTPS APIs.
-- **Sterile `lsof` & `pgrep` Process Reaper:** Audits active TCP port bindings and purges orphaned inference processes before staging or hot-swapping models.
-- **Zero-Dead-Space Telemetry & 64 KB Ring-Buffered Logs:** Full-height **Colibrì Engine Stream (`/tmp/colibri.log`)** with automatic 64 KB ring-log capping to prevent SSH TTY lockups and browser DOM freezes during multi-week uptime.
-- **1-Click BMAS Executive Landscape PDF Audit Report:** Exports a timestamped, STAR-formatted compliance and hardware audit report via `@media print`.
-
----
+* **Zero-Copy `/dev/shm` Shared-Memory Staging & Live RAM-Disk Gas Gauge:** Streams quantized MoE weights directly into volatile Linux RAM disk (`/dev/shm/colibri_models`) so inference engines execute at full host DDR memory bandwidth. The top-left SVG gas gauge tracks real-time `/dev/shm` consumption as a percentage of total available RAM-disk capacity (`(Used / Total) × 100`, e.g., `7.2 / 31.3 GB = 23%`), giving operators instant visibility into staging headroom.
+* **Self-Healing Auto-Fixer & Pre-Flight Model Auditor (Working-Directory Scoped):** Automatically inspects models discovered inside the operator's configured working directory and resolves deployment blockers before inference launch:
+  * **Strict Directory Isolation:** Operates **exclusively** within the user's configured target working path—never scanning, modifying, or touching files outside that directory.
+  * **Pre-Flight Integrity Checks:** Audits checkpoints for missing tokenizer artifacts (`tokenizer.json`, `vocab.json`, `tokenizer.model`) and incomplete weight shards, halting cleanly with actionable logs rather than burning compute on broken downloads.
+  * **Automated Dependency & Quantization Pipeline:** Verifies required conversion toolchains (`gguf`, `sentencepiece`, `protobuf`, `tiktoken`), runs background GGUF conversions with live ring-buffered log streaming, and automatically routes `PTQ1_0` ternary models to `llama-server-prism` and standard GGUFs to `llama-server`.
+  * **VRAM-Aware Auto-Offloading:** Dynamically calculates GPU layer offloading against live free VRAM so models exceeding single-card memory split cleanly across GPU VRAM and host DDR without OOM crashes.
+* **Persistent Default Working Path Lock:** Includes a **Set as default working path** lock under *Model Sourcing & Multi-Protocol Provisioning* (persisted via browser `localStorage`) so operators do not have to re-enter local NVMe/SSD, NFS/Lustre, or S3 paths across sessions.
+* **Live Silicon-Reactive 3D P1–P4 MLP Reactor (`100vw × 100vh`) & 8-Slot Multi-GPU Telemetry HUD:**
+  * **8-Slot Multi-GPU Bank (`GPU0`–`GPU7`):** Queries `nvidia-smi` via `/api/gpus` to display up to 8 GPU slots in the top-left of the full-screen reactor. Detected cards illuminate with live status LEDs (green/amber) and model names (e.g., RTX 3070, 4090, 5090, H100/B200) while empty slots render greyed out to indicate multi-card expansion capacity. Clicking any active GPU switches the live P4 telemetry panel to that specific card.
+  * **P1 – Storage & Host DDR Bus:** Tracks active memory tier (`HYBRID_VRAM_SHM`) and available host DDR headroom.
+  * **P2 – Volatile `/dev/shm` Ring:** Monitors real-time `/dev/shm` capacity, utilization percentage, and resident MoE model count.
+  * **P3 – MoE Routing & CPU Flux:** Driven by real-time `/proc/stat` CPU utilization deltas—cruises in calm cyan at idle and automatically surges into gold/white plasma flux (`40%–100%` load) during active prompt generation.
+  * **P4 – GPU Silicon & Port Hygiene:** Streams per-GPU utilization (`%`), VRAM allocation (`MB`), thermal telemetry (`°C`), target port binding, and zombie process counts.
+  * Click the gold **`+`** control on the MLP card to launch the interactive full-screen (`100vw × 100vh`) 3D reactor with pointer-drag orbit and live 4-plane HUD.
+* **1440p / Multi-Resolution Auto-Fit Control Plane & Live Hardware Profile Bar:** Viewport-locked `100vh` 3-column grid automatically adapts across 1080p, 1440p, and 4K displays with independent internal column scrolling and zero outer page overflow. A persistent bottom-center **Live Hardware Profile** strip continuously reports host CPU topology, detected GPU silicon, and total system memory alongside the bottom-right Multi-NIC / 802.1Q VLAN telemetry drawer.
+* **80% Viewport PKI / mTLS Volatile Trust Vault:** Injects PEM Root/Server CA bundles and optional mTLS client keys directly into `/dev/shm/.bmas_secure/` (`chmod 600`) with automatic environment export (`AWS_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`, `SSL_CERT_FILE`). Keys never touch persistent storage and purge automatically on reboot.
+* **Multi-Protocol MoE Ingestion:** Supports Local NVMe/SSD/USB, NFS/Lustre/BeeGFS/Spectrum Scale mounts, AWS S3 / Sovereign MinIO (`s3://`), Azure Blob, Google Cloud Storage, and Hugging Face / HTTPS endpoints.
+* **Sterile `lsof` & `pgrep` Process Reaper (`bmas_reset_prometheus.sh`):** Audits active TCP port bindings and purges orphaned inference processes before staging or hot-swapping models.
+* **Zero-Dead-Space Telemetry & 64 KB Ring-Buffered Logs:** Full-height Colibrì Engine Stream (`/tmp/colibri.log`) with automatic 64 KB ring-log capping to prevent SSH TTY lockups and browser DOM freezes during multi-week uptime.
+* **Enterprise Security, Licensing & Executive Reporting:** Built-in **Console Lock**, hardware-bound **Commercial Node License** gate, and **1-Click BMAS Executive Landscape PDF Audit Report** exporting a timestamped, STAR-formatted compliance and hardware audit via `@media print`.
 
 ## 3. Quick Start & Deployment
 
