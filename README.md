@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="assets/prometheus_hero.svg?v=1" alt="BMAS Project Prometheus Live Simulation — /dev/shm Zero-Copy, Auto-Fixer, 8-Slot NVIDIA Multi-GPU P1-P4 Reactor &amp; Hardware Node Fingerprint" width="100%" />
-</p>
+![BMAS Project Prometheus Live Simulation](assets/prometheus_hero.svg)
 
 # BMAS Project Prometheus (`bmas-prometheus`) v1.2.0
 **Cython-Compiled (`.so`) Bare-Metal Mixture-of-Experts (MoE) `/dev/shm` Zero-Copy Orchestrator, PKI/mTLS Gateway & Live Silicon Telemetry Suite**
