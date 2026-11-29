@@ -1,4 +1,6 @@
-![BMAS Project Prometheus Live Simulation](assets/prometheus_hero.svg)
+[![BMAS Project Prometheus Live Simulation](assets/prometheus_hero.svg)](https://proxy80.github.io/bmas-prometheus/demo.html)
+
+<p align="center"><strong>Click the simulation above to launch the <a href="https://proxy80.github.io/bmas-prometheus/demo.html">Full-Screen Interactive Prometheus Sandbox (demo.html)</a></strong> — test /dev/shm staging, working-dir Auto-Fixer, 8-GPU switching, and the 3D P1–P4 MLP Reactor.</p>
 
 # BMAS Project Prometheus (`bmas-prometheus`) v1.2.0
 **Cython-Compiled (`.so`) Bare-Metal Mixture-of-Experts (MoE) `/dev/shm` Zero-Copy Orchestrator, PKI/mTLS Gateway & Live Silicon Telemetry Suite**

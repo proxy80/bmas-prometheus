@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BMAS Project Prometheus v1.2.0 — Interactive Bare-Metal Sandbox</title>
+<style>
+  :root {
+    --bg: #06090f;
+    --panel: #0d1117;
+    --panel-alt: #0f172a;
+    --border: #1e293b;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --cyan: #38bdf8;
+    --teal: #22d3ee;
+    --green: #22c55e;
+    --gold: #f59e0b;
+    --red: #ef4444;
+    --purple: #a78bfa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100vh; width: 100vw; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex; flex-direction: column;
+  }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+  /* Header */
+  header {
+    flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 16px; background: #0b111d;
+    border-bottom: 1px solid var(--border); gap: 12px; flex-wrap: wrap;
+  }
+  .brand-wrap { display: flex; align-items: center; gap: 12px; }
+  .dots { display: flex; gap: 6px; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; }
+  .dot.r { background: #ef4444; } .dot.y { background: #f59e0b; } .dot.g { background: #10b981; }
+  .title { font-size: 14px; font-weight: 700; letter-spacing: 0.5px; color: #f8fafc; }
+  .subtitle { font-size: 10.5px; color: var(--cyan); }
+
+  .hdr-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pill-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 6px; font-size: 11px; font-weight: 700;
+    cursor: pointer; border: 1px solid var(--border); background: var(--panel-alt);
+    color: var(--text); transition: all 0.15s;
+  }
+  .pill-btn:hover { border-color: var(--cyan); box-shadow: 0 0 10px rgba(56,189,248,0.25); }
+  .pill-btn.cyan { border-color: #0284c7; background: #0c2438; color: #7dd3fc; }
+  .pill-btn.green { border-color: #16a34a; background: #0f291e; color: #86efac; }
+  .pill-btn.gold { border-color: #d97706; background: #2b1d08; color: #fcd34d; }
+  .pill-btn.fp { border-color: var(--cyan); background: #131c2e; color: #f8fafc; }
+
+  /* Main 3-Column Grid */
+  main {
+    flex: 1 1 auto; min-height: 0;
+    display: grid; grid-template-columns: 1.08fr 1.18fr 1fr;
+    gap: 12px; padding: 12px; overflow: hidden;
+  }
+  .col {
+    display: flex; flex-direction: column; gap: 12px;
+    min-height: 0; min-width: 0; overflow-y: auto;
+    scrollbar-width: thin; scrollbar-color: #30363d transparent;
+  }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .panel-hdr {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11.5px; font-weight: 700; letter-spacing: 0.4px; color: #f1f5f9;
+    border-bottom: 1px solid #162032; padding-bottom: 7px;
+  }
+  .badge {
+    font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px;
+    background: #1e293b; color: var(--cyan);
+  }
+
+  /* Gauge & Staging */
+  .gauge-row { display: flex; align-items: center; gap: 16px; }
+  .gauge-box { position: relative; width: 96px; height: 96px; flex: 0 0 auto; }
+  .gauge-text {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+  }
+  .gauge-pct { font-size: 18px; font-weight: 700; color: #f8fafc; }
+  .gauge-sub { font-size: 9px; color: var(--muted); }
+  .env-stats { flex: 1; display: flex; flex-direction: column; gap: 5px; font-size: 11px; }
+  .stat-line { display: flex; justify-content: space-between; color: var(--muted); }
+  .stat-line strong { color: #f8fafc; }
+
+  /* Path Input & Model Table */
+  .path-row { display: flex; gap: 6px; }
+  .path-input {
+    flex: 1; background: #06090f; border: 1px solid #334155; border-radius: 6px;
+    color: #f8fafc; padding: 6px 10px; font-size: 11.5px;
+  }
+  .chk-row { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--cyan); cursor: pointer; }
+  .model-list { display: flex; flex-direction: column; gap: 7px; }
+  .model-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 10px; border-radius: 7px; background: #090e18; border: 1px solid #1e293b;
+  }
+  .model-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .model-name { font-size: 11.5px; font-weight: 700; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .model-tags { display: flex; gap: 6px; font-size: 10px; }
+  .tag { padding: 1px 6px; border-radius: 4px; font-weight: 700; }
+  .tag.ok { background: #0f291e; color: #4ade80; border: 1px solid #166534; }
+  .tag.warn { background: #2e1010; color: #f87171; border: 1px solid #991b1b; }
+  .tag.size { background: #1e293b; color: #cbd5e1; }
+  .model-btns { display: flex; gap: 5px; flex-shrink: 0; }
+  .btn-sm {
+    padding: 4px 8px; border-radius: 5px; font-size: 10.5px; font-weight: 700;
+    cursor: pointer; border: 1px solid transparent; transition: all 0.15s;
+  }
+  .btn-sm.load { background: #0284c7; color: #fff; }
+  .btn-sm.load:hover { background: #0ea5e9; }
+  .btn-sm.fix { background: #d97706; color: #fff; }
+  .btn-sm.fix:hover { background: #f59e0b; }
+  .btn-sm.sterilize { background: #7f1d1d; color: #fecaca; border-color: #991b1b; }
+  .btn-sm.sterilize:hover { background: #991b1b; }
+
+  /* Center: 8-Slot Multi-GPU + P1-P4 Reactor */
+  .reactor-panel { flex: 1; min-height: 0; }
+  .gpu-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .gpu-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 700;
+    cursor: pointer; transition: all 0.15s;
+    background: #0f172a; border: 1px solid #334155; color: #cbd5e1;
+  }
+  .gpu-btn.active {
+    background: rgba(14,165,233,0.25); border-color: var(--cyan);
+    color: #f8fafc; box-shadow: 0 0 10px rgba(56,189,248,0.35);
+  }
+  .gpu-btn.empty {
+    opacity: 0.45; cursor: not-allowed; border-color: #1e293b; color: #64748b;
+  }
+  .led { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .led.on { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .led.hot { background: var(--gold); box-shadow: 0 0 6px var(--gold); }
+  .led.off { background: #334155; }
+
+  .canvas-wrap {
+    flex: 1; min-height: 220px; position: relative; border-radius: 8px;
+    background: radial-gradient(circle at center, #0a1526 0%, #04070d 100%);
+    border: 1px solid #1e293b; overflow: hidden; cursor: grab;
+  }
+  .canvas-wrap:active { cursor: grabbing; }
+  #reactorCanvas { width: 100%; height: 100%; display: block; }
+  .canvas-hint {
+    position: absolute; top: 8px; right: 10px; font-size: 10px; color: #64748b;
+    pointer-events: none;
+  }
+  .hud-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .hud-card {
+    background: #090e18; border: 1px solid #1e293b; border-radius: 7px;
+    padding: 8px 10px; font-size: 10.5px; display: flex; flex-direction: column; gap: 3px;
+  }
+  .hud-card.p4 { border-color: rgba(56,189,248,0.45); background: #0c1728; }
+  .hud-title { font-weight: 700; font-size: 10px; letter-spacing: 0.3px; }
+
+  /* Right: Ring-Buffered Logs */
+  .log-panel { flex: 1; min-height: 0; }
+  .log-box {
+    flex: 1; min-height: 0; overflow-y: auto; background: #05080f;
+    border: 1px solid #1e293b; border-radius: 7px; padding: 10px;
+    font-size: 11px; line-height: 1.55; color: #cbd5e1;
+    scrollbar-width: thin; scrollbar-color: #30363d transparent;
+  }
+  .log-line { margin-bottom: 4px; word-break: break-word; }
+  .log-line.info { color: var(--cyan); }
+  .log-line.ok { color: #4ade80; }
+  .log-line.warn { color: #fbbf24; }
+  .log-line.err { color: #f87171; }
+  .log-line.muted { color: #64748b; }
+
+  /* Footer */
+  footer {
+    flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
+    padding: 7px 16px; background: #0b111d; border-top: 1px solid var(--border);
+    font-size: 10.5px; color: var(--muted); gap: 10px; flex-wrap: wrap;
+  }
+
+  /* Modal */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(2,6,14,0.82);
+    display: none; align-items: center; justify-content: center; z-index: 999; padding: 20px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal-card {
+    width: 100%; max-width: 520px; background: #0d1422; border: 1px solid var(--cyan);
+    border-radius: 12px; padding: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .modal-hdr { display: flex; justify-content: space-between; align-items: center; }
+  .modal-hdr h3 { font-size: 14px; color: #f8fafc; }
+  .modal-body { font-size: 12px; color: #cbd5e1; line-height: 1.6; }
+  .fp-code {
+    background: #05080f; border: 1px solid #334155; padding: 10px; border-radius: 6px;
+    text-align: center; font-size: 15px; font-weight: 700; color: var(--cyan); letter-spacing: 1px;
+  }
+
+  @media (max-width: 1120px) {
+    html, body { height: auto; overflow: auto; }
+    main { grid-template-columns: 1fr; overflow: visible; }
+    .canvas-wrap { min-height: 260px; }
+    .log-box { max-height: 300px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand-wrap">
+    <div class="dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+    <div>
+      <div class="title">BMAS PROJECT PROMETHEUS <span class="mono" style="color:#38bdf8;font-size:11px;">v1.2.0 INTERACTIVE SANDBOX</span></div>
+      <div class="subtitle mono">Cython (.so) Bare-Metal MoE /dev/shm Zero-Copy Orchestrator • Linux x86_64 &amp; ARM64 • NVIDIA CUDA</div>
+    </div>
+  </div>
+  <div class="hdr-actions">
+    <button class="pill-btn gold" id="btnSurge">⚡ Simulate Inference Surge</button>
+    <button class="pill-btn cyan" id="btnTopology">🖥️ Switch to 8-GPU HGX Node</button>
+    <button class="pill-btn" id="btnPki">🔒 PKI / mTLS Vault</button>
+    <button class="pill-btn fp mono" id="btnFp">🧬 BMAS-7F9A-3070</button>
+    <a class="pill-btn green" href="https://github.com/proxy80/bmas-prometheus" style="text-decoration:none;">← GitHub Repo</a>
+  </div>
+</header>
+
+<main>
+  <!-- LEFT COLUMN -->
+  <div class="col">
+    <section class="panel">
+      <div class="panel-hdr">
+        <span>ZERO-COPY /dev/shm STAGING</span>
+        <span class="badge mono" id="engineBadge">PORT :8000 STANDBY</span>
+      </div>
+      <div class="gauge-row">
+        <div class="gauge-box">
+          <svg viewBox="0 0 100 100" width="96" height="96">
+            <circle cx="50" cy="50" r="40" fill="none" stroke="#1e293b" stroke-width="9"/>
+            <circle id="gaugeArc" cx="50" cy="50" r="40" fill="none" stroke="#38bdf8" stroke-width="9"
+              stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="251.3"
+              transform="rotate(-90 50 50)" style="transition: stroke-dashoffset 0.6s ease, stroke 0.3s;"/>
+          </svg>
+          <div class="gauge-text mono">
+            <span class="gauge-pct" id="gaugePct">0%</span>
+            <span class="gauge-sub">/dev/shm</span>
+          </div>
+        </div>
+        <div class="env-stats mono">
+          <div class="stat-line"><span>RAM-Disk Used:</span><strong id="shmReadout">0.0 / 31.3 GB</strong></div>
+          <div class="stat-line"><span>Memory Tier:</span><strong style="color:#38bdf8;">HYBRID_VRAM_SHM</strong></div>
+          <div class="stat-line"><span>Active Model:</span><strong id="activeModel">None</strong></div>
+          <div style="margin-top:4px;display:flex;gap:6px;">
+            <button class="btn-sm sterilize" id="btnSterilize">Sterilize /dev/shm &amp; Port</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" style="flex:1;">
+      <div class="panel-hdr">
+        <span>MODEL SOURCING &amp; AUTO-FIXER</span>
+        <span class="badge mono">DIR-SCOPED</span>
+      </div>
+      <div class="path-row">
+        <input id="workPath" class="path-input mono" type="text" value="/mnt/ssd/models" />
+        <button class="btn-sm load" id="btnScan">Scan</button>
+      </div>
+      <label class="chk-row mono">
+        <input type="checkbox" id="lockPathCb" checked style="accent-color:#38bdf8;" />
+        <span id="lockPathLbl">Default working path locked (/mnt/ssd/models)</span>
+      </label>
+
+      <div class="model-list" id="modelList">
+        <div class="model-item">
+          <div class="model-meta">
+            <div class="model-name mono">Ternary-Bonsai-2.5-27B</div>
+            <div class="model-tags mono">
+              <span class="tag ok">PTQ1_0 PRISM</span>
+              <span class="tag size">7.2 GB</span>
+            </div>
+          </div>
+          <div class="model-btns">
+            <button class="btn-sm load" onclick="loadModel('Ternary-Bonsai-2.5-27B', 7.2, 'llama-server-prism')">Load to RAM</button>
+          </div>
+        </div>
+
+        <div class="model-item">
+          <div class="model-meta">
+            <div class="model-name mono">Qwen3.6-35B-A3B-MoE</div>
+            <div class="model-tags mono">
+              <span class="tag ok">GGUF Q4_K_M</span>
+              <span class="tag size">16.4 GB</span>
+            </div>
+          </div>
+          <div class="model-btns">
+            <button class="btn-sm load" onclick="loadModel('Qwen3.6-35B-A3B-MoE', 16.4, 'llama-server')">Load to RAM</button>
+          </div>
+        </div>
+
+        <div class="model-item">
+          <div class="model-meta">
+            <div class="model-name mono">Qwen3.6-35B-Archive</div>
+            <div class="model-tags mono">
+              <span class="tag warn" id="archiveTag">NEEDS AUDIT / CONVERT</span>
+              <span class="tag size">6.8 GB</span>
+            </div>
+          </div>
+          <div class="model-btns">
+            <button class="btn-sm fix" id="btnAutoFix">Fix &amp; Auto-Rescan</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- CENTER COLUMN -->
+  <div class="col">
+    <section class="panel reactor-panel">
+      <div class="panel-hdr">
+        <span>P1–P4 SILICON-REACTIVE 3D MLP REACTOR</span>
+        <span class="badge mono" id="topoBadge">1-GPU WORKSTATION</span>
+      </div>
+
+      <!-- 8-Slot Multi-GPU Bank -->
+      <div class="gpu-bar mono" id="gpuBar"></div>
+
+      <!-- Interactive Canvas -->
+      <div class="canvas-wrap" id="canvasWrap">
+        <canvas id="reactorCanvas"></canvas>
+        <div class="canvas-hint mono">Drag to orbit • Click GPU0–GPU7 above</div>
+      </div>
+
+      <!-- 4-Plane Live HUD -->
+      <div class="hud-grid mono">
+        <div class="hud-card">
+          <span class="hud-title" style="color:#38bdf8;">P1 — STORAGE &amp; HOST DDR</span>
+          <span>Tier: HYBRID_VRAM_SHM</span>
+          <span style="color:#94a3b8;">Host DDR: 32.0 GB • Zero-Copy</span>
+        </div>
+        <div class="hud-card">
+          <span class="hud-title" style="color:#22d3ee;">P2 — VOLATILE /dev/shm RING</span>
+          <span id="hudP2">0.0 / 31.3 GB (0%)</span>
+          <span style="color:#94a3b8;">Mount: /dev/shm/colibri_models</span>
+        </div>
+        <div class="hud-card">
+          <span class="hud-title" style="color:#f59e0b;">P3 — MoE ROUTING &amp; CPU FLUX</span>
+          <span id="hudP3">CPU Load: 11% (Calm Cyan)</span>
+          <span style="color:#94a3b8;">/proc/stat Real-Time Delta</span>
+        </div>
+        <div class="hud-card p4">
+          <span class="hud-title" style="color:#4ade80;" id="hudP4Title">P4 — GPU0 (RTX 3070)</span>
+          <span id="hudP4Line1">GPU 12% • 41°C</span>
+          <span id="hudP4Line2" style="color:#94a3b8;">VRAM: 1.1 / 8.0 GB • PORT 8000</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- RIGHT COLUMN -->
+  <div class="col">
+    <section class="panel log-panel">
+      <div class="panel-hdr">
+        <span>LIVE TELEMETRY &amp; AUTO-FIXER STREAM</span>
+        <span class="badge mono">64 KB RING</span>
+      </div>
+      <div class="log-box mono" id="logBox"></div>
+    </section>
+  </div>
+</main>
+
+<footer class="mono">
+  <span>LIVE HARDWARE PROFILE: Linux Bare-Metal (RHEL 9 / Rocky 9 / Ubuntu) • x86_64 &amp; ARM64 • NVIDIA CUDA (1–8 GPUs) • DISA STIG Ready</span>
+  <span>© 2026 Bare Metal Applied Science LLC — Interactive Demo (Dummy Telemetry Only)</span>
+</footer>
+
+<!-- Modal for Fingerprint / PKI Vault -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal-card">
+    <div class="modal-hdr">
+      <h3 id="modalTitle">Hardware Node Fingerprint</h3>
+      <button class="btn-sm sterilize" id="modalClose">Close (ESC)</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const SHM_TOTAL = 31.3;
+  let shmUsed = 0.0;
+  let surgeActive = false;
+  let enterpriseMode = false;
+  let selectedGpu = 0;
+
+  const WORKSTATION_GPUS = [
+    { index: 0, name: "RTX 3070", full: "NVIDIA GeForce RTX 3070", util: 14, vramUsed: 1.2, vramTotal: 8.0, temp: 42 }
+  ];
+  const ENTERPRISE_GPUS = [
+    { index: 0, name: "H100 SXM", full: "NVIDIA H100 80GB HBM3", util: 64, vramUsed: 52.4, vramTotal: 80.0, temp: 58 },
+    { index: 1, name: "H100 SXM", full: "NVIDIA H100 80GB HBM3", util: 59, vramUsed: 49.1, vramTotal: 80.0, temp: 56 },
+    { index: 2, name: "H100 SXM", full: "NVIDIA H100 80GB HBM3", util: 71, vramUsed: 58.0, vramTotal: 80.0, temp: 61 },
+    { index: 3, name: "H100 SXM", full: "NVIDIA H100 80GB HBM3", util: 48, vramUsed: 41.2, vramTotal: 80.0, temp: 52 },
+    { index: 4, name: "RTX 5090", full: "NVIDIA GeForce RTX 5090", util: 35, vramUsed: 18.6, vramTotal: 32.0, temp: 49 },
+    { index: 5, name: "RTX 5090", full: "NVIDIA GeForce RTX 5090", util: 42, vramUsed: 21.0, vramTotal: 32.0, temp: 51 },
+    { index: 6, name: "B200", full: "NVIDIA B200 180GB", util: 77, vramUsed: 112.4, vramTotal: 180.0, temp: 63 },
+    { index: 7, name: "B200", full: "NVIDIA B200 180GB", util: 68, vramUsed: 98.0, vramTotal: 180.0, temp: 60 }
+  ];
+
+  const logBox = document.getElementById("logBox");
+  function addLog(msg, cls = "") {
+    const ts = new Date().toTimeString().slice(0, 8);
+    const el = document.createElement("div");
+    el.className = "log-line " + cls;
+    el.textContent = `[${ts}] ${msg}`;
+    logBox.appendChild(el);
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+
+  function updateGauge() {
+    const pct = Math.min(100, Math.round((shmUsed / SHM_TOTAL) * 100));
+    const circ = 251.3;
+    const offset = circ - (pct / 100) * circ;
+    const arc = document.getElementById("gaugeArc");
+    arc.setAttribute("stroke-dashoffset", offset.toFixed(1));
+    arc.setAttribute("stroke", pct > 75 ? "#f59e0b" : pct > 0 ? "#22c55e" : "#38bdf8");
+    document.getElementById("gaugePct").textContent = pct + "%";
+    document.getElementById("shmReadout").textContent = `${shmUsed.toFixed(1)} / ${SHM_TOTAL.toFixed(1)} GB`;
+    document.getElementById("hudP2").textContent = `${shmUsed.toFixed(1)} / ${SHM_TOTAL.toFixed(1)} GB (${pct}%)`;
+  }
+
+  function currentGpus() {
+    return enterpriseMode ? ENTERPRISE_GPUS : WORKSTATION_GPUS;
+  }
+
+  function renderGpuBar() {
+    const gpus = currentGpus();
+    const byIdx = new Map(gpus.map(g => [g.index, g]));
+    if (!byIdx.has(selectedGpu)) selectedGpu = 0;
+    const bar = document.getElementById("gpuBar");
+    bar.innerHTML = "";
+    for (let i = 0; i < 8; i++) {
+      const g = byIdx.get(i);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const isAct = g && selectedGpu === i;
+      btn.className = "gpu-btn" + (g ? (isAct ? " active" : "") : " empty");
+      btn.disabled = !g;
+      const utilNow = g ? Math.min(100, g.util + (surgeActive ? 28 : 0)) : 0;
+      const ledCls = !g ? "off" : (utilNow >= 60 ? "hot" : "on");
+      btn.innerHTML = `<span class="led ${ledCls}"></span><span>${g ? `GPU${i} · ${g.name}` : `GPU${i}`}</span>`;
+      if (g) {
+        btn.onclick = () => { selectedGpu = i; renderGpuBar(); };
+      }
+      bar.appendChild(btn);
+    }
+    const sel = byIdx.get(selectedGpu);
+    if (sel) {
+      const u = Math.min(100, sel.util + (surgeActive ? 28 : 0));
+      const t = sel.temp + (surgeActive ? 11 : 0);
+      const v = Math.min(sel.vramTotal, sel.vramUsed + (shmUsed > 0 ? 4.9 : 0)).toFixed(1);
+      document.getElementById("hudP4Title").textContent = `P4 — GPU${sel.index} (${sel.full})`;
+      document.getElementById("hudP4Line1").textContent = `GPU ${u}% • ${t}°C`;
+      document.getElementById("hudP4Line2").textContent = `VRAM: ${v} / ${sel.vramTotal.toFixed(1)} GB • PORT 8000`;
+    }
+  }
+
+  window.loadModel = (name, sizeGb, engine) => {
+    shmUsed = sizeGb;
+    updateGauge();
+    document.getElementById("activeModel").textContent = name;
+    document.getElementById("engineBadge").textContent = "PORT :8000 LIVE";
+    document.getElementById("engineBadge").style.color = "#4ade80";
+    addLog(`[STAGE] Zero-copy streaming ${name} (${sizeGb} GB) -> /dev/shm/colibri_models`, "info");
+    addLog(`[VRAM] _auto_ngl_args(): Computed safe GPU/DDR split for active NVIDIA silicon`, "muted");
+    addLog(`[ENGINE] Launched ${engine} on :8000 — Zero storage I/O jitter.`, "ok");
+    renderGpuBar();
+  };
+
+  document.getElementById("btnSterilize").onclick = () => {
+    shmUsed = 0;
+    surgeActive = false;
+    updateGauge();
+    document.getElementById("activeModel").textContent = "None";
+    document.getElementById("engineBadge").textContent = "PORT :8000 STANDBY";
+    document.getElementById("engineBadge").style.color = "#38bdf8";
+    document.getElementById("hudP3").textContent = "CPU Load: 11% (Calm Cyan)";
+    addLog("[REAPER] Executed lsof/pgrep port audit & purged /dev/shm/colibri_models.", "warn");
+    renderGpuBar();
+  };
+
+  document.getElementById("btnAutoFix").onclick = () => {
+    const dir = document.getElementById("workPath").value.trim() || "/mnt/ssd/models";
+    addLog(`[AUTOFIX] Starting background pre-flight audit strictly inside ${dir}/Qwen3.6-35B-Archive`, "info");
+    setTimeout(() => addLog("[AUTOFIX] Verified toolchain: gguf, sentencepiece, protobuf, tiktoken OK.", "muted"), 500);
+    setTimeout(() => addLog("[PREFLIGHT] Checking tokenizer.json, vocab.json, and safetensors shards...", "warn"), 1050);
+    setTimeout(() => addLog("[FAIL] Missing tokenizer files in Qwen3.6-35B-Archive. Ensure all weight shards and tokenizer files are completely downloaded to the target directory.", "err"), 1650);
+    setTimeout(() => addLog("[AUTOFIX] Halted cleanly — active inference on :8000 was NOT interrupted.", "ok"), 2150);
+  };
+
+  document.getElementById("btnSurge").onclick = () => {
+    surgeActive = !surgeActive;
+    document.getElementById("btnSurge").textContent = surgeActive ? "❄️ Return to Idle" : "⚡ Simulate Inference Surge";
+    document.getElementById("hudP3").textContent = surgeActive
+      ? "CPU Load: 84% (Gold/White Plasma Flux)"
+      : "CPU Load: 11% (Calm Cyan)";
+    addLog(surgeActive ? "[FLUX] Active MoE prompt generation — P3 surging to 84% plasma flux." : "[FLUX] Generation complete — P3 cruising in calm cyan idle.", surgeActive ? "warn" : "info");
+    renderGpuBar();
+  };
+
+  document.getElementById("btnTopology").onclick = () => {
+    enterpriseMode = !enterpriseMode;
+    selectedGpu = 0;
+    document.getElementById("btnTopology").textContent = enterpriseMode ? "🖥️ Switch to 1-GPU RTX 3070" : "🖥️ Switch to 8-GPU HGX Node";
+    document.getElementById("topoBadge").textContent = enterpriseMode ? "8-GPU ENTERPRISE NODE" : "1-GPU WORKSTATION";
+    addLog(enterpriseMode ? "[GPU] /api/gpus detected 8 NVIDIA CUDA GPUs (H100 / RTX 5090 / B200)." : "[GPU] /api/gpus detected 1 NVIDIA GPU (RTX 3070) + 7 expansion slots.", "info");
+    renderGpuBar();
+  };
+
+  // Default Working Path Lock (localStorage)
+  const wp = document.getElementById("workPath");
+  const cb = document.getElementById("lockPathCb");
+  const lbl = document.getElementById("lockPathLbl");
+  function syncLock() {
+    if (cb.checked) {
+      localStorage.setItem("bmas_demo_path", wp.value.trim());
+      lbl.textContent = `Default working path locked (${wp.value.trim()})`;
+      lbl.style.color = "#38bdf8";
+    } else {
+      lbl.textContent = "Set as default working path";
+      lbl.style.color = "#94a3b8";
+    }
+  }
+  cb.onchange = syncLock;
+  wp.oninput = () => { if (cb.checked) syncLock(); };
+  document.getElementById("btnScan").onclick = () => addLog(`[SCAN] Indexed working directory ${wp.value.trim()} — 3 models discovered.`, "info");
+
+  // Modals (Fingerprint & PKI Vault)
+  const modalBg = document.getElementById("modalBg");
+  function openModal(title, html) {
+    document.getElementById("modalTitle").textContent = title;
+    document.getElementById("modalBody").innerHTML = html;
+    modalBg.classList.add("open");
+  }
+  document.getElementById("modalClose").onclick = () => modalBg.classList.remove("open");
+  window.addEventListener("keydown", e => { if (e.key === "Escape") modalBg.classList.remove("open"); });
+
+  document.getElementById("btnFp").onclick = () => openModal(
+    "Hardware Node Fingerprint & Commercial Licensing",
+    `<p>Each Project Prometheus node generates a deterministic hardware fingerprint bound to the compiled Cython runtime (<code>prometheus_core.so</code>).</p>
+     <div class="fp-code mono" style="margin:12px 0;">BMAS-7F9A-3070 (DEMO ID)</div>
+     <p><strong>Commercial Node License:</strong> $499 / node (365-day activation key)<br/>
+     <strong>Enterprise Maintenance:</strong> $180 / year<br/>
+     <strong>Contact:</strong> jefferson@baremetalappliedscience.com</p>`
+  );
+
+  document.getElementById("btnPki").onclick = () => openModal(
+    "PKI / mTLS Volatile Trust Vault (/dev/shm/.bmas_secure)",
+    `<p>Enterprise and DoD air-gapped enclaves inject custom Root CA PEM bundles and mTLS client certificates directly into volatile RAM (<code>chmod 600</code>).</p>
+     <p style="margin-top:8px;">Automatically exports <code>AWS_CA_BUNDLE</code>, <code>REQUESTS_CA_BUNDLE</code>, and <code>SSL_CERT_FILE</code> for Sovereign MinIO/S3, Azure, GCS, and private HTTPS endpoints. <strong>Keys never touch persistent disk and purge automatically on reboot.</strong></p>`
+  );
+
+  // Interactive P1-P4 Isometric Canvas
+  const canvas = document.getElementById("reactorCanvas");
+  const ctx = canvas.getContext("2d");
+  let rotX = 0.25, rotY = -0.35, dragging = false, lastX = 0, lastY = 0;
+  let t = 0;
+
+  const wrap = document.getElementById("canvasWrap");
+  wrap.onpointerdown = e => { dragging = true; lastX = e.clientX; lastY = e.clientY; };
+  window.onpointerup = () => { dragging = false; };
+  window.onpointermove = e => {
+    if (!dragging) return;
+    rotY += (e.clientX - lastX) * 0.008;
+    rotX = Math.max(-0.8, Math.min(0.8, rotX + (e.clientY - lastY) * 0.008));
+    lastX = e.clientX; lastY = e.clientY;
+  };
+
+  function drawReactor() {
+    const rect = canvas.getBoundingClientRect();
+    if (canvas.width !== Math.floor(rect.width) || canvas.height !== Math.floor(rect.height)) {
+      canvas.width = Math.max(300, Math.floor(rect.width));
+      canvas.height = Math.max(200, Math.floor(rect.height));
+    }
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    t += surgeActive ? 0.06 : 0.025;
+
+    const cx = W / 2, cy = H / 2;
+    const planes = [
+      { x: -1.65, label: "P1 · DDR", color: "#38bdf8" },
+      { x: -0.55, label: "P2 · /dev/shm", color: "#22d3ee" },
+      { x:  0.55, label: "P3 · MoE FLUX", color: surgeActive ? "#fde047" : "#f59e0b" },
+      { x:  1.65, label: "P4 · NVIDIA GPU", color: "#22c55e" }
+    ];
+
+    function proj(x, y, z) {
+      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+      const x1 = x * cosY - z * sinY;
+      const z1 = x * sinY + z * cosY;
+      const y2 = y * cosX - z1 * sinX;
+      const z2 = y * sinX + z1 * cosX;
+      const scale = Math.min(W, H) * 0.24 / (4.4 - z2 * 0.45);
+      return { sx: cx + x1 * scale * 2.1, sy: cy + y2 * scale * 2.1 };
+    }
+
+    // Draw flux beams between planes
+    for (let row = -0.6; row <= 0.61; row += 0.6) {
+      const a = proj(-1.65, row, 0), b = proj(1.65, row, 0);
+      ctx.strokeStyle = surgeActive ? "rgba(250,204,21,0.55)" : "rgba(56,189,248,0.28)";
+      ctx.lineWidth = surgeActive ? 2.2 : 1.3;
+      ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+
+      const prog = (t * 0.45 + (row + 1) * 0.3) % 1;
+      const px = a.sx + (b.sx - a.sx) * prog;
+      const py = a.sy + (b.sy - a.sy) * prog;
+      ctx.fillStyle = surgeActive ? "#fef08a" : "#38bdf8";
+      ctx.beginPath(); ctx.arc(px, py, surgeActive ? 4 : 3, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Draw 4 isometric planes
+    planes.forEach(p => {
+      const pts = [
+        proj(p.x, -0.95, -0.65), proj(p.x, -0.95, 0.65),
+        proj(p.x,  0.95,  0.65), proj(p.x,  0.95, -0.65)
+      ];
+      ctx.fillStyle = p.color + (surgeActive && p.label.includes("P3") ? "44" : "22");
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].sx, pts[0].sy);
+      pts.slice(1).forEach(pt => ctx.lineTo(pt.sx, pt.sy));
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      for (let ny = -0.55; ny <= 0.56; ny += 0.55) {
+        const nd = proj(p.x, ny, 0);
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(nd.sx, nd.sy, 3.6, 0, Math.PI * 2); ctx.fill();
+      }
+      const lblPt = proj(p.x, 1.25, 0);
+      ctx.fillStyle = p.color;
+      ctx.font = "700 10.5px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(p.label, lblPt.sx, lblPt.sy);
+    });
+
+    requestAnimationFrame(drawReactor);
+  }
+
+  // Boot demo
+  addLog("[BOOT] BMAS Project Prometheus v1.2.0 Interactive Sandbox ready.", "ok");
+  addLog("[TIP] Click 'Load to RAM', 'Fix & Auto-Rescan', 'Switch to 8-GPU HGX Node', or drag the 3D Reactor.", "info");
+  loadModel("Ternary-Bonsai-2.5-27B", 7.2, "llama-server-prism");
+  drawReactor();
+})();
+</script>
+</body>
+</html>
