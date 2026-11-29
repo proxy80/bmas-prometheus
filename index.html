@@ -294,6 +294,62 @@
 .bmas-mlp-hud-card .p-val { font-size: 0.95rem; font-weight: 800; color: #fff; font-family: monospace; }
 .bmas-mlp-hud-card .p-sub { font-size: 0.72rem; color: #8b949e; margin-top: 3px; }
 
+    
+        /* BMAS Non-Breaking Controls: Boot Pulse, Gated Launch Buttons, Single Thermal Capacity Bar */
+        @keyframes bmasBootPulse {
+            0%, 100% { box-shadow: 0 0 6px rgba(56, 139, 253, 0.55); filter: brightness(1.0); }
+            50% { box-shadow: 0 0 16px rgba(56, 139, 253, 0.95), 0 0 24px rgba(0, 216, 255, 0.45); filter: brightness(1.22); }
+        }
+        .bmas-boot-ready {
+            animation: bmasBootPulse 1.8s ease-in-out infinite;
+            border: 1px solid #58a6ff !important;
+        }
+        .bmas-colibri-disabled,
+        .bmas-colibri-disabled:hover {
+            background-color: #21262d !important;
+            color: #6e7681 !important;
+            border: 1px solid #30363d !important;
+            cursor: not-allowed !important;
+            opacity: 0.55 !important;
+            pointer-events: none !important;
+            box-shadow: none !important;
+        }
+        .bmas-colibri-active {
+            background-color: var(--bmas-success) !important;
+            color: #ffffff !important;
+            box-shadow: 0 0 10px rgba(46, 160, 67, 0.65);
+        }
+        .bmas-cap-wrap {
+            margin-top: 10px;
+            padding: 10px 12px;
+            border: 1px solid var(--bmas-border);
+            border-radius: 6px;
+            background: rgba(13, 17, 23, 0.85);
+            font-family: monospace;
+        }
+        .bmas-cap-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.78rem;
+            color: #c9d1d9;
+            margin-bottom: 6px;
+        }
+        .bmas-cap-track {
+            position: relative;
+            width: 100%;
+            height: 12px;
+            border-radius: 999px;
+            background: #161b22;
+            border: 1px solid #30363d;
+            overflow: hidden;
+        }
+        .bmas-cap-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #1d4ed8 0%, #06b6d4 35%, #eab308 70%, #ff1e1e 100%);
+            transition: width 0.25s ease;
+        }
     </style>
 
 <!-- BMAS Clean 1440p Viewport Fit -->
@@ -378,7 +434,7 @@
                     <span>Environment Status</span>
                     <span style="font-size:0.76rem; font-weight:normal; color:#8b949e;">
                         Engine Port:
-                        <input type="number" id="engine-port-input" value="8000" style="width:70px; padding:2px 6px; display:inline-block; font-family:monospace;" onchange="updateEnginePort()">
+                        <input type="number" id="engine-port-input" value="8000" min="1024" max="65535" style="width:86px; padding:2px 6px; display:inline-block; font-family:monospace;" onchange="updateEnginePort()">
                     </span>
                 </h2>
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
@@ -388,7 +444,7 @@
                         <div style="margin-top: 12px; display: flex; gap: 6px; flex-wrap: wrap;">
                             <button class="warning small" onclick="stopEngine()">Stop Engine</button>
                             <button class="danger small" onclick="sterilizeEnvironment()">Force Sterilize</button>
-                            <button class="accent small" id="top-open-web-btn" onclick="openColibriWeb()">Open Colibrì Web (:8000)</button>
+                            <button class="accent small bmas-colibri-disabled" id="top-open-web-btn" onclick="openColibriWeb()" disabled title="Boot Engine first to launch Colibrì Web">Open Colibrì Web (:8000)</button>
                         </div>
                     </div>
                     <div style="text-align: center;">
@@ -435,7 +491,10 @@
                     </div>
                 </div>
                 <div style="margin-top: 12px;">
-                    <label>Available Source Models (Dynamic Discovery)</label>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                        <label style="margin:0;">Available Source Models (Dynamic Discovery)</label>
+                        <button class="small" id="bmas-sort-weights-btn" onclick="toggleWeightSort()" style="font-size:0.72rem; padding:2px 8px;">Size: Small &rarr; Large &uarr;</button>
+                    </div>
                     <table>
                         <thead><tr><th>Model</th><th>Size</th><th>Compatibility</th><th style="text-align:right;">Execution</th></tr></thead>
                         <tbody id="source-models-body"><tr><td colspan="4" style="color:#8b949e;">No source configured. Enter a Local/NFS path or configure a Cloud/PKI endpoint above.</td></tr></tbody>
@@ -447,6 +506,16 @@
                         <thead><tr><th>Model</th><th>Size</th><th style="text-align:right;">Action</th></tr></thead>
                         <tbody id="ram-models-body"><tr><td colspan="3" style="color:#8b949e;">RAM Disk is empty.</td></tr></tbody>
                     </table>
+                </div>
+            </div>
+
+            <div class="bmas-cap-wrap" id="bmas-capacity-bar">
+                <div class="bmas-cap-header">
+                    <span>Capacity Load (/dev/shm Resident RAM)</span>
+                    <span id="bmas-cap-label">0% (0B / ---)</span>
+                </div>
+                <div class="bmas-cap-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <div id="bmas-cap-fill" class="bmas-cap-fill"></div>
                 </div>
             </div>
         </div>
@@ -780,6 +849,17 @@
                 }
                 const engineBadge = document.getElementById('engine-status');
                 engineBadge.innerText = data.port_status; engineBadge.className = data.is_running ? "status-badge" : "status-badge offline";
+                const topOpenBtn = document.getElementById('top-open-web-btn');
+                if (topOpenBtn) {
+                    topOpenBtn.disabled = !data.is_running;
+                    topOpenBtn.classList.toggle('bmas-colibri-disabled', !data.is_running);
+                    topOpenBtn.classList.toggle('bmas-colibri-active', !!data.is_running);
+                }
+                const capFill = document.getElementById('bmas-cap-fill');
+                const capLabel = document.getElementById('bmas-cap-label');
+                const capPct = Math.max(0, Math.min(100, Number(data.shm_percent) || 0));
+                if (capFill) capFill.style.width = capPct + '%';
+                if (capLabel) capLabel.textContent = `${Math.round(capPct)}% (${data.shm_usage || '0B'} / ${data.shm_total || '---'})`;
                 document.getElementById('inference-stream-flow').style.display = data.is_running ? 'block' : 'none';
                 const zombieBadge = document.getElementById('zombie-status');
                 zombieBadge.innerText = `${data.zombies} DETECTED`; zombieBadge.className = data.zombies === 0 ? "status-badge" : "status-badge offline";
@@ -793,8 +873,43 @@
                     : data.processes.map(p => `<tr><td style="color:var(--bmas-danger); font-family:monospace;">${p.pid}</td><td style="font-family:monospace; font-size:0.76rem;">${p.cmd.substring(0, 48)}</td><td style="text-align:right;"><button class="danger small" onclick="targetKill('${p.pid}')">Kill</button></td></tr>`).join('');
                 document.getElementById('ram-models-body').innerHTML = (!data.ram_models || data.ram_models.length === 0)
                     ? '<tr><td colspan="3" style="color:#8b949e;">RAM Disk is empty.</td></tr>'
-                    : data.ram_models.map(m => `<tr><td style="color:var(--bmas-success); font-weight:bold;">${m.name}</td><td>${m.size}</td><td style="text-align:right; white-space:nowrap;"><button class="accent small" onclick="launchEngine('${m.name}')" style="margin-right:6px;">Boot Engine</button><button class="small" style="background-color:var(--bmas-success); color:#fff;" onclick="openColibriWeb()">Open Colibrì Web ↗</button></td></tr>`).join('');
+                    : data.ram_models.map(m => `<tr><td style="color:var(--bmas-success); font-weight:bold;">${m.name}</td><td>${m.size}</td><td style="text-align:right; white-space:nowrap;"><button class="accent small ${data.is_running ? '' : 'bmas-boot-ready'}" onclick="launchEngine('${m.name}')" style="margin-right:6px;">Boot Engine</button><button class="small ${data.is_running ? 'bmas-colibri-active' : 'bmas-colibri-disabled'}" ${data.is_running ? '' : 'disabled title="Boot Engine first"'} onclick="openColibriWeb()">Open Colibrì Web ↗</button></td></tr>`).join('');
             }).catch(() => {});
+        }
+
+        let bmasScannedModels = [];
+        let bmasWeightSortDir = 'asc';
+
+        function parseBmasSizeBytes(sizeStr) {
+            if (!sizeStr) return 0;
+            const m = String(sizeStr).trim().match(/([0-9.]+)\s*(TB|GB|MB|KB|B|TiB|GiB|MiB|KiB)?/i);
+            if (!m) return 0;
+            const val = parseFloat(m[1]) || 0;
+            const unit = (m[2] || 'B').toUpperCase();
+            const mult = { B: 1, KB: 1e3, KIB: 1024, MB: 1e6, MIB: 1024**2, GB: 1e9, GIB: 1024**3, TB: 1e12, TIB: 1024**4 };
+            return val * (mult[unit] || 1);
+        }
+
+        function renderSourceModels() {
+            const tbody = document.getElementById('source-models-body');
+            if (!tbody || !bmasScannedModels.length) return;
+            const dir = bmasWeightSortDir === 'desc' ? -1 : 1;
+            const sorted = [...bmasScannedModels].sort((a, b) => (parseBmasSizeBytes(a.size) - parseBmasSizeBytes(b.size)) * dir);
+            tbody.innerHTML = sorted.map(m => {
+                const isGguf = (m.runtime === 'llama.cpp');
+                const runFn = isGguf ? `launchGguf('${m.path}')` : `launchDirect('${m.path}')`;
+                const fixBtn = m.fixable
+                    ? `<button class="accent small" onclick="openAutofixWizard('${m.name}', '${m.fix_type}', '${(m.fix_reason || '').replace(/'/g, '')}', '${m.path}')" style="margin-right:4px;">Fix &amp; Rescan</button>`
+                    : '';
+                return `<tr title="${m.hint}"><td style="color:var(--bmas-accent); font-weight:600;">${m.name}</td><td>${m.size}</td><td><span class="status-badge ${m.badge_color}">${m.badge}</span></td><td style="text-align:right; white-space:nowrap;">${fixBtn}<button class="small" ${(m.ready_for_coli && m.fits_shm) ? '' : 'disabled'} onclick="startTransfer('${m.path}')" title="${m.hint}">Load to RAM</button> <button class="warning small" ${m.ready_for_coli ? '' : 'disabled'} onclick="${runFn}" title="${m.hint}">Direct Run</button></td></tr>`;
+            }).join('');
+        }
+
+        function toggleWeightSort() {
+            bmasWeightSortDir = (bmasWeightSortDir === 'asc') ? 'desc' : 'asc';
+            const btn = document.getElementById('bmas-sort-weights-btn');
+            if (btn) btn.innerHTML = bmasWeightSortDir === 'asc' ? 'Size: Small &rarr; Large &uarr;' : 'Size: Large &rarr; Small &darr;';
+            renderSourceModels();
         }
 
         function scanSource() {
@@ -805,14 +920,8 @@
                 const tbody = document.getElementById('source-models-body');
                 if (data.error) { logToConsole(`[ERROR] ${data.error}`); tbody.innerHTML = `<tr><td colspan="4" style="color:var(--bmas-danger);">${data.error}</td></tr>`; return; }
                 logToConsole(`[SCAN] Found ${data.models.length} model directories.`);
-                tbody.innerHTML = data.models.map(m => {
-                    const isGguf = (m.runtime === 'llama.cpp');
-                    const runFn = isGguf ? `launchGguf('${m.path}')` : `launchDirect('${m.path}')`;
-                    const fixBtn = m.fixable
-                        ? `<button class="accent small" onclick="openAutofixWizard('${m.name}', '${m.fix_type}', '${(m.fix_reason || '').replace(/'/g, '')}', '${m.path}')" style="margin-right:4px;">Fix &amp; Rescan</button>`
-                        : '';
-                    return `<tr title="${m.hint}"><td style="color:var(--bmas-accent); font-weight:600;">${m.name}</td><td>${m.size}</td><td><span class="status-badge ${m.badge_color}">${m.badge}</span></td><td style="text-align:right; white-space:nowrap;">${fixBtn}<button class="small" ${(m.ready_for_coli && m.fits_shm) ? '' : 'disabled'} onclick="startTransfer('${m.path}')" title="${m.hint}">Load to RAM</button> <button class="warning small" ${m.ready_for_coli ? '' : 'disabled'} onclick="${runFn}" title="${m.hint}">Direct Run</button></td></tr>`;
-                }).join('');
+                bmasScannedModels = data.models || [];
+                renderSourceModels();
             });
         }
         function startTransfer(fullPath) {
@@ -863,7 +972,7 @@
                 if (lastBytesRead > 0) {
                     const rMbps = ((data.bytes_read - lastBytesRead) / (1024 * 1024)) / dt;
                     const wMbps = ((data.bytes_written - lastBytesWritten) / (1024 * 1024)) / dt;
-                    document.getElementById('disk-metrics-text').innerText = `READ: ${Math.max(0, rMbps).toFixed(1)} MB/s | WRITE: ${Math.max(0, wMbps).toFixed(1)} MB/s`;
+                    document.getElementById('disk-metrics-text').textContent = `READ: ${Math.max(0, rMbps).toFixed(1)} MB/s | WRITE: ${Math.max(0, wMbps).toFixed(1)} MB/s`;
                 }
                 lastBytesRead = data.bytes_read; lastBytesWritten = data.bytes_written; lastMetricTime = now;
             }).catch(() => {});
