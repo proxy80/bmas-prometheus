@@ -85,6 +85,60 @@ def _get_live_silicon_load():
         "gpu_temp_c": gpu_temp,
     }
 
+def _get_shm_metrics():
+    try:
+        st = os.statvfs("/dev/shm")
+        total = int(st.f_frsize * st.f_blocks)
+        avail = int(st.f_frsize * st.f_bavail)
+        used = max(0, total - avail)
+        pct = round((used / total) * 100, 1) if total > 0 else 0.0
+        return {
+            "shm_total_bytes": total,
+            "shm_used_bytes": used,
+            "shm_avail_bytes": avail,
+            "shm_percent": pct,
+        }
+    except Exception:
+        return {
+            "shm_total_bytes": 0,
+            "shm_used_bytes": 0,
+            "shm_avail_bytes": 0,
+            "shm_percent": 0.0,
+        }
+
+def _get_all_gpus():
+    """Return telemetry for all detected NVIDIA GPUs (up to 8) via nvidia-smi."""
+    gpus = []
+    try:
+        out = subprocess.check_output(
+            [
+                "nvidia-smi",
+                "--query-gpu=index,name,utilization.gpu,memory.used,memory.total,temperature.gpu",
+                "--format=csv,noheader,nounits",
+            ],
+            stderr=subprocess.DEVNULL,
+            timeout=2,
+        ).decode("utf-8", errors="ignore").strip()
+        for line in out.splitlines()[:8]:
+            parts = [p.strip() for p in line.split(",")]
+            if len(parts) >= 6:
+                gpus.append({
+                    "index": int(parts[0]),
+                    "name": parts[1],
+                    "util_pct": int(float(parts[2])) if parts[2].replace(".", "", 1).isdigit() else 0,
+                    "vram_used_mib": int(float(parts[3])) if parts[3].replace(".", "", 1).isdigit() else 0,
+                    "vram_total_mib": int(float(parts[4])) if parts[4].replace(".", "", 1).isdigit() else 0,
+                    "temp_c": int(float(parts[5])) if parts[5].replace(".", "", 1).isdigit() else 0,
+                })
+    except Exception:
+        pass
+    return gpus
+
+
+@app.route("/api/gpus", methods=["GET"])
+def api_gpus():
+    return jsonify({"gpus": _get_all_gpus()})
+
 @app.route("/api/status", methods=["GET"])
 def api_status():
     global CURRENT_ENGINE_PORT
@@ -612,7 +666,7 @@ if not cfg_path.is_file():
 
 has_tok = any((model_dir / f).is_file() for f in ("tokenizer.json", "tokenizer.model", "vocab.json"))
 if not has_tok:
-    log("FAIL: Missing tokenizer files (tokenizer.json / vocab.json / tokenizer.model). Resume the full HF download via /mnt/ssd/fetch_models.sh.")
+    log("FAIL: Missing tokenizer files (tokenizer.json / vocab.json / tokenizer.model). Ensure all model weight shards and tokenizer files are completely downloaded to the target directory.")
     sys.exit(3)
 
 # 2. Check safetensors index & shard integrity
@@ -639,7 +693,7 @@ if missing_shards or corrupt_shards:
         log(f"Example missing shard: {missing_shards[0]}")
     free_gb = shutil.disk_usage(model_dir).free / (1024 ** 3)
     log(f"Free space on target drive: {free_gb:.1f} GiB.")
-    log("REMEDIATION: Resume the full download using /mnt/ssd/fetch_models.sh (or use your already-converted Colibri model directory).")
+    log("FAIL: Missing tokenizer files (tokenizer.json / vocab.json / tokenizer.model). Ensure all model weight shards and tokenizer files are completely downloaded to the target directory.")
     sys.exit(3)
 
 # 3. Auto-install missing Python converter dependencies

@@ -295,6 +295,32 @@
 .bmas-mlp-hud-card .p-sub { font-size: 0.72rem; color: #8b949e; margin-top: 3px; }
 
     </style>
+
+<!-- BMAS Clean 1440p Viewport Fit -->
+<style id="bmas-1440p-fit">
+  @media (min-width: 1201px) {
+    html, body {
+      height: 100vh;
+      max-height: 100vh;
+      overflow: hidden;
+      box-sizing: border-box;
+    }
+    .grid-3col {
+      min-height: 0;
+      overflow: hidden;
+      align-items: stretch;
+    }
+    .col-stack {
+      min-height: 0;
+      min-width: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      scrollbar-width: thin;
+      scrollbar-color: #30363d transparent;
+    }
+  }
+</style>
+
 </head>
 <body>
     <div class="auth-gate-overlay" id="auth-gate">
@@ -1761,6 +1787,306 @@
   } else {
     upgradeGasGauge();
     if (typeof updateStatus === 'function') updateStatus();
+  }
+})();
+</script>
+
+
+<!-- BMAS Live /dev/shm Gas Gauge Binder -->
+<script id="bmas-shm-gauge-binder">
+(function() {
+  function fmtGb(bytes) {
+    return (Number(bytes || 0) / (1024 ** 3)).toFixed(1);
+  }
+
+  function applyGaugeTelemetry(payload) {
+    if (!payload || typeof payload !== 'object') return;
+    const totalBytes = Number(payload.shm_total_bytes || payload.ramdisk_total_bytes || payload.shm_total || 0);
+    const usedBytes = Number(payload.shm_used_bytes || payload.ramdisk_used_bytes || payload.shm_used || 0);
+    let pct = Number(payload.shm_percent);
+    if (!Number.isFinite(pct)) {
+      pct = totalBytes > 0 ? (usedBytes / totalBytes) * 100 : 0;
+    }
+    pct = Math.max(0, Math.min(100, pct));
+    const pctLabel = Math.round(pct) + '%';
+
+    const svgs = Array.from(document.querySelectorAll('svg'));
+    const gauge = svgs.find(s => {
+      const r = s.getBoundingClientRect();
+      return r.width >= 40 && r.width <= 240 && s.textContent.includes('%');
+    });
+
+    if (gauge) {
+      gauge.querySelectorAll('text').forEach(t => {
+        if ((t.textContent || '').trim().endsWith('%')) {
+          t.textContent = pctLabel;
+          t.style.fill = '#f0f6fc';
+          t.style.fontWeight = '700';
+        }
+      });
+
+      // Update circular stroke-dashoffset if present
+      gauge.querySelectorAll('circle').forEach(c => {
+        const rAttr = parseFloat(c.getAttribute('r'));
+        const dashArray = c.getAttribute('stroke-dasharray');
+        if (rAttr > 0 && dashArray) {
+          const circ = 2 * Math.PI * rAttr;
+          c.setAttribute('stroke-dasharray', circ.toFixed(2));
+          const offset = circ - (pct / 100) * circ;
+          c.setAttribute('stroke-dashoffset', offset.toFixed(2));
+        }
+      });
+    }
+
+    // Update nearby GB / percentage text in the Environment Status card if present
+    const panel = gauge ? gauge.closest('div[class*="card"], div[class*="panel"], section, aside') || gauge.parentElement?.parentElement : null;
+    if (panel && totalBytes > 0) {
+      const gbStr = `${fmtGb(usedBytes)} / ${fmtGb(totalBytes)} GB`;
+      panel.querySelectorAll('span, div, small, p').forEach(el => {
+        if (el.children.length === 0) {
+          const txt = (el.textContent || '').trim();
+          if (/^\d+(\.\d+)?\s*\/\s*\d+(\.\d+)?\s*GB$/i.test(txt)) {
+            el.textContent = gbStr;
+          }
+        }
+      });
+    }
+  }
+
+  // Wrap fetch to intercept /api/status responses automatically
+  const origFetch = window.fetch;
+  if (typeof origFetch === 'function' && !origFetch._bmasGaugeWrapped) {
+    window.fetch = async function(...args) {
+      const res = await origFetch.apply(this, args);
+      try {
+        const url = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
+        if (url.includes('/api/status')) {
+          const clone = res.clone();
+          clone.json().then(applyGaugeTelemetry).catch(() => {});
+        }
+      } catch (_) {}
+      return res;
+    };
+    window.fetch._bmasGaugeWrapped = true;
+  }
+
+  setInterval(() => {
+    if (typeof updateStatus === 'function') {
+      updateStatus();
+    } else {
+      fetch('/api/status').then(r => r.json()).then(applyGaugeTelemetry).catch(() => {});
+    }
+  }, 1500);
+})();
+</script>
+
+
+
+
+
+<!-- BMAS Default Working Path & Multi-GPU Reactor Selector -->
+<script id="bmas-default-path-and-multigpu">
+(function() {
+  const LS_PATH_KEY = 'bmas_default_working_path';
+  const LS_LOCK_KEY = 'bmas_default_working_path_locked';
+  let selectedGpuIdx = 0;
+  let lastGpus = [];
+
+  // --- 1. Default Working Directory Checkbox ---
+  function initDefaultPathControl() {
+    if (document.getElementById('bmas-default-path-wrap')) return;
+    const inputs = Array.from(document.querySelectorAll('input[type="text"], input:not([type])'));
+    const pathInput = inputs.find(el => {
+      const ph = (el.placeholder || '').toLowerCase();
+      const id = (el.id || '').toLowerCase();
+      const val = (el.value || '').toLowerCase();
+      return ph.includes('/mnt/') || ph.includes('path') || ph.includes('uri') || id.includes('path') || id.includes('dir') || val.includes('/mnt/');
+    });
+    if (!pathInput) return;
+
+    const savedPath = localStorage.getItem(LS_PATH_KEY);
+    const isLocked = localStorage.getItem(LS_LOCK_KEY) === '1';
+    if (isLocked && savedPath) pathInput.value = savedPath;
+
+    const wrap = document.createElement('div');
+    wrap.id = 'bmas-default-path-wrap';
+    wrap.style.cssText = 'display:flex;align-items:center;gap:8px;margin-top:6px;font-size:11px;color:#94a3b8;';
+
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.id = 'bmas-default-path-cb';
+    cb.checked = isLocked;
+    cb.style.cssText = 'cursor:pointer;accent-color:#38bdf8;width:13px;height:13px;';
+
+    const lbl = document.createElement('label');
+    lbl.htmlFor = 'bmas-default-path-cb';
+    lbl.style.cssText = 'cursor:pointer;user-select:none;';
+    lbl.textContent = isLocked && savedPath ? `Default working path locked (${savedPath})` : 'Set as default working path';
+
+    function syncDefault() {
+      const cur = (pathInput.value || '').trim();
+      if (cb.checked && cur) {
+        localStorage.setItem(LS_PATH_KEY, cur);
+        localStorage.setItem(LS_LOCK_KEY, '1');
+        lbl.textContent = `Default working path locked (${cur})`;
+        lbl.style.color = '#38bdf8';
+      } else {
+        localStorage.removeItem(LS_LOCK_KEY);
+        lbl.textContent = 'Set as default working path';
+        lbl.style.color = '#94a3b8';
+      }
+    }
+
+    cb.addEventListener('change', syncDefault);
+    pathInput.addEventListener('input', () => { if (cb.checked) syncDefault(); });
+
+    wrap.appendChild(cb);
+    wrap.appendChild(lbl);
+    (pathInput.parentElement || pathInput).insertAdjacentElement('afterend', wrap);
+  }
+
+  // --- 2. Top-Left 8-Slot Multi-GPU Bank in Full-Screen 3D MLP Reactor ---
+  function shortGpuName(name) {
+    return (name || 'GPU').replace(/^NVIDIA\s+/i, '').replace(/^GeForce\s+/i, '').trim();
+  }
+
+  function findReactorModal() {
+    // Match the full-screen modal by its Close (ESC) button
+    const closeBtn = Array.from(document.querySelectorAll('button')).find(b =>
+      /close\s*\(esc\)/i.test(b.textContent || '')
+    );
+    if (!closeBtn) return null;
+    // Walk up to the fixed/fullscreen modal root
+    let el = closeBtn.parentElement;
+    while (el && el !== document.body) {
+      const style = window.getComputedStyle(el);
+      if (style.position === 'fixed') return el;
+      el = el.parentElement;
+    }
+    return closeBtn.parentElement;
+  }
+
+  function ensureTopLeftGpuBar() {
+    let bar = document.getElementById('bmas-modal-gpu-bar');
+    if (bar && document.body.contains(bar)) return bar;
+
+    const modal = findReactorModal();
+    if (!modal) return null;
+
+    bar = document.createElement('div');
+    bar.id = 'bmas-modal-gpu-bar';
+    bar.style.cssText = [
+      'position:absolute;top:54px;left:20px;z-index:10050;',
+      'display:flex;flex-wrap:wrap;gap:6px;align-items:center;',
+      'padding:6px 10px;border-radius:8px;',
+      'background:rgba(13,17,23,0.82);border:1px solid rgba(56,189,248,0.3);',
+      'backdrop-filter:blur(6px);pointer-events:auto;'
+    ].join('');
+    modal.appendChild(bar);
+    return bar;
+  }
+
+  function updateP4HudCard(gpu) {
+    if (!gpu) return;
+    const modal = findReactorModal();
+    if (!modal) return;
+    const p4Header = Array.from(modal.querySelectorAll('div, span, h4, p')).find(el =>
+      el.children.length === 0 && /P4\s*[-—]\s*GPU/i.test(el.textContent || '')
+    );
+    if (!p4Header || !p4Header.parentElement) return;
+    const p4Card = p4Header.parentElement;
+
+    p4Header.textContent = `P4 — GPU${gpu.index} (${shortGpuName(gpu.name)})`;
+    const lines = Array.from(p4Card.querySelectorAll('div, span, p')).filter(el => el !== p4Header && el.children.length === 0);
+    lines.forEach(el => {
+      const t = el.textContent || '';
+      if (/GPU\s+\d+%/i.test(t)) {
+        el.textContent = `GPU ${gpu.util_pct}% • ${gpu.temp_c}°C`;
+      } else if (/VRAM:/i.test(t)) {
+        const portPart = t.includes('•') ? t.split('•').slice(1).join('•').trim() : 'PORT 8000';
+        el.textContent = `VRAM: ${gpu.vram_used_mib} / ${gpu.vram_total_mib} MB • ${portPart}`;
+      }
+    });
+  }
+
+  function render8GpuBank(gpus) {
+    lastGpus = Array.isArray(gpus) ? gpus : [];
+    const bar = ensureTopLeftGpuBar();
+    if (!bar) return;
+
+    const byIndex = new Map(lastGpus.map(g => [Number(g.index), g]));
+    if (!byIndex.has(selectedGpuIdx) && lastGpus.length > 0) {
+      selectedGpuIdx = Number(lastGpus[0].index);
+    }
+
+    bar.innerHTML = '';
+    for (let i = 0; i < 8; i++) {
+      const g = byIndex.get(i);
+      const detected = Boolean(g);
+      const active = detected && selectedGpuIdx === i;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.disabled = !detected;
+      btn.title = detected
+        ? `GPU${i}: ${g.name} (${g.util_pct}% | ${g.vram_used_mib}/${g.vram_total_mib} MB | ${g.temp_c}°C)`
+        : `GPU${i}: Empty slot (auto-detects up to 8 NVIDIA GPUs)`;
+
+      if (detected) {
+        btn.style.cssText = [
+          'display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:11px;font-weight:700;font-family:monospace;transition:all .15s;',
+          active
+            ? 'background:rgba(14,165,233,0.28);border:1px solid #38bdf8;color:#f8fafc;box-shadow:0 0 10px rgba(56,189,248,0.45);'
+            : 'background:rgba(15,23,42,0.85);border:1px solid #334155;color:#cbd5e1;'
+        ].join('');
+      } else {
+        btn.style.cssText = 'display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:6px;cursor:not-allowed;font-size:11px;font-weight:600;font-family:monospace;background:rgba(15,23,42,0.45);border:1px solid #1e293b;color:#64748b;opacity:0.55;';
+      }
+
+      const led = document.createElement('span');
+      if (detected) {
+        const ledColor = g.util_pct >= 60 ? '#f59e0b' : '#22c55e';
+        led.style.cssText = `width:8px;height:8px;border-radius:50%;display:inline-block;background:${ledColor};box-shadow:0 0 6px ${ledColor};`;
+      } else {
+        led.style.cssText = 'width:7px;height:7px;border-radius:50%;display:inline-block;background:#334155;';
+      }
+
+      const txt = document.createElement('span');
+      txt.textContent = detected ? `GPU${i} · ${shortGpuName(g.name)}` : `GPU${i}`;
+
+      btn.appendChild(led);
+      btn.appendChild(txt);
+
+      if (detected) {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectedGpuIdx = i;
+          render8GpuBank(lastGpus);
+        });
+      }
+      bar.appendChild(btn);
+    }
+
+    if (byIndex.has(selectedGpuIdx)) {
+      updateP4HudCard(byIndex.get(selectedGpuIdx));
+    }
+  }
+
+  function pollGpus() {
+    fetch('/api/gpus')
+      .then(r => r.json())
+      .then(d => render8GpuBank(d.gpus || []))
+      .catch(() => render8GpuBank([]));
+  }
+
+  setInterval(pollGpus, 2000);
+  document.addEventListener('click', () => setTimeout(pollGpus, 150));
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => { initDefaultPathControl(); pollGpus(); });
+  } else {
+    initDefaultPathControl();
+    pollGpus();
   }
 })();
 </script>

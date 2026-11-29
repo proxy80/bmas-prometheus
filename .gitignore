@@ -19,3 +19,8 @@ src_cython/
 setup.py
 issued_licenses/
 issue_license.py
+fetch_models.sh
+.bmas_smart_quant.py
+.llama_build/
+.llama_prism_build/
+bin/
