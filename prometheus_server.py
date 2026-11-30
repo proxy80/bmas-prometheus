@@ -1,3 +1,4 @@
+from gguf_preflight import validate_gguf_for_prometheus, RULESET_VERSION
 #!/usr/bin/env python3
 # ==============================================================================
 # BARE METAL APPLIED SCIENCE LLC (BMAS) - CONFIDENTIAL & PROPRIETARY
@@ -508,14 +509,33 @@ def _enrich_model_autofix(meta, parent_dir):
     meta["fix_reason"] = ""
 
     if "GGUF" in badge:
-        needs_prism = _is_ptq1_dir(meta.get("path", ""))
+        model_dir = meta.get("path", "")
+        gguf_files = sorted(
+            os.path.join(model_dir, f)
+            for f in (os.listdir(model_dir) if os.path.isdir(model_dir) else [])
+            if f.lower().endswith(".gguf")
+        )
+        preflight = validate_gguf_for_prometheus(gguf_files[0]) if gguf_files else None
+        meta["preflight_ruleset"] = RULESET_VERSION
+        if preflight and not preflight["compatible"]:
+            meta["badge"] = "INCOMPATIBLE GGUF"
+            meta["badge_color"] = "danger"
+            meta["ready_for_coli"] = False
+            meta["fixable"] = False
+            meta["runtime"] = "blocked"
+            meta["hint"] = preflight["reason"]
+            meta["fix_reason"] = preflight["reason"]
+            return meta
+
+        needs_prism = False if (preflight and preflight.get("engine") == "llama-server") else _is_ptq1_dir(model_dir)
         llama_bin = _find_prism_llama_server() if needs_prism else _find_llama_server()
         if llama_bin:
             meta["badge"] = "PTQ1 READY" if needs_prism else "GGUF READY"
             meta["badge_color"] = "success"
             meta["ready_for_coli"] = True
             meta["runtime"] = "llama.cpp"
-            meta["hint"] = f"GGUF runtime ready ({llama_bin}). Click Load to RAM or Direct Run."
+            pf_note = f" | {preflight['reason']}" if preflight else ""
+            meta["hint"] = f"GGUF runtime ready ({llama_bin}){pf_note}. Click Load to RAM or Direct Run."
         else:
             meta["ready_for_coli"] = False
             meta["fixable"] = True
