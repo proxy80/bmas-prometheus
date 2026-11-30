@@ -518,6 +518,16 @@
                     <div id="bmas-cap-fill" class="bmas-cap-fill"></div>
                 </div>
             </div>
+
+            <div class="bmas-cap-wrap" id="bmas-main-flops-bar" style="margin-top:8px;">
+                <div class="bmas-cap-header">
+                    <span style="color:#d2a8ff;">Compute Flux (Live GPU Silicon)</span>
+                    <span id="bmas-main-flops-label" style="color:#d2a8ff; font-family:monospace;">0.0 / 81.3 TFLOPS</span>
+                </div>
+                <div class="bmas-cap-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <div id="bmas-main-flops-fill" class="bmas-cap-fill" style="width:0%; background:linear-gradient(90deg, #58a6ff 0%, #bc8cff 55%, #ff7b72 100%); transition:width 0.35s ease, box-shadow 0.35s ease;"></div>
+                </div>
+            </div>
         </div>
 
         <div class="panel" style="display:flex; flex-direction:column; justify-content:space-between;">
@@ -1121,6 +1131,15 @@
         set("hud-p4-flops", flopsText);
         const barEl = document.getElementById("hud-p4-flops-bar");
         if (barEl) barEl.setAttribute("width", (pctClamped * 2).toFixed(1));
+
+        set("bmas-main-flops-label", `${flopsText} (${pctClamped.toFixed(0)}%)`);
+        const mainFill = document.getElementById("bmas-main-flops-fill");
+        if (mainFill) {
+            mainFill.style.width = `${pctClamped.toFixed(1)}%`;
+            mainFill.style.boxShadow = pctClamped > 5
+                ? "0 0 12px rgba(188, 140, 255, 0.75)"
+                : "none";
+        }
 
         const pill = document.getElementById("bmas-mlp-live-pill");
         if (pill) {
