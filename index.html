@@ -1016,6 +1016,21 @@
                 <div class="p-tag" style="color:#bc8cff;">P4 &bull; GPU SILICON &amp; PORT</div>
                 <div class="p-val" id="hud-p4-val">GPU 0% • 0°C</div>
                 <div class="p-sub" id="hud-p4-sub">VRAM: 0 / 8192 MB • Zombies: 0</div>
+                <div style="margin-top:6px;">
+                    <div style="display:flex; justify-content:space-between; font-size:0.72rem; color:#d2a8ff; font-family:monospace; margin-bottom:2px;">
+                        <span>COMPUTE FLUX</span>
+                        <span id="hud-p4-flops">0.0 / 81.3 TFLOPS</span>
+                    </div>
+                    <svg width="100%" height="7" viewBox="0 0 200 7" preserveAspectRatio="none" style="display:block; border-radius:4px; background:#161b22;">
+                        <defs>
+                            <linearGradient id="bmasFlopsGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                                <stop offset="0%" stop-color="#bc8cff"/>
+                                <stop offset="100%" stop-color="#58a6ff"/>
+                            </linearGradient>
+                        </defs>
+                        <rect id="hud-p4-flops-bar" x="0" y="0" width="0" height="7" rx="3" fill="url(#bmasFlopsGrad)"/>
+                    </svg>
+                </div>
             </div>
         </div>
     </div>
@@ -1080,6 +1095,32 @@
         set("hud-p3-sub", `Peak Compute Load: ${mlpState.peakPct.toFixed(1)}%`);
         set("hud-p4-val", `GPU ${mlpState.gpuPct.toFixed(0)}% • ${mlpState.gpuTempC}°C`);
         set("hud-p4-sub", `VRAM: ${mlpState.vramUsedMb} / ${mlpState.vramTotalMb} MB • ${mlpState.portStatus}`);
+
+        const _g = (mlpState.gpu || "").toUpperCase();
+        let peakTflops = 81.3;
+        if (_g.includes("GB300") || _g.includes("B300")) peakTflops = 5000;
+        else if (_g.includes("GB200") || _g.includes("B200")) peakTflops = 4500;
+        else if (_g.includes("B100")) peakTflops = 3500;
+        else if (_g.includes("H200") || _g.includes("H100")) peakTflops = 1979;
+        else if (_g.includes("L40S")) peakTflops = 733;
+        else if (_g.includes("A100")) peakTflops = 624;
+        else if (_g.includes("5090")) peakTflops = 838;
+        else if (_g.includes("5080")) peakTflops = 450;
+        else if (_g.includes("4090")) peakTflops = 330;
+        else if (_g.includes("4080")) peakTflops = 195;
+        else if (_g.includes("3090")) peakTflops = 142;
+        else if (_g.includes("3080")) peakTflops = 119;
+        else if (_g.includes("3070")) peakTflops = 81.3;
+        else if (_g.includes("3060")) peakTflops = 51.0;
+
+        const pctClamped = Math.max(0, Math.min(100, mlpState.gpuPct || 0));
+        const activeTflops = peakTflops * (pctClamped / 100);
+        const flopsText = peakTflops >= 1000
+            ? `${(activeTflops / 1000).toFixed(2)} / ${(peakTflops / 1000).toFixed(2)} PFLOPS`
+            : `${activeTflops.toFixed(1)} / ${peakTflops.toFixed(1)} TFLOPS`;
+        set("hud-p4-flops", flopsText);
+        const barEl = document.getElementById("hud-p4-flops-bar");
+        if (barEl) barEl.setAttribute("width", (pctClamped * 2).toFixed(1));
 
         const pill = document.getElementById("bmas-mlp-live-pill");
         if (pill) {
