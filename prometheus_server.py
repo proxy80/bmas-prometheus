@@ -342,7 +342,7 @@ def launch_engine():
         if not llama_bin:
             return jsonify({"error": "llama-server not installed."}), 400
         subprocess.Popen(
-            [llama_bin, "-m", ggufs_in_ram[0], "--host", "::", "--port", str(CURRENT_ENGINE_PORT), *_auto_ngl_args(ggufs_in_ram[0]), "-c", "4096"],
+            [llama_bin, "-m", ggufs_in_ram[0], "--host", "::", "--port", str(CURRENT_ENGINE_PORT), *_auto_ngl_args(ggufs_in_ram[0]), "-c", "4096", "-np", "1"],
             stdout=open("/tmp/colibri.log", "a"),
             stderr=subprocess.STDOUT,
         )
@@ -787,7 +787,7 @@ def api_launch_gguf():
     model_file = ggufs[0]
     port = str(CURRENT_ENGINE_PORT)
     subprocess.Popen(
-        [llama_bin, "-m", model_file, "--host", "::", "--port", port, *_auto_ngl_args(model_file), "-c", "4096"],
+        [llama_bin, "-m", model_file, "--host", "::", "--port", port, *_auto_ngl_args(model_file), "-c", "4096", "-np", "1"],
         stdout=open("/tmp/colibri.log", "a"),
         stderr=subprocess.STDOUT,
     )
