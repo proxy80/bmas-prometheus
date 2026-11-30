@@ -211,6 +211,13 @@
     .canvas-wrap { min-height: 260px; }
     .log-box { max-height: 300px; }
   }
+
+  .bmas-cap-wrap { margin-top: 10px; padding: 8px 10px; border: 1px solid #1e293b; border-radius: 6px; background: #06090f; }
+  .bmas-cap-hdr { display: flex; justify-content: space-between; font-size: 11px; color: #cbd5e1; margin-bottom: 5px; }
+  .bmas-cap-track { width: 100%; height: 10px; border-radius: 999px; background: #161b22; border: 1px solid #30363d; overflow: hidden; }
+  .bmas-cap-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #1d4ed8 0%, #06b6d4 35%, #eab308 70%, #ff1e1e 100%); transition: width 0.5s ease; }
+  .btn-colibri-off { background: #1e293b !important; color: #64748b !important; border: 1px solid #334155 !important; cursor: not-allowed !important; opacity: 0.6; }
+  .btn-colibri-on { background: #16a34a !important; color: #ffffff !important; border: 1px solid #22c55e !important; box-shadow: 0 0 10px rgba(34,197,94,0.5); }
 </style>
 </head>
 <body>
@@ -257,10 +264,22 @@
           <div class="stat-line"><span>RAM-Disk Used:</span><strong id="shmReadout">0.0 / 31.3 GB</strong></div>
           <div class="stat-line"><span>Memory Tier:</span><strong style="color:#38bdf8;">HYBRID_VRAM_SHM</strong></div>
           <div class="stat-line"><span>Active Model:</span><strong id="activeModel">None</strong></div>
-          <div style="margin-top:4px;display:flex;gap:6px;">
+          <div class="stat-line">
+            <span>Engine Port:</span>
+            <input type="number" id="demoPortInput" value="8000" min="1024" max="65535" style="width:76px;background:#06090f;color:#38bdf8;border:1px solid #334155;border-radius:4px;padding:1px 5px;font-family:monospace;font-size:12px;">
+          </div>
+          <div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn-sm sterilize" id="btnSterilize">Sterilize /dev/shm &amp; Port</button>
+            <button class="btn-sm btn-colibri-off" id="btnOpenColibri" disabled>Open Colibrì Web (:8000)</button>
           </div>
         </div>
+      </div>
+      <div class="bmas-cap-wrap mono">
+        <div class="bmas-cap-hdr">
+          <span>Capacity Load (/dev/shm Thermal Bar)</span>
+          <span id="demoCapLabel">0% (0.0 / 31.3 GB)</span>
+        </div>
+        <div class="bmas-cap-track"><div id="demoCapFill" class="bmas-cap-fill"></div></div>
       </div>
     </section>
 
@@ -661,6 +680,45 @@
   loadModel("Ternary-Bonsai-2.5-27B", 7.2, "llama-server-prism");
   drawReactor();
 })();
+
+  let demoActivePort = 8000, demoIsLive = false;
+  const portInputEl = document.getElementById("demoPortInput");
+  const openColibriEl = document.getElementById("btnOpenColibri");
+  const badgeEl = document.getElementById("engineBadge");
+  const capFillEl = document.getElementById("demoCapFill");
+  const capLabelEl = document.getElementById("demoCapLabel");
+
+  function syncDemoV12UI() {
+    const pct = Math.max(0, Math.min(100, parseFloat((document.getElementById("gaugePct")?.textContent || "0").replace("%", "")) || 0));
+    const shmText = document.getElementById("shmReadout")?.textContent || "0.0 / 31.3 GB";
+    if (capFillEl) capFillEl.style.width = pct + "%";
+    if (capLabelEl) capLabelEl.textContent = `${Math.round(pct)}% (${shmText})`;
+    demoIsLive = badgeEl ? badgeEl.textContent.includes("LIVE") : false;
+    if (badgeEl) badgeEl.textContent = `PORT :${demoActivePort} ${demoIsLive ? "LIVE" : "STANDBY"}`;
+    if (openColibriEl) {
+      openColibriEl.textContent = `Open Colibrì Web (:${demoActivePort})`;
+      openColibriEl.disabled = !demoIsLive;
+      openColibriEl.classList.toggle("btn-colibri-on", demoIsLive);
+      openColibriEl.classList.toggle("btn-colibri-off", !demoIsLive);
+    }
+  }
+
+  if (portInputEl) {
+    portInputEl.addEventListener("change", () => {
+      const val = parseInt(portInputEl.value, 10);
+      if (val >= 1024 && val <= 65535) {
+        demoActivePort = val;
+        addLog(`[PORT] Target Engine Port switched to :${demoActivePort} (1024-65535)`, "info");
+        syncDemoV12UI();
+      } else { portInputEl.value = demoActivePort; }
+    });
+  }
+  if (openColibriEl) {
+    openColibriEl.addEventListener("click", () => {
+      if (demoIsLive) addLog(`[WEBUI] Launching Colibrì Web Console on http://node:${demoActivePort}`, "ok");
+    });
+  }
+  setInterval(syncDemoV12UI, 400);
 </script>
 </body>
 </html>
