@@ -113,6 +113,16 @@ Project Prometheus core orchestration and telemetry routines are compiled into a
 * **SELinux `Enforcing` & `fapolicyd` Allowlisting:** On STIG-hardened hosts running SELinux in `Enforcing` mode or `fapolicyd` application allowlisting, default policies may block execution from custom directories. Label `/opt/bmas-prometheus` with `semanage fcontext` / `restorecon`, configure required booleans via `setsebool -P`, and register trusted paths/binaries with `fapolicyd-cli`.
 * **`systemd` Service Sandboxing (No `root` / No `chroot`):** Run Project Prometheus under a dedicated non-privileged service account using a `systemd` unit hardened with `User=`/`Group=`, `NoNewPrivileges=yes`, `ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`, `PrivateDevices=yes`, and explicit `ReadWritePaths=` scoped only to required state/log/license paths—without running as `root` or relying on legacy `chroot` jails.
 
+### What is the Auto-Fixer? Is it an AI Agent?
+**No.** The BMAS Auto-Fixer is **100% deterministic, non-AI systems code**—not an LLM, not an autonomous agent, and it makes zero external API calls.
+
+It is a bounded, auditable preflight remediator governed by **Preflight Ruleset 1.0**. When triggered, it performs strict, predictable bare-metal hygiene:
+- **Process & Port Recovery:** Safely terminates orphaned/zombie inference processes (`llama-server`, `llama-server-prism`) holding onto VRAM or locking inference ports.
+- **Memory Reclamation:** Clears stale or aborted model allocations in `/dev/shm` so zero-copy staging starts with clean RAM headroom.
+- **Runtime Validation:** Verifies GGUF compatibility, permissions, and deterministic engine flags (such as single-slot `-np 1` KV-cache sizing) before launch.
+
+It never improvises, never rewrites configuration files unpredictably, and never executes outside its hard-coded remediation scope.
+
 ## Multi-Home NIC, 802.1Q VLAN, IPv6 & DHCP Administration
 
 Project Prometheus v1.2.0 supports dual-stack IPv6/IPv4 (`::`) across multi-homed servers with multiple NICs and 802.1Q VLANs. To preserve non-root `systemd` / DISA STIG sandboxing, privileged host network changes (adding VLANs, toggling DHCP) are performed via the console admin utility, while live interface/VLAN/subnet visibility and runtime port adjustments are available directly in the Web UI.

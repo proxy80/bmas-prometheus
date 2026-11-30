@@ -520,8 +520,9 @@
             </div>
 
             <div class="bmas-cap-wrap" id="bmas-main-flops-bar" style="margin-top:8px;">
+                <div id="bmas-main-gpu-pills" style="display:none; flex-wrap:wrap; gap:4px; margin-bottom:6px;"></div>
                 <div class="bmas-cap-header">
-                    <span style="color:#d2a8ff;">Compute Flux (Live GPU Silicon)</span>
+                    <span id="bmas-main-flops-title" style="color:#d2a8ff;">Compute Flux (Live GPU Silicon)</span>
                     <span id="bmas-main-flops-label" style="color:#d2a8ff; font-family:monospace;">0.0 / 81.3 TFLOPS</span>
                 </div>
                 <div class="bmas-cap-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -1128,17 +1129,19 @@
         const flopsText = peakTflops >= 1000
             ? `${(activeTflops / 1000).toFixed(2)} / ${(peakTflops / 1000).toFixed(2)} PFLOPS`
             : `${activeTflops.toFixed(1)} / ${peakTflops.toFixed(1)} TFLOPS`;
-        set("hud-p4-flops", flopsText);
-        const barEl = document.getElementById("hud-p4-flops-bar");
-        if (barEl) barEl.setAttribute("width", (pctClamped * 2).toFixed(1));
+        if (!window.__bmasMultiGpuFlopsActive) {
+            set("hud-p4-flops", flopsText);
+            const barEl = document.getElementById("hud-p4-flops-bar");
+            if (barEl) barEl.setAttribute("width", (pctClamped * 2).toFixed(1));
 
-        set("bmas-main-flops-label", `${flopsText} (${pctClamped.toFixed(0)}%)`);
-        const mainFill = document.getElementById("bmas-main-flops-fill");
-        if (mainFill) {
-            mainFill.style.width = `${pctClamped.toFixed(1)}%`;
-            mainFill.style.boxShadow = pctClamped > 5
-                ? "0 0 12px rgba(188, 140, 255, 0.75)"
-                : "none";
+            set("bmas-main-flops-label", `${flopsText} (${pctClamped.toFixed(0)}%)`);
+            const mainFill = document.getElementById("bmas-main-flops-fill");
+            if (mainFill) {
+                mainFill.style.width = `${pctClamped.toFixed(1)}%`;
+                mainFill.style.boxShadow = pctClamped > 5
+                    ? "0 0 12px rgba(188, 140, 255, 0.75)"
+                    : "none";
+            }
         }
 
         const pill = document.getElementById("bmas-mlp-live-pill");
@@ -2238,6 +2241,109 @@
 
     if (byIndex.has(selectedGpuIdx)) {
       updateP4HudCard(byIndex.get(selectedGpuIdx));
+    }
+
+    // --- BMAS Multi-GPU Compute Flux (ALL | 0..7) ---
+    function bmasPeakTflops(name) {
+      const n = (name || "").toLowerCase();
+      if (n.includes("gb300") || n.includes("b300")) return 5000.0;
+      if (n.includes("gb200") || n.includes("b200")) return 4500.0;
+      if (n.includes("b100")) return 3500.0;
+      if (n.includes("h200") || n.includes("h100")) return 1979.0;
+      if (n.includes("l40s") || n.includes("l40")) return 733.0;
+      if (n.includes("a100")) return 624.0;
+      if (n.includes("5090")) return 838.0;
+      if (n.includes("5080")) return 450.0;
+      if (n.includes("4090")) return 330.3;
+      if (n.includes("4080")) return 194.9;
+      if (n.includes("4070")) return 116.6;
+      if (n.includes("3090")) return 142.0;
+      if (n.includes("3080")) return 119.0;
+      if (n.includes("3070")) return 81.3;
+      if (n.includes("3060")) return 51.0;
+      return 81.3;
+    }
+
+    const pillsWrap = document.getElementById("bmas-main-gpu-pills");
+    const titleEl = document.getElementById("bmas-main-flops-title");
+    const labelEl = document.getElementById("bmas-main-flops-label");
+    const fillEl = document.getElementById("bmas-main-flops-fill");
+
+    if (gpus && gpus.length > 0 && labelEl && fillEl) {
+      window.__bmasMultiGpuFlopsActive = true;
+      if (typeof window.__bmasFlopsScope === "undefined") {
+        window.__bmasFlopsScope = gpus.length > 1 ? "ALL" : gpus[0].index;
+      }
+      if (window.__bmasFlopsScope !== "ALL" && !byIndex.has(window.__bmasFlopsScope)) {
+        window.__bmasFlopsScope = gpus.length > 1 ? "ALL" : gpus[0].index;
+      }
+
+      if (pillsWrap) {
+        if (gpus.length > 1) {
+          pillsWrap.style.display = "flex";
+          pillsWrap.innerHTML = "";
+          const opts = ["ALL", ...gpus.map(g => g.index)];
+          opts.forEach(opt => {
+            const b = document.createElement("button");
+            b.type = "button";
+            const isAct = window.__bmasFlopsScope === opt;
+            b.textContent = opt === "ALL" ? `ALL (${gpus.length})` : `GPU ${opt}`;
+            b.style.cssText = isAct
+              ? "padding:2px 7px;border-radius:4px;font-size:10px;font-weight:700;font-family:monospace;cursor:pointer;background:rgba(188,140,255,0.28);border:1px solid #d2a8ff;color:#fff;box-shadow:0 0 8px rgba(188,140,255,0.45);"
+              : "padding:2px 7px;border-radius:4px;font-size:10px;font-weight:600;font-family:monospace;cursor:pointer;background:rgba(15,23,42,0.85);border:1px solid #334155;color:#94a3b8;";
+            b.addEventListener("click", (e) => {
+              e.stopPropagation();
+              window.__bmasFlopsScope = opt;
+              if (opt !== "ALL") selectedGpuIdx = opt;
+              render8GpuBank(lastGpus);
+            });
+            pillsWrap.appendChild(b);
+          });
+        } else {
+          pillsWrap.style.display = "none";
+        }
+      }
+
+      let activeT = 0, peakT = 0;
+      if (window.__bmasFlopsScope === "ALL") {
+        gpus.forEach(g => {
+          const pk = bmasPeakTflops(g.name);
+          peakT += pk;
+          activeT += pk * (Math.max(0, Math.min(100, g.util_pct || 0)) / 100);
+        });
+        if (titleEl) titleEl.textContent = `Compute Flux (${gpus.length}× GPU Aggregate)`;
+      } else {
+        const g = byIndex.get(window.__bmasFlopsScope) || gpus[0];
+        peakT = bmasPeakTflops(g.name);
+        activeT = peakT * (Math.max(0, Math.min(100, g.util_pct || 0)) / 100);
+        if (titleEl) titleEl.textContent = gpus.length > 1
+          ? `Compute Flux (GPU ${g.index})`
+          : "Compute Flux (Live GPU Silicon)";
+      }
+
+      const pct = peakT > 0 ? Math.max(0, Math.min(100, (activeT / peakT) * 100)) : 0;
+      const txt = peakT >= 1000
+        ? `${(activeT / 1000).toFixed(2)} / ${(peakT / 1000).toFixed(2)} PFLOPS`
+        : `${activeT.toFixed(1)} / ${peakT.toFixed(1)} TFLOPS`;
+
+      labelEl.textContent = `${txt} (${pct.toFixed(0)}%)`;
+      fillEl.style.width = `${pct.toFixed(1)}%`;
+      fillEl.style.boxShadow = pct > 5 ? "0 0 12px rgba(188, 140, 255, 0.75)" : "none";
+
+      // Sync P4 HUD to selected GPU
+      const p4Gpu = byIndex.get(selectedGpuIdx) || gpus[0];
+      if (p4Gpu) {
+        const p4Pk = bmasPeakTflops(p4Gpu.name);
+        const p4Pct = Math.max(0, Math.min(100, p4Gpu.util_pct || 0));
+        const p4Act = p4Pk * (p4Pct / 100);
+        const p4Txt = p4Pk >= 1000
+          ? `${(p4Act / 1000).toFixed(2)} / ${(p4Pk / 1000).toFixed(2)} PFLOPS`
+          : `${p4Act.toFixed(1)} / ${p4Pk.toFixed(1)} TFLOPS`;
+        const p4El = document.getElementById("hud-p4-flops");
+        const p4Bar = document.getElementById("hud-p4-flops-bar");
+        if (p4El) p4El.textContent = p4Txt;
+        if (p4Bar) p4Bar.setAttribute("width", (p4Pct * 2).toFixed(1));
+      }
     }
   }
 
