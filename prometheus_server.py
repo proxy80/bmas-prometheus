@@ -140,6 +140,147 @@ def _get_all_gpus():
 def api_gpus():
     return jsonify({"gpus": _get_all_gpus()})
 
+# --- BMAS KV-Cache Governor (Deterministic Smart Reset + OOM Guardrail) ---
+_KV_GOV_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".kv_governor.json")
+
+def _load_kv_gov():
+    default_ctx = int(os.environ.get("BMAS_CTX_SIZE", "16384"))
+    state = {"ctx_size": default_ctx, "kv_quant": "f16"}
+    try:
+        if os.path.exists(_KV_GOV_FILE):
+            with open(_KV_GOV_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data.get("ctx_size"), int) and data["ctx_size"] >= 2048:
+                state["ctx_size"] = data["ctx_size"]
+            if data.get("kv_quant") in ("f16", "q8_0", "q4_0"):
+                state["kv_quant"] = data["kv_quant"]
+    except Exception:
+        pass
+    return state
+
+def _save_kv_gov(ctx_size, kv_quant):
+    state = {"ctx_size": int(ctx_size), "kv_quant": kv_quant if kv_quant in ("f16", "q8_0", "q4_0") else "f16"}
+    with open(_KV_GOV_FILE, "w", encoding="utf-8") as f:
+        json.dump(state, f)
+    return state
+
+def _kv_engine_args():
+    st = _load_kv_gov()
+    args = ["-c", str(st["ctx_size"]), "-np", "1"]
+    if st["kv_quant"] in ("q8_0", "q4_0"):
+        args.extend(["-ctk", st["kv_quant"], "-ctv", st["kv_quant"]])
+    return args
+
+def _inspect_running_llama():
+    """Inspect active llama-server / llama-server-prism process without touching /dev/shm."""
+    try:
+        out = subprocess.check_output(["ps", "-eo", "pid,args"], stderr=subprocess.DEVNULL).decode("utf-8", errors="ignore")
+        for line in out.splitlines():
+            if "llama-server" in line and "grep" not in line:
+                parts = line.strip().split(None, 1)
+                if len(parts) < 2:
+                    continue
+                pid = int(parts[0])
+                cmd = parts[1]
+                tokens = cmd.split()
+                binary = tokens[0]
+                model_path = None
+                active_ctx = None
+                for idx, tok in enumerate(tokens):
+                    if tok == "-m" and idx + 1 < len(tokens):
+                        model_path = tokens[idx + 1]
+                    elif tok in ("-c", "--ctx-size") and idx + 1 < len(tokens):
+                        try:
+                            active_ctx = int(tokens[idx + 1])
+                        except Exception:
+                            pass
+                model_mib = 0
+                if model_path and os.path.exists(model_path):
+                    model_mib = int(os.path.getsize(model_path) / (1024 * 1024))
+                return {
+                    "running": True,
+                    "pid": pid,
+                    "binary": binary,
+                    "model_path": model_path,
+                    "model_name": os.path.basename(model_path) if model_path else None,
+                    "model_mib": model_mib,
+                    "active_ctx": active_ctx,
+                }
+    except Exception:
+        pass
+    return {"running": False, "pid": None, "binary": None, "model_path": None, "model_name": None, "model_mib": 0, "active_ctx": None}
+
+def _wait_port_free(port, timeout_s=6.0):
+    import socket, time
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        busy = False
+        for fam, addr in ((socket.AF_INET6, "::1"), (socket.AF_INET, "127.0.0.1")):
+            try:
+                with socket.socket(fam, socket.SOCK_STREAM) as s:
+                    s.settimeout(0.25)
+                    if s.connect_ex((addr, int(port))) == 0:
+                        busy = True
+                        break
+            except Exception:
+                pass
+        if not busy:
+            return True
+        time.sleep(0.25)
+    return False
+
+@app.route("/api/kv_governor", methods=["GET", "POST"])
+def api_kv_governor():
+    import signal, time
+    if request.method == "GET":
+        gpus = _get_all_gpus()
+        total_vram_mib = sum(g.get("vram_total_mib", 0) for g in gpus)
+        used_vram_mib = sum(g.get("vram_used_mib", 0) for g in gpus)
+        st = _load_kv_gov()
+        proc = _inspect_running_llama()
+        return jsonify({
+            "ctx_size": st["ctx_size"],
+            "kv_quant": st["kv_quant"],
+            "gpu_count": len(gpus),
+            "total_vram_mib": total_vram_mib,
+            "used_vram_mib": used_vram_mib,
+            "engine": proc,
+            "port": CURRENT_ENGINE_PORT,
+        })
+
+    data = request.get_json(silent=True) or {}
+    ctx_size = int(data.get("ctx_size", 16384))
+    kv_quant = str(data.get("kv_quant", "f16")).lower()
+    reload_now = bool(data.get("reload_now", True))
+    st = _save_kv_gov(ctx_size, kv_quant)
+
+    proc = _inspect_running_llama()
+    reloaded = False
+    msg = f"Saved KV-Cache Governor: {ctx_size} tokens ({kv_quant.upper()})."
+
+    if reload_now and proc.get("running") and proc.get("binary") and proc.get("model_path"):
+        try:
+            os.kill(proc["pid"], signal.SIGTERM)
+        except Exception:
+            pass
+        if not _wait_port_free(CURRENT_ENGINE_PORT, timeout_s=5.0):
+            try:
+                os.kill(proc["pid"], signal.SIGKILL)
+            except Exception:
+                pass
+            _wait_port_free(CURRENT_ENGINE_PORT, timeout_s=3.0)
+        time.sleep(0.4)
+        subprocess.Popen(
+            [proc["binary"], "-m", proc["model_path"], "--host", "::", "--port", str(CURRENT_ENGINE_PORT), *_auto_ngl_args(proc["model_path"]), *_kv_engine_args()],
+            stdout=open("/tmp/colibri.log", "a"),
+            stderr=subprocess.STDOUT,
+        )
+        reloaded = True
+        msg = f"Smart Reset complete: relaunched {proc['model_name']} on :{CURRENT_ENGINE_PORT} at {ctx_size} tokens ({kv_quant.upper()})."
+
+    return jsonify({"ok": True, "reloaded": reloaded, "message": msg, "state": st})
+
+
 @app.route("/api/status", methods=["GET"])
 def api_status():
     global CURRENT_ENGINE_PORT
@@ -342,7 +483,7 @@ def launch_engine():
         if not llama_bin:
             return jsonify({"error": "llama-server not installed."}), 400
         subprocess.Popen(
-            [llama_bin, "-m", ggufs_in_ram[0], "--host", "::", "--port", str(CURRENT_ENGINE_PORT), *_auto_ngl_args(ggufs_in_ram[0]), "-c", "4096", "-np", "1"],
+            [llama_bin, "-m", ggufs_in_ram[0], "--host", "::", "--port", str(CURRENT_ENGINE_PORT), *_auto_ngl_args(ggufs_in_ram[0]), *_kv_engine_args()],
             stdout=open("/tmp/colibri.log", "a"),
             stderr=subprocess.STDOUT,
         )
@@ -355,7 +496,7 @@ def launch_engine():
             if not _lbin:
                 return jsonify({'error': 'GGUF runtime not installed. Click Fix & Rescan first.'}), 400
             subprocess.Popen(
-                [_lbin, '-m', _ggufs_ram[0], '--host', '::', '--port', str(CURRENT_ENGINE_PORT), *_auto_ngl_args(_ggufs_ram[0]), '-c', '4096'],
+                [_lbin, '-m', _ggufs_ram[0], '--host', '::', '--port', str(CURRENT_ENGINE_PORT), *_auto_ngl_args(_ggufs_ram[0]), *_kv_engine_args()],
                 stdout=open('/tmp/colibri.log', 'a'),
                 stderr=subprocess.STDOUT,
             )
@@ -386,7 +527,7 @@ def launch_direct():
         if not _lbin:
             return jsonify({'error': 'GGUF runtime not installed. Click Fix & Rescan first.'}), 400
         subprocess.Popen(
-            [_lbin, '-m', _ggufs_ram[0], '--host', '::', '--port', str(CURRENT_ENGINE_PORT), *_auto_ngl_args(_ggufs_ram[0]), '-c', '4096'],
+            [_lbin, '-m', _ggufs_ram[0], '--host', '::', '--port', str(CURRENT_ENGINE_PORT), *_auto_ngl_args(_ggufs_ram[0]), *_kv_engine_args()],
             stdout=open('/tmp/colibri.log', 'a'),
             stderr=subprocess.STDOUT,
         )
@@ -787,7 +928,7 @@ def api_launch_gguf():
     model_file = ggufs[0]
     port = str(CURRENT_ENGINE_PORT)
     subprocess.Popen(
-        [llama_bin, "-m", model_file, "--host", "::", "--port", port, *_auto_ngl_args(model_file), "-c", "4096", "-np", "1"],
+        [llama_bin, "-m", model_file, "--host", "::", "--port", port, *_auto_ngl_args(model_file), *_kv_engine_args()],
         stdout=open("/tmp/colibri.log", "a"),
         stderr=subprocess.STDOUT,
     )

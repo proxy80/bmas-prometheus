@@ -413,10 +413,10 @@
         </div>
         <div class="header-badges">
             <span class="status-badge accent" id="hw-badge">PROBING HARDWARE...</span>
-            <span class="status-badge" id="pki-header-badge" onclick="openPkiModal()" style="cursor:pointer; background:#30363d;">PKI / TLS: STANDARD</span>
+            <span class="status-badge" id="pki-header-badge" onclick="openPkiModal()" style="display:none; cursor:pointer; background:#30363d;">PKI / TLS: STANDARD</span>
             <span class="status-badge" id="license-badge" onclick="openLicenseModal()" style="cursor:pointer;">CHECKING LICENSE...</span>
+            <button class="small" id="kv-gov-btn" style="background:rgba(188,140,255,0.22); border:1px solid #d2a8ff; color:#fff;" onclick="openKvGovernorModal()">KV-Cache: 16K</button>
             <button class="small" style="background:var(--bmas-success); color:#fff;" onclick="exportBmasPdfReport()">Export BMAS PDF Report</button>
-            <button class="small" style="background:#30363d;" onclick="openLicenseModal()">License ($499)</button>
             <button class="danger small" onclick="lockConsoleGate()">Lock Console</button>
         </div>
     </div>
@@ -846,7 +846,7 @@
                     currentLicenseState = Boolean(data.license.licensed);
                     const gateLicStatus = document.getElementById('gate-license-status'), gateKeyBox = document.getElementById('gate-key-box');
                     if (data.license.licensed) {
-                        licBadge.className = "status-badge"; licBadge.innerText = `LICENSED: ${data.license.node_id} (${data.license.days_remaining}d)`;
+                        licBadge.className = "status-badge"; licBadge.innerText = `${(data.license.tier || "PRO").toUpperCase()} (${data.license.days_remaining}d)`;
                         gateLicStatus.value = `ACTIVE: ${data.license.tier} (${data.license.days_remaining} DAYS REMAINING)`;
                         gateLicStatus.style.color = "var(--bmas-success)"; gateKeyBox.style.display = "none";
                     } else {
@@ -2388,6 +2388,302 @@
   } else {
     initDefaultPathControl();
     pollGpus();
+  }
+})();
+</script>
+
+
+<!-- BMAS KV-Cache Governor Modal -->
+<div id="kv-gov-modal" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.92); z-index:9999; align-items:center; justify-content:center; backdrop-filter:blur(6px); padding:16px; box-sizing:border-box;">
+  <div style="background:#0d1117; border:1px solid #30363d; border-radius:12px; width:96vw; max-width:1440px; height:92vh; display:flex; flex-direction:column; color:#e6edf3; font-family:monospace; box-shadow:0 24px 80px rgba(0,0,0,0.8); overflow:hidden;">
+
+    <!-- Top Bar -->
+    <div style="display:flex; justify-content:space-between; align-items:center; padding:16px 24px; background:#161b22; border-bottom:1px solid #30363d;">
+      <div>
+        <div style="color:#d2a8ff; font-size:18px; font-weight:700;">KV-Cache Governor &amp; Deterministic Smart Reset</div>
+        <div style="color:#8b949e; font-size:12px; margin-top:3px;">Hardware-governed context window &amp; KV-cache precision controller across 1–8 NVIDIA GPUs</div>
+      </div>
+      <button type="button" onclick="closeKvGovernorModal()" style="background:#21262d; border:1px solid #30363d; border-radius:6px; color:#e6edf3; font-size:13px; padding:6px 14px; cursor:pointer; font-family:monospace;">ESC / Close &times;</button>
+    </div>
+
+    <!-- Main 2-Column Body -->
+    <div style="flex:1; overflow-y:auto; padding:22px 24px; display:grid; grid-template-columns:1.25fr 1fr; gap:24px; align-content:start;">
+
+      <!-- LEFT COLUMN: LIVE TELEMETRY & CONTROLS -->
+      <div style="display:flex; flex-direction:column; gap:18px;">
+
+        <!-- Live Hardware & Running State Banner -->
+        <div id="kv-gov-hw" style="font-size:13px; color:#c9d1d9; padding:14px 16px; background:#161b22; border-radius:8px; border:1px solid #30363d; line-height:1.6;">
+          Probing GPU VRAM &amp; active engine...
+        </div>
+
+        <!-- Context Window Tiers -->
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span style="font-size:12px; font-weight:700; color:#e6edf3; letter-spacing:0.5px;">1. SELECT TARGET CONTEXT WINDOW (TOKENS)</span>
+            <span style="font-size:11px; color:#8b949e;"><span style="color:#3fb950;">&#9679; Green = Currently Running</span> &nbsp;|&nbsp; <span style="color:#d2a8ff;">&#9679; Purple = Selected</span></span>
+          </div>
+          <div id="kv-gov-tiers" style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px;"></div>
+        </div>
+
+        <!-- KV-Cache Quantization -->
+        <div>
+          <div style="font-size:12px; font-weight:700; color:#e6edf3; letter-spacing:0.5px; margin-bottom:8px;">2. SELECT KV-CACHE PRECISION (-ctk / -ctv)</div>
+          <div id="kv-gov-quants" style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px;"></div>
+        </div>
+
+        <!-- Dynamic Change Preview / OOM Warning Banner -->
+        <div id="kv-gov-warn" style="display:none; font-size:13px; border-radius:8px; padding:14px 16px; line-height:1.55;"></div>
+
+        <!-- Live Execution Status -->
+        <div id="kv-gov-status" style="font-size:13px; color:#58a6ff; min-height:20px; font-weight:600;"></div>
+      </div>
+
+      <!-- RIGHT COLUMN: OPERATOR TUTORIAL & GUIDE -->
+      <div style="display:flex; flex-direction:column; gap:16px; background:#161b22; border:1px solid #30363d; border-radius:10px; padding:18px 20px; font-size:12.5px; line-height:1.6; color:#c9d1d9;">
+        <div style="font-size:14px; font-weight:700; color:#58a6ff; border-bottom:1px solid #21262d; padding-bottom:8px;">
+          Operator Guide: How to Configure the KV-Cache Governor
+        </div>
+
+        <div>
+          <strong style="color:#e6edf3;">Why does this window exist?</strong><br/>
+          Modern GGUF weights (such as 27B/35B models) often support 128K–262K tokens natively, but your inference server pre-allocates GPU VRAM for the <strong>KV-Cache</strong> at launch. If the cap is too low (e.g., 4K), long chats hit a token ceiling. If it is set higher than your available GPU VRAM, CUDA will crash with an <strong>Out-Of-Memory (OOM)</strong> error. This governor calculates your real-time VRAM headroom across 1–8 GPUs before you apply changes.
+        </div>
+
+        <div>
+          <strong style="color:#e6edf3;">Which KV-Cache Precision should I choose?</strong>
+          <div style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">
+            <div style="padding:10px 12px; background:#0d1117; border:1px solid #30363d; border-left:3px solid #38bdf8; border-radius:6px;">
+              <strong style="color:#38bdf8;">FP16 (1.0x VRAM — Default Precision)</strong><br/>
+              Full 16-bit floating-point KV-cache. Zero quantization loss. Best when you have plenty of VRAM headroom (e.g., 24 GB+ GPUs or multi-GPU nodes).
+            </div>
+            <div style="padding:10px 12px; background:#0d1117; border:1px solid #30363d; border-left:3px solid #3fb950; border-radius:6px;">
+              <strong style="color:#3fb950;">Q8_0 (0.5x VRAM — Recommended Sweet Spot)</strong><br/>
+              Cuts KV-cache VRAM usage in <strong>half</strong> with virtually indistinguishable output quality. Ideal for pushing 16K–32K context on 8 GB–16 GB GPUs.
+            </div>
+            <div style="padding:10px 12px; background:#0d1117; border:1px solid #30363d; border-left:3px solid #d29922; border-radius:6px;">
+              <strong style="color:#d29922;">Q4_0 (0.25x VRAM — Maximum Context Mode)</strong><br/>
+              Cuts KV-cache VRAM by <strong>75%</strong> to squeeze very long conversations onto tight VRAM cards. Slight tradeoff in ultra-long-context recall.
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <strong style="color:#e6edf3;">What happens when you click "Apply &amp; Smart Reload"?</strong>
+          <ol style="margin:6px 0 0 18px; padding:0; color:#8b949e;">
+            <li><strong>Inspects Live Engine:</strong> Detects the exact running <code style="color:#c9d1d9;">llama-server</code> PID, binary, and port.</li>
+            <li><strong>Surgical Engine Stop:</strong> Terminates <em>only</em> the inference process. Prometheus stays online and your model weights remain staged in <code style="color:#c9d1d9;">/dev/shm</code>.</li>
+            <li><strong>Port &amp; VRAM Clearance:</strong> Waits deterministically until the inference port is released to prevent zombie port collisions.</li>
+            <li><strong>Instant Relaunch:</strong> Boots the same <code style="color:#c9d1d9;">/dev/shm</code> model with your new <code style="color:#c9d1d9;">-c</code> and <code style="color:#c9d1d9;">-ctk/-ctv</code> flags in seconds.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Action Bar -->
+    <div style="display:flex; justify-content:space-between; align-items:center; padding:14px 24px; background:#161b22; border-top:1px solid #30363d;">
+      <div style="font-size:12px; color:#8b949e;">Settings persist globally in <code style="color:#c9d1d9;">.kv_governor.json</code> and govern all future model launches.</div>
+      <div style="display:flex; gap:10px;">
+        <button type="button" class="small" style="background:#21262d; color:#c9d1d9; padding:8px 16px; font-size:13px;" onclick="closeKvGovernorModal()">Cancel</button>
+        <button type="button" class="small" id="kv-gov-apply-btn" style="background:#8957e5; color:#fff; font-weight:700; padding:8px 20px; font-size:13px;" onclick="applyKvGovernor()">Apply &amp; Smart Reload</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function(){
+  const TIERS = [4096, 8192, 16384, 32768, 65536, 131072];
+  const QUANTS = [
+    { id: "f16",  label: "FP16",  sub: "1.0x VRAM · Max Precision", mult: 1.0 },
+    { id: "q8_0", label: "Q8_0",  sub: "0.5x VRAM · Sweet Spot",    mult: 0.5 },
+    { id: "q4_0", label: "Q4_0",  sub: "0.25x VRAM · Max Context",  mult: 0.25 }
+  ];
+  let kvData = null, selCtx = 16384, selQuant = "f16";
+
+  function estProjectedMib(ctx, quant) {
+    if (!kvData) return 0;
+    const qObj = QUANTS.find(q => q.id === quant) || QUANTS[0];
+    const baseModel = (kvData.engine && kvData.engine.model_mib) ? kvData.engine.model_mib : 5800;
+    const cudaOverhead = 550;
+    const kvPer1k = 48 * qObj.mult;
+    return Math.round(baseModel + cudaOverhead + (ctx / 1024) * kvPer1k);
+  }
+
+  function fmtK(n) { return Math.round(n / 1024) + "K"; }
+
+  function renderKvModal() {
+    if (!kvData) return;
+    const total = kvData.total_vram_mib || 8192;
+    const safeLimit = Math.round(total * 0.90);
+    const eng = kvData.engine || {};
+    const liveCtx = (eng.running && eng.active_ctx) ? eng.active_ctx : kvData.ctx_size;
+    const liveQuant = kvData.kv_quant || "f16";
+
+    document.getElementById("kv-gov-hw").innerHTML =
+      `<div style="display:flex; flex-wrap:wrap; gap:16px; align-items:center;">` +
+      `<span><strong style="color:#8b949e;">GPUs:</strong> <strong style="color:#fff;">${kvData.gpu_count || 1}</strong></span>` +
+      `<span><strong style="color:#8b949e;">Total VRAM:</strong> <strong style="color:#fff;">${total} MiB</strong></span>` +
+      `<span><strong style="color:#8b949e;">Used VRAM:</strong> <strong style="color:#58a6ff;">${kvData.used_vram_mib || 0} MiB</strong></span>` +
+      `<span><strong style="color:#8b949e;">Safe Ceiling (90%):</strong> <strong style="color:#3fb950;">${safeLimit} MiB</strong></span>` +
+      `</div>` +
+      `<div style="margin-top:8px; padding-top:8px; border-top:1px solid #21262d;">` +
+      `<strong style="color:#8b949e;">Live Engine:</strong> ` +
+      (eng.running
+        ? `<span style="color:#3fb950; font-weight:700;">&#9679; RUNNING</span> &nbsp;${eng.model_name} &nbsp;(PID ${eng.pid}) &nbsp;|&nbsp; Active: <strong style="color:#3fb950;">${fmtK(liveCtx)} / ${liveQuant.toUpperCase()}</strong>`
+        : `<span style="color:#8b949e;">Idle — configured default: <strong>${fmtK(liveCtx)} / ${liveQuant.toUpperCase()}</strong> (applies on next launch)</span>`) +
+      `</div>`;
+
+    const tiersEl = document.getElementById("kv-gov-tiers");
+    tiersEl.innerHTML = "";
+    TIERS.forEach(t => {
+      const proj = estProjectedMib(t, selQuant);
+      const oom = proj > safeLimit;
+      const isLive = (t === liveCtx);
+      const isSel = (t === selCtx);
+      const b = document.createElement("button");
+      b.type = "button";
+
+      let bg = "#161b22", border = "#30363d", color = "#c9d1d9", shadow = "none";
+      if (isSel && oom) {
+        bg = "rgba(248,81,73,0.28)"; border = "#f85149"; color = "#fff"; shadow = "0 0 12px rgba(248,81,73,0.45)";
+      } else if (isSel) {
+        bg = "rgba(188,140,255,0.26)"; border = "#d2a8ff"; color = "#fff"; shadow = "0 0 12px rgba(188,140,255,0.4)";
+      } else if (isLive) {
+        bg = "rgba(63,185,80,0.16)"; border = "#3fb950"; color = "#fff"; shadow = "0 0 10px rgba(63,185,80,0.3)";
+      } else if (oom) {
+        border = "#6e2b2b"; color = "#ff7b72";
+      }
+
+      b.style.cssText = `padding:12px 10px;border-radius:8px;cursor:pointer;font-family:monospace;text-align:left;background:${bg};border:1.5px solid ${border};color:${color};box-shadow:${shadow};transition:all .15s;`;
+      const badge = isLive
+        ? `<span style="float:right;font-size:10px;padding:1px 6px;border-radius:999px;background:#238636;color:#fff;font-weight:700;">RUNNING</span>`
+        : (isSel ? `<span style="float:right;font-size:10px;padding:1px 6px;border-radius:999px;background:${oom ? "#da3633" : "#8957e5"};color:#fff;font-weight:700;">${oom ? "OOM" : "SELECTED"}</span>` : "");
+      b.innerHTML = `<div style="font-size:16px;font-weight:700;">${fmtK(t)}${badge}</div>` +
+                    `<div style="font-size:11px;opacity:0.85;margin-top:4px;">~${proj} MiB &middot; ${oom ? "EXCEEDS VRAM" : "SAFE"}</div>`;
+      b.onclick = () => { selCtx = t; renderKvModal(); };
+      tiersEl.appendChild(b);
+    });
+
+    const qEl = document.getElementById("kv-gov-quants");
+    qEl.innerHTML = "";
+    QUANTS.forEach(q => {
+      const isLive = (q.id === liveQuant);
+      const isSel = (q.id === selQuant);
+      const b = document.createElement("button");
+      b.type = "button";
+
+      let bg = "#161b22", border = "#30363d", color = "#c9d1d9", shadow = "none";
+      if (isSel) {
+        bg = "rgba(56,189,248,0.22)"; border = "#38bdf8"; color = "#fff"; shadow = "0 0 10px rgba(56,189,248,0.35)";
+      } else if (isLive) {
+        bg = "rgba(63,185,80,0.16)"; border = "#3fb950"; color = "#fff";
+      }
+
+      b.style.cssText = `padding:11px 12px;border-radius:8px;cursor:pointer;font-family:monospace;text-align:left;background:${bg};border:1.5px solid ${border};color:${color};box-shadow:${shadow};transition:all .15s;`;
+      const badge = isLive
+        ? `<span style="float:right;font-size:10px;padding:1px 6px;border-radius:999px;background:#238636;color:#fff;font-weight:700;">RUNNING</span>`
+        : (isSel ? `<span style="float:right;font-size:10px;padding:1px 6px;border-radius:999px;background:#1f6feb;color:#fff;font-weight:700;">SELECTED</span>` : "");
+      b.innerHTML = `<div style="font-size:14px;font-weight:700;">${q.label}${badge}</div>` +
+                    `<div style="font-size:11px;opacity:0.8;margin-top:4px;">${q.sub}</div>`;
+      b.onclick = () => { selQuant = q.id; renderKvModal(); };
+      qEl.appendChild(b);
+    });
+
+    const projSel = estProjectedMib(selCtx, selQuant);
+    const changed = (selCtx !== liveCtx) || (selQuant !== liveQuant);
+    const warnEl = document.getElementById("kv-gov-warn");
+
+    if (projSel > safeLimit) {
+      warnEl.style.display = "block";
+      warnEl.style.background = "rgba(248,81,73,0.14)";
+      warnEl.style.border = "1px solid #f85149";
+      warnEl.style.color = "#ff7b72";
+      warnEl.innerHTML =
+        `<strong>&#9888; OOM WARNING — EXCEEDS SAFE VRAM HEADROOM:</strong><br/>` +
+        `Target <strong>${fmtK(selCtx)} (${selQuant.toUpperCase()})</strong> projects <strong>~${projSel} MiB</strong> vs your <strong>${safeLimit} MiB</strong> safe ceiling (${total} MiB total). ` +
+        `This will likely trigger a CUDA Out-Of-Memory crash. Switch to <strong>Q8_0 / Q4_0</strong> or pick a lower context tier.`;
+    } else if (changed) {
+      warnEl.style.display = "block";
+      warnEl.style.background = "rgba(56,189,248,0.12)";
+      warnEl.style.border = "1px solid #38bdf8";
+      warnEl.style.color = "#a5d6ff";
+      warnEl.innerHTML =
+        `<strong>READY FOR SMART RESET:</strong> Changing from <strong>${fmtK(liveCtx)} / ${liveQuant.toUpperCase()}</strong> &rarr; <strong>${fmtK(selCtx)} / ${selQuant.toUpperCase()}</strong> (~${projSel} MiB projected, within safe VRAM). ` +
+        (eng.running
+          ? `Clicking <strong>Apply &amp; Smart Reload</strong> will surgically restart PID ${eng.pid} while keeping your weights in <code>/dev/shm</code> (takes ~3–5 seconds).`
+          : `Clicking <strong>Apply &amp; Smart Reload</strong> will save these defaults for your next model launch.`);
+    } else {
+      warnEl.style.display = "none";
+    }
+  }
+
+  function syncKvBadge() {
+    fetch("/api/kv_governor").then(r => r.json()).then(d => {
+      kvData = d;
+      const btn = document.getElementById("kv-gov-btn");
+      if (btn && d.ctx_size) btn.textContent = `KV-Cache: ${fmtK(d.ctx_size)} (${(d.kv_quant || "f16").toUpperCase()})`;
+    }).catch(() => {});
+  }
+
+  window.openKvGovernorModal = function() {
+    document.getElementById("kv-gov-modal").style.display = "flex";
+    document.getElementById("kv-gov-status").textContent = "";
+    fetch("/api/kv_governor").then(r => r.json()).then(d => {
+      kvData = d;
+      selCtx = (d.engine && d.engine.running && d.engine.active_ctx) ? d.engine.active_ctx : (d.ctx_size || 16384);
+      selQuant = d.kv_quant || "f16";
+      renderKvModal();
+    });
+  };
+
+  window.closeKvGovernorModal = function() {
+    document.getElementById("kv-gov-modal").style.display = "none";
+  };
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeKvGovernorModal();
+  });
+
+  window.applyKvGovernor = function() {
+    const total = (kvData && kvData.total_vram_mib) || 8192;
+    const safeLimit = Math.round(total * 0.90);
+    const proj = estProjectedMib(selCtx, selQuant);
+    if (proj > safeLimit) {
+      const ok = window.confirm(
+        `OOM WARNING: Projected VRAM (~${proj} MiB) exceeds safe headroom (${safeLimit} MiB / ${total} MiB total) and will likely trigger a CUDA OOM crash.
+
+Are you sure you want to force ${fmtK(selCtx)} (${selQuant.toUpperCase()})?`
+      );
+      if (!ok) return;
+    }
+    const statusEl = document.getElementById("kv-gov-status");
+    const applyBtn = document.getElementById("kv-gov-apply-btn");
+    applyBtn.disabled = true;
+    statusEl.textContent = "Executing Smart Reset (stopping engine PID, waiting for port clearance, relaunching from /dev/shm)...";
+    fetch("/api/kv_governor", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ctx_size: selCtx, kv_quant: selQuant, reload_now: true })
+    })
+    .then(r => r.json())
+    .then(res => {
+      applyBtn.disabled = false;
+      statusEl.textContent = res.message || "Updated.";
+      syncKvBadge();
+      setTimeout(() => { closeKvGovernorModal(); }, 1500);
+    })
+    .catch(err => {
+      applyBtn.disabled = false;
+      statusEl.textContent = "Error: " + err;
+    });
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", syncKvBadge);
+  } else {
+    syncKvBadge();
   }
 })();
 </script>

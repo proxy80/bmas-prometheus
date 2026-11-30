@@ -26,3 +26,4 @@ fetch_models.sh
 bin/
 dist/*.tar.gz
 dist/*.sha256
+.kv_governor.json
