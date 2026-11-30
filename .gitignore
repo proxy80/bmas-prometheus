@@ -24,3 +24,5 @@ fetch_models.sh
 .llama_build/
 .llama_prism_build/
 bin/
+dist/*.tar.gz
+dist/*.sha256
