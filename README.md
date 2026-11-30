@@ -2,7 +2,7 @@
 
 <p align="center"><strong>Click the simulation above to launch the <a href="https://proxy80.github.io/bmas-prometheus/demo.html">Full-Screen Interactive Prometheus Sandbox (demo.html)</a></strong> — test /dev/shm staging, working-dir Auto-Fixer, 8-GPU switching, and the 3D P1–P4 MLP Reactor.</p>
 
-# BMAS Project Prometheus (`bmas-prometheus`) v1.2.0
+# BMAS Project Prometheus (`bmas-prometheus`) v1.2.1 — Preflight Ruleset 1.0
 **Cython-Compiled (`.so`) Bare-Metal Mixture-of-Experts (MoE) `/dev/shm` Zero-Copy Orchestrator, PKI/mTLS Gateway & Live Silicon Telemetry Suite**
 
 Engineered by **Bare Metal Applied Science LLC (BMAS)**, Project Prometheus is a commercial-grade bare-metal AI infrastructure appliance built to eliminate storage I/O starvation, orphaned shared-memory locks, and blind inference execution when running large Mixture-of-Experts (MoE) models (`Qwen3.6-35B-A3B`, `OLMoE`, `GLM`, `DeepSeek`) across **AMD (EPYC/Ryzen)**, **Intel (Xeon/Core)**, and **ARM64 (Neoverse/Ampere/Grace)** servers.
@@ -27,6 +27,7 @@ Enterprise and sovereign AI teams deploying sparse MoE models on bare-metal or b
 * **Self-Healing Auto-Fixer & Pre-Flight Model Auditor (Working-Directory Scoped):** Automatically inspects models discovered inside the operator's configured working directory and resolves deployment blockers before inference launch:
   * **Strict Directory Isolation:** Operates **exclusively** within the user's configured target working path—never scanning, modifying, or touching files outside that directory.
   * **Pre-Flight Integrity Checks:** Audits checkpoints for missing tokenizer artifacts (`tokenizer.json`, `vocab.json`, `tokenizer.model`) and incomplete weight shards, halting cleanly with actionable logs rather than burning compute on broken downloads.
+  - **GGUF Compatibility Gatekeeper (Preflight Ruleset 1.0):** Inspects binary GGUF headers in milliseconds (zero weight load) to block incompatible runtime builds (`Strata` external-Engram, `Magnitude`, `DwarfStar` Metal, native `FP8`) and pre-2026-09-10 DeepSeek V4.1 conversions (`general.architecture = deepseek4`), while pinning verified `deepseek41` weights to stock `llama-server` (`1.1.0-dev`).
   * **Automated Dependency & Quantization Pipeline:** Verifies required conversion toolchains (`gguf`, `sentencepiece`, `protobuf`, `tiktoken`), runs background GGUF conversions with live ring-buffered log streaming, and automatically routes `PTQ1_0` ternary models to `llama-server-prism` and standard GGUFs to `llama-server`.
   * **VRAM-Aware Auto-Offloading:** Dynamically calculates GPU layer offloading against live free VRAM so models exceeding single-card memory split cleanly across GPU VRAM and host DDR without OOM crashes.
 * **Persistent Default Working Path Lock:** Includes a **Set as default working path** lock under *Model Sourcing & Multi-Protocol Provisioning* (persisted via browser `localStorage`) so operators do not have to re-enter local NVMe/SSD, NFS/Lustre, or S3 paths across sessions.

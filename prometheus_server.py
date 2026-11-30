@@ -1,5 +1,5 @@
-from gguf_preflight import validate_gguf_for_prometheus, RULESET_VERSION
 #!/usr/bin/env python3
+from gguf_preflight import validate_gguf_for_prometheus, RULESET_VERSION
 # ==============================================================================
 # BARE METAL APPLIED SCIENCE LLC (BMAS) - CONFIDENTIAL & PROPRIETARY
 # Project : BMAS Project Prometheus Server v1.2.0 (PKI/mTLS + Custom Ports + Multi-Arch)
