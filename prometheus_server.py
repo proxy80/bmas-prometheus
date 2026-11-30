@@ -144,6 +144,7 @@ def api_gpus():
 _KV_GOV_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".kv_governor.json")
 
 def _load_kv_gov():
+    import json
     default_ctx = int(os.environ.get("BMAS_CTX_SIZE", "16384"))
     state = {"ctx_size": default_ctx, "kv_quant": "f16"}
     try:
@@ -159,6 +160,7 @@ def _load_kv_gov():
     return state
 
 def _save_kv_gov(ctx_size, kv_quant):
+    import json
     state = {"ctx_size": int(ctx_size), "kv_quant": kv_quant if kv_quant in ("f16", "q8_0", "q4_0") else "f16"}
     with open(_KV_GOV_FILE, "w", encoding="utf-8") as f:
         json.dump(state, f)
@@ -248,37 +250,40 @@ def api_kv_governor():
             "port": CURRENT_ENGINE_PORT,
         })
 
-    data = request.get_json(silent=True) or {}
-    ctx_size = int(data.get("ctx_size", 16384))
-    kv_quant = str(data.get("kv_quant", "f16")).lower()
-    reload_now = bool(data.get("reload_now", True))
-    st = _save_kv_gov(ctx_size, kv_quant)
+    try:
+        data = request.get_json(silent=True) or {}
+        ctx_size = int(data.get("ctx_size", 16384))
+        kv_quant = str(data.get("kv_quant", "f16")).lower()
+        reload_now = bool(data.get("reload_now", True))
+        st = _save_kv_gov(ctx_size, kv_quant)
 
-    proc = _inspect_running_llama()
-    reloaded = False
-    msg = f"Saved KV-Cache Governor: {ctx_size} tokens ({kv_quant.upper()})."
+        proc = _inspect_running_llama()
+        reloaded = False
+        msg = f"Saved KV-Cache Governor: {ctx_size} tokens ({kv_quant.upper()})."
 
-    if reload_now and proc.get("running") and proc.get("binary") and proc.get("model_path"):
-        try:
-            os.kill(proc["pid"], signal.SIGTERM)
-        except Exception:
-            pass
-        if not _wait_port_free(CURRENT_ENGINE_PORT, timeout_s=5.0):
+        if reload_now and proc.get("running") and proc.get("binary") and proc.get("model_path"):
             try:
-                os.kill(proc["pid"], signal.SIGKILL)
+                os.kill(proc["pid"], signal.SIGTERM)
             except Exception:
                 pass
-            _wait_port_free(CURRENT_ENGINE_PORT, timeout_s=3.0)
-        time.sleep(0.4)
-        subprocess.Popen(
-            [proc["binary"], "-m", proc["model_path"], "--host", "::", "--port", str(CURRENT_ENGINE_PORT), *_auto_ngl_args(proc["model_path"]), *_kv_engine_args()],
-            stdout=open("/tmp/colibri.log", "a"),
-            stderr=subprocess.STDOUT,
-        )
-        reloaded = True
-        msg = f"Smart Reset complete: relaunched {proc['model_name']} on :{CURRENT_ENGINE_PORT} at {ctx_size} tokens ({kv_quant.upper()})."
+            if not _wait_port_free(CURRENT_ENGINE_PORT, timeout_s=5.0):
+                try:
+                    os.kill(proc["pid"], signal.SIGKILL)
+                except Exception:
+                    pass
+                _wait_port_free(CURRENT_ENGINE_PORT, timeout_s=3.0)
+            time.sleep(0.4)
+            subprocess.Popen(
+                [proc["binary"], "-m", proc["model_path"], "--host", "::", "--port", str(CURRENT_ENGINE_PORT), *_auto_ngl_args(proc["model_path"]), *_kv_engine_args()],
+                stdout=open("/tmp/colibri.log", "a"),
+                stderr=subprocess.STDOUT,
+            )
+            reloaded = True
+            msg = f"Smart Reset complete: relaunched {proc['model_name']} on :{CURRENT_ENGINE_PORT} at {ctx_size} tokens ({kv_quant.upper()})."
 
-    return jsonify({"ok": True, "reloaded": reloaded, "message": msg, "state": st})
+        return jsonify({"ok": True, "reloaded": reloaded, "message": msg, "state": st})
+    except Exception as e:
+        return jsonify({"ok": False, "message": f"Smart Reset error: {e}"}), 500
 
 
 @app.route("/api/status", methods=["GET"])
