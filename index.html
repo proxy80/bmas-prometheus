@@ -1002,10 +1002,36 @@
 <div id="bmas-mlp-fullscreen">
     <div class="bmas-mlp-fs-bar">
         <div class="bmas-mlp-fs-title">BMAS PROMETHEUS &bull; <span>P1–P4</span> SYMMETRIC 3D MLP REACTOR (LIVE SILICON LOAD)</div>
+        <div style="display:flex; align-items:center; gap:8px; margin-left:auto; margin-right:14px;">
+            <button id="bmas-view-p1p4" onclick="setMlpModalView('p1p4')" style="padding:4px 10px; font-size:0.75rem; font-weight:700; border-radius:6px; border:1px solid #58a6ff; background:#1f6feb; color:#fff; cursor:pointer;">P1–P4 Reactor</button>
+            <button id="bmas-view-cortex" onclick="setMlpModalView('cortex')" style="padding:4px 10px; font-size:0.75rem; font-weight:700; border-radius:6px; border:1px solid #30363d; background:#161b22; color:#8b949e; cursor:pointer;">Cortex MoE Grid</button>
+            <button id="bmas-cortex-pause" onclick="toggleCortexPause()" style="display:none; padding:4px 10px; font-size:0.75rem; font-weight:700; border-radius:6px; border:1px solid #d29922; background:#161b22; color:#e3b341; cursor:pointer;">⏸ Pause</button>
+            <button id="bmas-cortex-reset" onclick="resetCortexCleanSlate()" title="Zero out past prompt history into a calm ocean baseline" style="display:none; padding:4px 10px; font-size:0.75rem; font-weight:700; border-radius:6px; border:1px solid #38bdf8; background:#161b22; color:#79c0ff; cursor:pointer;">↻ Clean Slate</button>
+            <button id="bmas-cortex-view-reset" onclick="resetCortexView()" title="Snap camera back to horizontal Tron horizon" style="display:none; padding:4px 10px; font-size:0.75rem; font-weight:700; border-radius:6px; border:1px solid #30363d; background:#161b22; color:#c9d1d9; cursor:pointer;">⌖ Reset View</button>
+            <div id="bmas-cortex-gain-wrap" title="Vertical Pylon & Thermal Gain (Binoculars)" style="display:none; align-items:center; gap:2px; padding:2px; border-radius:999px; border:1px solid #30363d; background:#0d1117;">
+                <button id="bmas-gain-1" onclick="setCortexGain(1)" style="padding:2px 8px; font-size:0.72rem; font-weight:700; border-radius:999px; border:1px solid #58a6ff; background:#1f6feb; color:#fff; cursor:pointer;">1x</button>
+                <button id="bmas-gain-2" onclick="setCortexGain(2)" style="padding:2px 8px; font-size:0.72rem; font-weight:700; border-radius:999px; border:1px solid transparent; background:transparent; color:#8b949e; cursor:pointer;">2x</button>
+                <button id="bmas-gain-4" onclick="setCortexGain(4)" style="padding:2px 8px; font-size:0.72rem; font-weight:700; border-radius:999px; border:1px solid transparent; background:transparent; color:#8b949e; cursor:pointer;">4x</button>
+                <button id="bmas-gain-8" onclick="setCortexGain(8)" style="padding:2px 8px; font-size:0.72rem; font-weight:700; border-radius:999px; border:1px solid transparent; background:transparent; color:#8b949e; cursor:pointer;">8x</button>
+            </div>
+            <button id="bmas-cortex-full" onclick="restoreCortexFullHeat()" title="Restore full cumulative heat since engine boot" style="display:none; padding:4px 10px; font-size:0.75rem; font-weight:700; border-radius:6px; border:1px solid #30363d; background:#161b22; color:#8b949e; cursor:pointer;">↺ Full Heat</button>
+        </div>
         <button class="bmas-mlp-fs-close" onclick="closeMlpFullscreen()">✕ Close (ESC)</button>
     </div>
     <div class="bmas-mlp-fs-stage">
         <canvas id="bmas-mlp-fs-canvas"></canvas>
+        <!-- BMAS_CORTEX_MOE_GRID -->
+        <div id="bmas-cortex-fs-wrap" style="display:none; position:absolute; inset:0; z-index:3; background:#03060c;">
+            <canvas id="bmas-cortex-canvas" style="width:100%; height:100%; display:block; cursor:grab;"></canvas>
+            <div id="bmas-cortex-meta" style="position:absolute; bottom:16px; left:50%; transform:translateX(-50%); white-space:nowrap; font-family:monospace; font-size:0.78rem; color:#79c0ff; background:rgba(13,17,23,0.82); border:1px solid #1f6feb55; padding:6px 10px; border-radius:6px; pointer-events:none;">
+                CORTEX MoE HORIZON &bull; Loading...
+            </div>
+            <div id="bmas-cortex-gizmo-wrap" style="position:absolute; bottom:16px; right:16px; width:124px; background:rgba(8,13,22,0.82); border:1px solid rgba(56,189,248,0.35); border-radius:8px; padding:6px; pointer-events:none; text-align:center; box-shadow:0 4px 16px rgba(0,0,0,0.5);">
+                <canvas id="bmas-cortex-gizmo" width="112" height="112" style="width:112px; height:112px; display:block; margin:0 auto;"></canvas>
+                <div id="bmas-cortex-gizmo-lbl" style="font-family:monospace; font-size:0.64rem; color:#8b949e; line-height:1.35; margin-top:2px;">HORIZON VIEW</div>
+            </div>
+            <div id="bmas-cortex-tooltip" style="display:none; position:fixed; z-index:9999; pointer-events:none; background:rgba(13,17,23,0.94); border:1px solid #ff7b72; color:#f0f6fc; font-family:monospace; font-size:0.76rem; padding:7px 10px; border-radius:6px; box-shadow:0 4px 16px rgba(0,0,0,0.6);"></div>
+        </div>
         <div class="bmas-mlp-fs-hud">
             <div class="bmas-mlp-hud-card" style="border-top: 2px solid #58a6ff;">
                 <div class="p-tag" style="color:#58a6ff;">P1 &bull; STORAGE &amp; HOST DDR BUS</div>
@@ -2688,5 +2714,855 @@ Are you sure you want to force ${fmtK(selCtx)} (${selQuant.toUpperCase()})?`
 })();
 </script>
 
+
+<script src="/assets/three.min.js"></script>
+<script>
+(function(){
+    let cortexActive = false, cortexPaused = false, cortexInited = false, pollTimer = null, animId = null;
+    let renderer, scene, camera, instancedMesh, gridGroup, metaArr = null, metaAttr = null;
+    let curLayers = 0, curExperts = 0, curBank = 16, curSeq = -1, hasPrev = false;
+    let curMode = "moe", curModelName = "", atlasMap = {}, atlasLoadedPort = "";
+    let denseInfo = { is_processing: false, active_slots: 0, total_slots: 1, n_ctx: 0, n_prompt_tokens: 0, n_prompt_processed: 0, n_prompt_cache: 0, params_b: 0, n_embd: 0, arch: "", ftype: "", col_unit: "H", exact_gguf: false };
+    let curEnginePort = 8000;
+    let denseEnergy = 0.0, densePhase = 0.0, denseLatched = false, denseWasProcessing = false, denseRunStartMs = 0, denseLastRunSec = 0.0;
+    let layerLabels = [];
+    let curH = null, baseNorm = null, liveSurge = null, rawHeat = null, rawTier = null, prevHeat = null, baselineHeat = null, lastDelta = null;
+    let cleanSlateActive = false, washWaveStart = -99, gainScale = 1;
+    let oceanTime = 0, lastFrameMs = 0;
+    let heatFloor = 0, heatCeil = 63;
+    let yaw = 0.0, pitch = 0.44, camDist = 60;
+    let defaultYaw = 0.0, defaultPitch = 0.44, defaultCamDist = 60;
+    let maxCamDist = 260, curMaxPylonH = 8.4, dragging = false, lx = 0, ly = 0;
+    const dummy = new THREE.Object3D();
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2(-99, -99);
+    const invCamQuat = new THREE.Quaternion();
+    const tmpVec = new THREE.Vector3();
+    let hoverClientX = 0, hoverClientY = 0;
+
+    const TIER_NAMES = ["Disk", "RAM", "VRAM"];
+    const TIER_COLORS = ["#8b9aa3", "#5a9bd8", "#4ed6a5"];
+
+    function sampleOceanWave(x, z, t) {
+        const w1 = Math.sin(x * 0.17 + z * 0.09 + t * 1.15);
+        const w2 = Math.sin(x * -0.11 + z * 0.25 + t * 0.88 + 1.7);
+        const w3 = Math.sin(x * 0.28 - z * 0.19 - t * 1.42 + 3.1);
+        const w4 = Math.sin((x * 0.08 - z * 0.31) + t * 0.63 + 4.9);
+        return (w1 * 0.36 + w2 * 0.28 + w3 * 0.21 + w4 * 0.15);
+    }
+
+    function createCortexMaterial() {
+        return new THREE.ShaderMaterial({
+            uniforms: {
+                uFogDensity: { value: 0.0042 },
+                uThermalSpan: { value: 7.8 }
+            },
+            vertexShader: `
+                attribute vec3 aMeta;
+                varying float vWorldY;
+                varying float vHeat;
+                varying float vWave;
+                varying float vTier;
+                varying vec3 vNormalDir;
+                varying float vFogDepth;
+                void main() {
+                    vec4 wp = vec4(position, 1.0);
+                    vec3 n = normal;
+                    #ifdef USE_INSTANCING
+                        wp = instanceMatrix * wp;
+                        n = mat3(instanceMatrix) * n;
+                    #endif
+                    wp = modelMatrix * wp;
+                    vWorldY = wp.y;
+                    vHeat = aMeta.x;
+                    vWave = aMeta.y;
+                    vTier = aMeta.z;
+                    vNormalDir = normalize(mat3(modelMatrix) * n);
+                    vec4 mv = viewMatrix * wp;
+                    vFogDepth = -mv.z;
+                    gl_Position = projectionMatrix * mv;
+                }
+            `,
+            fragmentShader: `
+                varying float vWorldY;
+                varying float vHeat;
+                varying float vWave;
+                varying float vTier;
+                varying vec3 vNormalDir;
+                varying float vFogDepth;
+                uniform float uFogDensity;
+                uniform float uThermalSpan;
+
+                vec3 oceanColor(float wave, float tier) {
+                    float c = clamp(wave, 0.0, 1.0);
+                    if (tier < 0.5) {
+                        return mix(vec3(0.05, 0.08, 0.13), vec3(0.16, 0.25, 0.36), c);
+                    }
+                    if (tier > 1.5) {
+                        return mix(vec3(0.02, 0.22, 0.24), vec3(0.18, 0.90, 0.70), c);
+                    }
+                    return mix(vec3(0.03, 0.15, 0.36), vec3(0.10, 0.64, 0.96), c);
+                }
+
+                vec3 elevationThermal(float y) {
+                    float h = clamp((y - 1.1) / uThermalSpan, 0.0, 1.0);
+                    vec3 cBlue   = vec3(0.05, 0.46, 0.96);
+                    vec3 cCyan   = vec3(0.00, 0.95, 1.00);
+                    vec3 cGold   = vec3(1.00, 0.85, 0.05);
+                    vec3 cOrange = vec3(1.00, 0.32, 0.03);
+                    vec3 cRed    = vec3(1.00, 0.06, 0.24);
+                    if (h < 0.26) return mix(cBlue, cCyan, h / 0.26);
+                    if (h < 0.54) return mix(cCyan, cGold, (h - 0.26) / 0.28);
+                    if (h < 0.80) return mix(cGold, cOrange, (h - 0.54) / 0.26);
+                    return mix(cOrange, cRed, (h - 0.80) / 0.20);
+                }
+
+                void main() {
+                    vec3 n = normalize(vNormalDir);
+                    vec3 lDir = normalize(vec3(0.35, 0.88, 0.42));
+                    float diff = max(dot(n, lDir), 0.0);
+                    float topCap = smoothstep(0.65, 1.0, n.y);
+                    float shade = 0.62 + diff * 0.38 + topCap * 0.18;
+
+                    vec3 sea = oceanColor(vWave, vTier);
+                    vec3 col = sea;
+                    if (vHeat > 0.05) {
+                        vec3 therm = elevationThermal(vWorldY);
+                        float riseMix = smoothstep(0.45, 1.35, vWorldY);
+                        col = mix(sea, therm, riseMix);
+                        col += topCap * therm * 0.22;
+                    }
+                    col *= shade;
+
+                    float fogF = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
+                    col = mix(col, vec3(0.012, 0.024, 0.047), clamp(fogF, 0.0, 1.0));
+                    gl_FragColor = vec4(col, 1.0);
+                }
+            `
+        });
+    }
+
+    async function loadAtlas(port, modelKey) {
+        const cacheKey = `${port}|${modelKey || ""}`;
+        if (atlasLoadedPort === cacheKey && Object.keys(atlasMap).length > 0) return;
+        atlasLoadedPort = cacheKey;
+        atlasMap = {};
+        try {
+            const r = await fetch(`/api/cortex/atlas?port=${encodeURIComponent(port)}`);
+            const d = await r.json();
+            if (d && d.experts) atlasMap = d.experts;
+        } catch (e) {}
+    }
+
+    function buildGrid(layers, experts, bank) {
+        if (instancedMesh) { scene.remove(instancedMesh); instancedMesh.geometry.dispose(); instancedMesh.material.dispose(); }
+        if (gridGroup) {
+            gridGroup.traverse(obj => {
+                if (obj.geometry) obj.geometry.dispose();
+                if (obj.material) obj.material.dispose();
+            });
+            scene.remove(gridGroup);
+        }
+        curLayers = layers; curExperts = experts; curBank = bank;
+        hasPrev = false; cleanSlateActive = false; denseLatched = false; denseWasProcessing = false; denseLastRunSec = 0.0;
+
+        const step = 1.0;
+        const total = layers * experts;
+        curH = new Float32Array(total);
+        baseNorm = new Float32Array(total);
+        liveSurge = new Float32Array(total);
+        rawHeat = new Uint8Array(total);
+        rawTier = new Uint8Array(total);
+        prevHeat = new Uint8Array(total);
+        baselineHeat = new Uint8Array(total);
+        lastDelta = new Int16Array(total);
+        metaArr = new Float32Array(total * 3);
+
+        const geo = new THREE.BoxGeometry(0.84, 1.0, 0.84);
+        metaAttr = new THREE.InstancedBufferAttribute(metaArr, 3);
+        metaAttr.setUsage(THREE.DynamicDrawUsage);
+        geo.setAttribute("aMeta", metaAttr);
+
+        const mat = createCortexMaterial();
+        instancedMesh = new THREE.InstancedMesh(geo, mat, total);
+        instancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
+        const halfX = (experts - 1) * step * 0.5;
+        const halfZ = (layers - 1) * step * 0.5;
+        let idx = 0;
+        for (let l = 0; l < layers; l++) {
+            const z = -halfZ + l * step;
+            for (let e = 0; e < experts; e++) {
+                const x = -halfX + e * step;
+                curH[idx] = 0.55;
+                dummy.position.set(x, 0.275, z);
+                dummy.scale.set(1, 0.55, 1);
+                dummy.updateMatrix();
+                instancedMesh.setMatrixAt(idx, dummy.matrix);
+                metaArr[idx * 3] = 0.0;
+                metaArr[idx * 3 + 1] = 0.3;
+                metaArr[idx * 3 + 2] = (curMode === "dense") ? 2.0 : 1.0;
+                idx++;
+            }
+        }
+        instancedMesh.instanceMatrix.needsUpdate = true;
+        metaAttr.needsUpdate = true;
+        scene.add(instancedMesh);
+
+        // Tron floor grid, glowing perimeter border, and world-space origin XYZ triad at (L0, Col 0)
+        gridGroup = new THREE.Group();
+        const lineMat = new THREE.LineBasicMaterial({ color: 0x153b60, transparent: true, opacity: 0.60 });
+        const bankMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.80 });
+        const borderMat = new THREE.LineBasicMaterial({ color: 0x79c0ff, transparent: true, opacity: 0.90 });
+
+        const w = experts * step, d = layers * step;
+        const pad = 0.6;
+        const pts = [], bpts = [];
+        const xStep = Math.max(1, Math.floor(bank / 4));
+        for (let e = 0; e <= experts; e += xStep) {
+            const x = -w / 2 + e * step;
+            const target = (e % bank === 0) ? bpts : pts;
+            target.push(x, 0.02, -d / 2, x, 0.02, d / 2);
+        }
+        const zStep = Math.max(1, Math.floor(layers / 8));
+        for (let l = 0; l <= layers; l += zStep) {
+            const z = -d / 2 + l * step;
+            const target = (l % Math.max(8, zStep * 2) === 0) ? bpts : pts;
+            target.push(-w / 2, 0.02, z, w / 2, 0.02, z);
+        }
+        const g1 = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+        const g2 = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(bpts, 3));
+        gridGroup.add(new THREE.LineSegments(g1, lineMat));
+        gridGroup.add(new THREE.LineSegments(g2, bankMat));
+
+        // Crisp Tron perimeter frame
+        const bx = w / 2 + pad, bz = d / 2 + pad;
+        const borderPts = [
+            -bx, 0.04, -bz,  bx, 0.04, -bz,
+             bx, 0.04, -bz,  bx, 0.04,  bz,
+             bx, 0.04,  bz, -bx, 0.04,  bz,
+            -bx, 0.04,  bz, -bx, 0.04, -bz
+        ];
+        const gBorder = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(borderPts, 3));
+        gridGroup.add(new THREE.LineSegments(gBorder, borderMat));
+
+        // World-space RGB origin triad anchored at corner (L0, Col 0)
+        const ox = -bx - 0.8, oy = 0.06, oz = -bz - 0.8;
+        const axLen = Math.max(4.5, Math.min(12.0, Math.min(w, d) * 0.25));
+        const mkAxis = (dx, dy, dz, hex) => {
+            const ag = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([ox, oy, oz, ox + dx, oy + dy, oz + dz], 3));
+            return new THREE.Line(ag, new THREE.LineBasicMaterial({ color: hex }));
+        };
+        gridGroup.add(mkAxis(axLen, 0, 0, 0xff6b6b)); // +X (Experts / Heads)
+        gridGroup.add(mkAxis(0, axLen, 0, 0x3fb950)); // +Y (Up / Heat)
+        gridGroup.add(mkAxis(0, 0, axLen, 0x58a6ff)); // +Z (Layers)
+        scene.add(gridGroup);
+
+        // Always launch wide & horizontal: rotate -90 deg when layers > experts (L0 left -> Lmax right)
+        defaultYaw = (layers > experts) ? (-Math.PI * 0.5) : 0.0;
+        defaultPitch = 0.44;
+        const visW = Math.max(w, d);
+        const visD = Math.min(w, d);
+        defaultCamDist = Math.max(visW * 0.62, visD * 1.30, 28);
+
+        yaw = defaultYaw;
+        pitch = defaultPitch;
+        camDist = defaultCamDist;
+        maxCamDist = Math.max(260, defaultCamDist * 2.8);
+        curMaxPylonH = Math.max(8.4, Math.min(20.0, visW * 0.13));
+
+        if (camera) {
+            camera.far = Math.max(1000, maxCamDist * 3.0);
+            camera.updateProjectionMatrix();
+        }
+        if (instancedMesh && instancedMesh.material && instancedMesh.material.uniforms) {
+            instancedMesh.material.uniforms.uFogDensity.value = 0.145 / defaultCamDist;
+            instancedMesh.material.uniforms.uThermalSpan.value = curMaxPylonH * 0.92;
+        }
+        updateFullHeatButton();
+    }
+
+    function drawGizmo() {
+        const gCanvas = document.getElementById("bmas-cortex-gizmo");
+        const gLbl = document.getElementById("bmas-cortex-gizmo-lbl");
+        if (!gCanvas || !camera) return;
+        const ctx = gCanvas.getContext("2d");
+        const W = gCanvas.width, H = gCanvas.height;
+        const cx = W * 0.5, cy = H * 0.52, r = 36;
+
+        ctx.clearRect(0, 0, W, H);
+
+        // Subtle compass ring
+        ctx.beginPath();
+        ctx.arc(cx, cy, r + 6, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.22)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        invCamQuat.copy(camera.quaternion).invert();
+        const xTag = (curMode === "dense") ? (denseInfo.col_unit === "H" ? "X·H" : "X·C") : "X·E";
+        const axes = [
+            { vec: [1, 0, 0], color: "#ff6b6b", negColor: "rgba(255,107,107,0.28)", label: xTag },
+            { vec: [0, 1, 0], color: "#3fb950", negColor: "rgba(63,185,80,0.28)",   label: "Y·UP" },
+            { vec: [0, 0, 1], color: "#58a6ff", negColor: "rgba(88,166,255,0.28)",  label: "Z·L" }
+        ];
+
+        const projected = axes.map(a => {
+            tmpVec.set(a.vec[0], a.vec[1], a.vec[2]).applyQuaternion(invCamQuat);
+            return {
+                x: tmpVec.x,
+                y: tmpVec.y,
+                z: tmpVec.z,
+                color: a.color,
+                negColor: a.negColor,
+                label: a.label
+            };
+        });
+
+        // Paint negative dashed stubs first
+        for (const p of projected) {
+            ctx.beginPath();
+            ctx.setLineDash([2, 2]);
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(cx - p.x * r * 0.55, cy + p.y * r * 0.55);
+            ctx.strokeStyle = p.negColor;
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+        }
+        ctx.setLineDash([]);
+
+        // Paint positive axes back-to-front so closer axes overlap cleanly
+        projected.sort((a, b) => a.z - b.z);
+        for (const p of projected) {
+            const ex = cx + p.x * r;
+            const ey = cy - p.y * r;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(ex, ey);
+            ctx.strokeStyle = p.color;
+            ctx.lineWidth = p.z >= 0 ? 2.4 : 1.5;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(ex, ey, p.z >= 0 ? 4.2 : 3.0, 0, Math.PI * 2);
+            ctx.fillStyle = p.color;
+            ctx.fill();
+
+            ctx.font = "bold 9px monospace";
+            ctx.fillStyle = p.color;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(p.label, cx + p.x * (r + 12), cy - p.y * (r + 12));
+        }
+
+        // Center origin dot
+        ctx.beginPath();
+        ctx.arc(cx, cy, 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#f0f6fc";
+        ctx.fill();
+
+        if (gLbl) {
+            const degP = Math.round((pitch * 180) / Math.PI);
+            const degY = ((Math.round((yaw * 180) / Math.PI) % 360) + 360) % 360;
+            const elevTag = degP >= 65 ? "TOP-DOWN" : (degP <= 20 ? "LOW HORIZON" : "HORIZON 3D");
+            gLbl.innerHTML = `<span style="color:#79c0ff;">${elevTag}</span><br/>PITCH ${degP}° &bull; YAW ${degY}°`;
+        }
+    }
+
+    function updateFullHeatButton() {
+        const fbtn = document.getElementById("bmas-cortex-full");
+        if (fbtn) fbtn.style.display = (cortexActive && curMode === "moe" && cleanSlateActive) ? "inline-block" : "none";
+    }
+
+    function recomputeBaseNorm() {
+        if (curMode !== "moe") return;
+        const total = curLayers * curExperts;
+        if (!total || !rawHeat) return;
+        const eff = new Uint8Array(total);
+        let maxEff = 0, minRaw = 63, maxRaw = 0;
+        for (let i = 0; i < total; i++) {
+            const rh = rawHeat[i];
+            if (rh > 0 && rh < minRaw) minRaw = rh;
+            if (rh > maxRaw) maxRaw = rh;
+            const v = cleanSlateActive ? Math.max(0, rh - baselineHeat[i]) : rh;
+            eff[i] = v;
+            if (v > maxEff) maxEff = v;
+        }
+        if (maxEff === 0) {
+            baseNorm.fill(0.0);
+            heatFloor = 0; heatCeil = 0;
+            return;
+        }
+
+        if (cleanSlateActive) {
+            heatFloor = 0; heatCeil = maxEff;
+            const rawSpan = Math.max(1, maxRaw - minRaw);
+            for (let i = 0; i < total; i++) {
+                if (eff[i] === 0) {
+                    baseNorm[i] = 0.0;
+                } else {
+                    const rawRank = Math.max(0.0, Math.min(1.0, (rawHeat[i] - minRaw) / rawSpan));
+                    if (maxEff === 1) {
+                        baseNorm[i] = 0.18 + 0.82 * Math.pow(rawRank, 1.1);
+                    } else {
+                        const dNorm = eff[i] / maxEff;
+                        baseNorm[i] = 0.18 + 0.82 * (dNorm * 0.55 + rawRank * 0.45);
+                    }
+                }
+            }
+            return;
+        }
+
+        const sorted = Uint8Array.from(eff).sort();
+        heatFloor = sorted[Math.floor(total * 0.30)];
+        heatCeil = Math.max(heatFloor + 1, maxEff);
+        const span = heatCeil - heatFloor;
+        for (let i = 0; i < total; i++) {
+            if (eff[i] === 0) {
+                baseNorm[i] = 0.0;
+            } else {
+                const rel = Math.max(0.0, Math.min(1.0, (eff[i] - heatFloor) / span));
+                baseNorm[i] = Math.pow(rel, 1.25);
+            }
+        }
+    }
+
+    function updateCamera() {
+        const x = camDist * Math.sin(yaw) * Math.cos(pitch);
+        const y = Math.max(2.5, camDist * Math.sin(pitch));
+        const z = camDist * Math.cos(yaw) * Math.cos(pitch);
+        camera.position.set(x, y, z);
+        camera.lookAt(0, 1.5, 0);
+    }
+
+    async function pollCortex() {
+        if (!cortexActive || cortexPaused) return;
+        const meta = document.getElementById("bmas-cortex-meta");
+        try {
+            const r = await fetch(`/api/cortex/telemetry`);
+            const data = await r.json();
+            if (!data.available) {
+                if (meta) meta.textContent = `CORTEX HORIZON • ${data.model || "No Engine"} • ${data.reason || "Engine offline"}`;
+                return;
+            }
+
+            curEnginePort = data.engine_port || curEnginePort;
+            const newMode = data.mode || "moe";
+            const modeChanged = (newMode !== curMode);
+            curMode = newMode;
+
+            if (data.layers !== curLayers || data.experts !== curExperts || data.model !== curModelName || modeChanged) {
+                curModelName = data.model || "";
+                if (data.layers !== curLayers || data.experts !== curExperts || modeChanged) {
+                    buildGrid(data.layers, data.experts, data.bank_size || 16);
+                }
+                curSeq = -1;
+            }
+            curSeq = data.seq || 0;
+
+            if (curMode === "dense") {
+                denseInfo = data.dense || denseInfo;
+                rawTier.fill(2);
+                if (denseInfo.is_processing) {
+                    if (!denseWasProcessing) {
+                        denseRunStartMs = performance.now();
+                        cleanSlateActive = false;
+                        denseLatched = false;
+                    }
+                    denseWasProcessing = true;
+                } else if (denseWasProcessing) {
+                    denseWasProcessing = false;
+                    denseLatched = true;
+                    denseLastRunSec = Math.max(0.1, (performance.now() - denseRunStartMs) / 1000);
+                }
+                const pTag = denseInfo.params_b > 0 ? `${denseInfo.params_b}B • ` : "";
+                const kvTag = denseInfo.n_ctx > 0
+                    ? `KV ${denseInfo.n_prompt_tokens.toLocaleString()}/${denseInfo.n_ctx.toLocaleString()}`
+                    : `SLOTS ${denseInfo.active_slots}/${denseInfo.total_slots}`;
+                const stateTag = denseInfo.is_processing
+                    ? `LIVE FORWARD PASS (SLOT ACTIVE)`
+                    : (denseLatched && !cleanSlateActive
+                        ? `LAST RUN LATCHED (${denseLastRunSec.toFixed(1)}s) • CLEAN SLATE TO CLEAR`
+                        : `PACIFIC IDLE • 100% DENSE WEIGHTS`);
+                const unit = denseInfo.col_unit || "H";
+                if (meta) meta.textContent = `CORTEX DENSE (llama.cpp :${curEnginePort}) • ${data.model} • ${pTag}${data.layers}L × ${data.experts}${unit} • ${kvTag} • ${stateTag}`;
+                updateFullHeatButton();
+                return;
+            }
+
+            loadAtlas(String(curEnginePort), `${data.model}|${data.layers}x${data.experts}`);
+            layerLabels = data.layer_labels || Array.from({ length: data.layers }, (_, i) => (i === data.layers - 1 ? 78 : i + 3));
+
+            const heatArr = data.heat || [];
+            const tierArr = data.tiers || [];
+            const total = curLayers * curExperts;
+            let activeSpikes = 0;
+
+            for (let i = 0; i < total; i++) {
+                const hVal = heatArr[i] || 0;
+                const tVal = tierArr[i] || 0;
+                if (hasPrev) {
+                    const diff = hVal - prevHeat[i];
+                    lastDelta[i] = diff;
+                    if (diff > 0) {
+                        liveSurge[i] = Math.min(1.0, liveSurge[i] + 0.35 + Math.min(0.45, diff * 0.25));
+                        activeSpikes++;
+                    }
+                } else {
+                    lastDelta[i] = 0;
+                }
+                prevHeat[i] = hVal;
+                rawHeat[i] = hVal;
+                rawTier[i] = tVal;
+            }
+            hasPrev = true;
+            recomputeBaseNorm();
+
+            const tc = data.tier_counts || { vram: 0, ram: 0, disk: 0 };
+            let stateTag;
+            if (activeSpikes > 0) {
+                stateTag = `LIVE ROUTING (${activeSpikes} SURGING)`;
+            } else if (cleanSlateActive && heatCeil === 0) {
+                stateTag = `CLEAN SLATE • CALM OCEAN IDLE`;
+            } else if (cleanSlateActive) {
+                stateTag = `CLEAN SLATE DELTA (+1..+${heatCeil})`;
+            } else {
+                stateTag = `PACIFIC IDLE • HEAT 2^${heatFloor}–2^${heatCeil}`;
+            }
+            if (meta) meta.textContent = `CORTEX MoE (Colibrì :${curEnginePort}) • ${data.model} • ${data.layers}L × ${data.experts}E • VRAM:${tc.vram} RAM:${tc.ram} DISK:${tc.disk} • ${stateTag} • Seq #${data.seq}`;
+        } catch (err) {}
+    }
+
+    function initCortex() {
+        if (cortexInited) return;
+        cortexInited = true;
+        const canvas = document.getElementById("bmas-cortex-canvas");
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x03060c);
+
+        camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 1000);
+
+        canvas.addEventListener("pointerdown", e => { dragging = true; lx = e.clientX; ly = e.clientY; canvas.style.cursor = "grabbing"; });
+        window.addEventListener("pointerup", () => { dragging = false; canvas.style.cursor = "grab"; });
+        canvas.addEventListener("pointermove", e => {
+            const rect = canvas.getBoundingClientRect();
+            mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            hoverClientX = e.clientX; hoverClientY = e.clientY;
+            if (!dragging) return;
+            yaw -= (e.clientX - lx) * 0.006;
+            pitch = Math.max(0.12, Math.min(1.48, pitch + (e.clientY - ly) * 0.006));
+            lx = e.clientX; ly = e.clientY;
+        });
+        canvas.addEventListener("wheel", e => {
+            e.preventDefault();
+            camDist = Math.max(8, Math.min(maxCamDist, camDist * (e.deltaY > 0 ? 1.08 : 0.92)));
+        }, { passive: false });
+        canvas.addEventListener("dblclick", () => { window.resetCortexView(); });
+
+        buildGrid(16, 64, 16);
+    }
+
+    function formatAtlasHtml(layerNum, col, isMtp) {
+        if (isMtp) {
+            return `<div style="margin-top:4px; color:#a5d6ff; font-size:0.72rem;">MTP head — drafts next tokens for speculative decoding</div>`;
+        }
+        const info = atlasMap ? atlasMap[`${layerNum}:${col}`] : null;
+        if (!info) return "";
+        const label = info.label || "Generalist";
+        const isSpec = label.toLowerCase().startsWith("specialist");
+        let affStr = "";
+        if (info.affinity && typeof info.affinity === "object") {
+            affStr = Object.entries(info.affinity)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 3)
+                .map(([k, v]) => `${k} ${Math.round(v * 100)}%`)
+                .join(", ");
+        }
+        return `<div style="margin-top:4px; color:${isSpec ? '#f2cc60' : '#8b949e'}; font-size:0.72rem; font-weight:600;">${label}</div>` +
+               (affStr ? `<div style="color:#8b949e; font-size:0.70rem;">${affStr}</div>` : "");
+    }
+
+    function animate(nowMs) {
+        if (!cortexActive) return;
+        animId = requestAnimationFrame(animate);
+        const dt = lastFrameMs ? Math.min(0.05, (nowMs - lastFrameMs) / 1000) : 0.016;
+        lastFrameMs = nowMs || 0;
+        if (!cortexPaused) {
+            oceanTime += dt;
+            let targetEnergy = 0.0;
+            if (curMode === "dense") {
+                if (denseInfo.is_processing) {
+                    targetEnergy = 1.0;
+                } else if (denseLatched && !cleanSlateActive) {
+                    targetEnergy = 0.88;
+                }
+            }
+            denseEnergy += (targetEnergy - denseEnergy) * 0.09;
+            if (curMode === "dense" && denseInfo.is_processing) {
+                densePhase += dt * 2.4;
+            }
+        }
+
+        const wrap = document.getElementById("bmas-cortex-fs-wrap");
+        const w = wrap.clientWidth, h = wrap.clientHeight;
+        if (w > 0 && h > 0) {
+            renderer.setSize(w, h, false);
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+        }
+        updateCamera();
+        drawGizmo();
+
+        const halfX = (curExperts - 1) * 0.5;
+        const halfZ = (curLayers - 1) * 0.5;
+        const washAge = oceanTime - washWaveStart;
+        const kvRatio = (curMode === "dense" && denseInfo.n_ctx > 0)
+            ? Math.min(1.0, denseInfo.n_prompt_tokens / denseInfo.n_ctx)
+            : 0.0;
+        let idx = 0;
+
+        for (let l = 0; l < curLayers; l++) {
+            const z = -halfZ + l;
+            const layerFrac = curLayers > 1 ? l / (curLayers - 1) : 0;
+            for (let e = 0; e < curExperts; e++) {
+                const x = -halfX + e;
+                const colFrac = curExperts > 1 ? e / (curExperts - 1) : 0;
+
+                const waveRaw = sampleOceanWave(x, z, oceanTime);
+                const waveNorm = (waveRaw + 1.0) * 0.5;
+                const oceanH = 0.30 + waveNorm * 0.90;
+
+                let washBoost = 0;
+                if (washAge >= 0 && washAge < 2.2) {
+                    const frontPos = (curLayers > curExperts)
+                        ? (-halfZ - 6 + washAge * (curLayers + 14) * 0.55)
+                        : (-halfX - 6 + washAge * (curExperts + 14) * 0.55);
+                    const coord = (curLayers > curExperts) ? z : x;
+                    const dist = Math.abs(coord - frontPos);
+                    if (dist < 4.5) washBoost = Math.cos((dist / 4.5) * Math.PI * 0.5) * 1.8;
+                }
+
+                let heatIntensity = 0.0;
+                let pylonH = oceanH + washBoost;
+
+                if (curMode === "dense") {
+                    if (denseEnergy > 0.02) {
+                        const sweep = 0.5 + 0.5 * Math.sin(layerFrac * 5.2 - densePhase * 2.6 + Math.sin(colFrac * 6.28 + densePhase) * 0.6);
+                        const harmonics = 0.5 + 0.5 * Math.cos(colFrac * 9.0 + layerFrac * 3.1 - densePhase * 1.7);
+                        heatIntensity = denseEnergy * (0.22 + 0.78 * (sweep * 0.65 + harmonics * 0.35));
+                        pylonH = 1.2 + Math.min(curMaxPylonH * 2.2, heatIntensity * curMaxPylonH * 0.88 * gainScale) + oceanH * 0.25 + washBoost;
+                    } else if (!cleanSlateActive && kvRatio > 0.002 && colFrac <= Math.max(0.06, kvRatio)) {
+                        heatIntensity = 0.14 + 0.18 * waveNorm;
+                        pylonH = oceanH + 0.65 + waveNorm * 0.75 + washBoost;
+                    }
+                } else {
+                    if (!cortexPaused && liveSurge[idx] > 0) {
+                        liveSurge[idx] *= 0.965;
+                        if (liveSurge[idx] < 0.005) liveSurge[idx] = 0;
+                    }
+                    heatIntensity = Math.min(1.0, baseNorm[idx] * 0.92 + liveSurge[idx] * 0.35);
+                    pylonH = heatIntensity <= 0.05
+                        ? (oceanH + washBoost)
+                        : (1.25 + Math.min(curMaxPylonH * 2.2, heatIntensity * curMaxPylonH * gainScale) + oceanH * 0.25 + washBoost);
+                }
+
+                if (!cortexPaused) {
+                    curH[idx] += (pylonH - curH[idx]) * 0.20;
+                }
+                const ch = curH[idx];
+                dummy.position.set(x, ch * 0.5, z);
+                dummy.scale.set(1, ch, 1);
+                dummy.updateMatrix();
+                instancedMesh.setMatrixAt(idx, dummy.matrix);
+
+                const tierVal = rawTier ? rawTier[idx] : (curMode === "dense" ? 2 : 1);
+                const crestShade = Math.min(1.0, waveNorm + washBoost * 0.35);
+                const m = idx * 3;
+                metaArr[m]     = heatIntensity;
+                metaArr[m + 1] = crestShade;
+                metaArr[m + 2] = tierVal;
+                idx++;
+            }
+        }
+        instancedMesh.instanceMatrix.needsUpdate = true;
+        metaAttr.needsUpdate = true;
+
+        const tip = document.getElementById("bmas-cortex-tooltip");
+        if (!dragging && instancedMesh) {
+            raycaster.setFromCamera(mouse, camera);
+            const hits = raycaster.intersectObject(instancedMesh);
+            if (hits.length > 0 && hits[0].instanceId !== undefined) {
+                const id = hits[0].instanceId;
+                const row = Math.floor(id / curExperts);
+                const col = id % curExperts;
+                tip.style.display = "block";
+                tip.style.left = Math.min(hoverClientX + 14, window.innerWidth - 300) + "px";
+                tip.style.top = Math.min(hoverClientY - 12, window.innerHeight - 165) + "px";
+
+                if (curMode === "dense") {
+                    const pStr = denseInfo.params_b > 0 ? `${denseInfo.params_b}B` : "Dense";
+                    const eStr = denseInfo.n_embd > 0 ? ` • d_model ${denseInfo.n_embd}` : "";
+                    const isLatched = (!denseInfo.is_processing && denseLatched && !cleanSlateActive);
+                    const sCol = denseInfo.is_processing ? "#3fb950" : (isLatched ? "#f2cc60" : "#58a6ff");
+                    const sTxt = denseInfo.is_processing
+                        ? "FORWARD PASS ACTIVE"
+                        : (isLatched ? `LAST RUN LATCHED (${denseLastRunSec.toFixed(1)}s)` : "IDLE (PACIFIC SWELL)");
+                    const colLabel = (denseInfo.col_unit === "H") ? `Head ${col}` : `Channel ${col}`;
+                    const depthPct = curLayers > 1 ? Math.round((row / (curLayers - 1)) * 100) : 0;
+                    const stage = depthPct < 25 ? "Early Token / Syntax Extraction"
+                                : (depthPct < 75 ? "Mid-Stack Semantic Reasoning" : "Late Synthesis & Logit Projection");
+                    const headDim = (denseInfo.n_embd > 0 && curExperts > 0) ? Math.floor(denseInfo.n_embd / curExperts) : 0;
+                    const sliceStr = headDim > 0
+                        ? `dims [${col * headDim}..${(col + 1) * headDim - 1}] (${headDim}d)`
+                        : `slice ${col + 1}/${curExperts}`;
+                    const layerParamsM = (denseInfo.params_b > 0 && curLayers > 0)
+                        ? `~${Math.round((denseInfo.params_b * 1000) / curLayers)}M params/layer`
+                        : "Dense block";
+                    const wavePct = Math.round(Math.min(100, Math.max(0, (curH[id] - 0.5) / Math.max(1, curMaxPylonH) * 100)));
+
+                    tip.innerHTML =
+                        `<strong style="color:#4ed6a5;">Layer ${row}/${curLayers - 1} (${depthPct}%) &bull; ${colLabel}</strong><br/>` +
+                        `Stage: <strong style="color:#f0f6fc;">${stage}</strong><br/>` +
+                        `Vector Slice: <span style="color:#79c0ff;">${sliceStr}</span><br/>` +
+                        `Block Weight: <span style="color:#a5d6ff;">${layerParamsM}</span> &bull; Wave: <strong style="color:${sCol};">${wavePct}%</strong><br/>` +
+                        `<div style="margin-top:3px; color:#8b949e; font-size:0.68rem;">Dense mode: 100% active per token (visual wave from /slots)</div>`;
+                } else {
+                    const isMtp = (row === curLayers - 1);
+                    const layerNum = (layerLabels && layerLabels[row] !== undefined) ? layerLabels[row] : (isMtp ? 78 : row + 3);
+                    const hVal = rawHeat ? rawHeat[id] : 0;
+                    const bVal = (cleanSlateActive && baselineHeat) ? baselineHeat[id] : 0;
+                    const netDelta = Math.max(0, hVal - bVal);
+                    const tVal = rawTier ? rawTier[id] : 0;
+                    const dVal = lastDelta ? lastDelta[id] : 0;
+
+                    const heatText = hVal === 0
+                        ? '<span style="color:#8b949e;">never routed</span>'
+                        : `<strong style="color:#f0f6fc;">~2<sup>${hVal}</sup> selections</strong> <span style="color:#8b949e;">(~${Math.pow(2, hVal).toLocaleString()})</span>`;
+                    const deltaTag = (cleanSlateActive && netDelta > 0)
+                        ? ` <span style="color:#3fb950;">(+${netDelta} since reset)</span>`
+                        : (dVal > 0 ? ` <span style="color:#3fb950;">(+${dVal} LIVE)</span>` : "");
+
+                    tip.innerHTML =
+                        `<strong style="color:#58a6ff;">Layer ${layerNum}${isMtp ? ' (MTP)' : ''} &bull; Expert ${col}</strong><br/>` +
+                        `Tier: <strong style="color:${TIER_COLORS[tVal] || '#8b9aa3'};">${TIER_NAMES[tVal] || 'Disk'}</strong><br/>` +
+                        `Heat: ${heatText}${deltaTag}` +
+                        formatAtlasHtml(layerNum, col, isMtp) +
+                        `<div style="margin-top:3px; color:#6e7681; font-size:0.68rem;">Grid Row ${row} &bull; Col ${col}</div>`;
+                }
+            } else {
+                tip.style.display = "none";
+            }
+        } else {
+            tip.style.display = "none";
+        }
+        renderer.render(scene, camera);
+    }
+
+    window.setCortexGain = function(val) {
+        gainScale = val;
+        [1, 2, 4, 8].forEach(v => {
+            const b = document.getElementById("bmas-gain-" + v);
+            if (!b) return;
+            const on = (v === val);
+            b.style.background = on ? "#1f6feb" : "transparent";
+            b.style.color = on ? "#fff" : "#8b949e";
+            b.style.borderColor = on ? "#58a6ff" : "transparent";
+        });
+    };
+
+    window.resetCortexView = function() {
+        yaw = defaultYaw;
+        pitch = defaultPitch;
+        camDist = defaultCamDist;
+    };
+
+    window.resetCortexCleanSlate = function() {
+        if (rawHeat && baselineHeat) {
+            baselineHeat.set(rawHeat);
+            liveSurge.fill(0);
+        }
+        denseLatched = false;
+        denseWasProcessing = false;
+        cleanSlateActive = true;
+        washWaveStart = oceanTime;
+        recomputeBaseNorm();
+        updateFullHeatButton();
+        const meta = document.getElementById("bmas-cortex-meta");
+        if (meta && curMode === "moe") {
+            meta.textContent = `CORTEX MoE (Colibrì :${curEnginePort}) • ${curModelName || "Active Model"} • ${curLayers}L × ${curExperts}E • CLEAN SLATE • CALM OCEAN IDLE • Seq #${curSeq}`;
+        } else if (meta && curMode === "dense") {
+            const pTag = denseInfo.params_b > 0 ? `${denseInfo.params_b}B • ` : "";
+            const unit = denseInfo.col_unit || "H";
+            meta.textContent = `CORTEX DENSE (llama.cpp :${curEnginePort}) • ${curModelName || "Active Model"} • ${pTag}${curLayers}L × ${curExperts}${unit} • CLEAN SLATE • PACIFIC IDLE`;
+        }
+    };
+
+    window.restoreCortexFullHeat = function() {
+        if (!baselineHeat) return;
+        baselineHeat.fill(0);
+        cleanSlateActive = false;
+        recomputeBaseNorm();
+        updateFullHeatButton();
+        pollCortex();
+    };
+
+    window.toggleCortexPause = function() {
+        cortexPaused = !cortexPaused;
+        const btn = document.getElementById("bmas-cortex-pause");
+        const meta = document.getElementById("bmas-cortex-meta");
+        if (btn) {
+            btn.textContent = cortexPaused ? "▶ Resume" : "⏸ Pause";
+            btn.style.borderColor = cortexPaused ? "#3fb950" : "#d29922";
+            btn.style.color = cortexPaused ? "#3fb950" : "#e3b341";
+        }
+        if (meta && cortexPaused && !meta.textContent.includes("[PAUSED]")) {
+            meta.textContent = "[PAUSED] " + meta.textContent;
+        }
+    };
+
+    window.setMlpModalView = function(mode) {
+        const wrap = document.getElementById("bmas-cortex-fs-wrap");
+        const b1 = document.getElementById("bmas-view-p1p4");
+        const b2 = document.getElementById("bmas-view-cortex");
+        const pbtn = document.getElementById("bmas-cortex-pause");
+        const rbtn = document.getElementById("bmas-cortex-reset");
+        const vbtn = document.getElementById("bmas-cortex-view-reset");
+        const gwrap = document.getElementById("bmas-cortex-gain-wrap");
+        if (mode === "cortex") {
+            cortexActive = true;
+            wrap.style.display = "block";
+            if (pbtn) pbtn.style.display = "inline-block";
+            if (rbtn) rbtn.style.display = "inline-block";
+            if (vbtn) vbtn.style.display = "inline-block";
+            if (gwrap) gwrap.style.display = "inline-flex";
+            updateFullHeatButton();
+            b2.style.background = "#1f6feb"; b2.style.color = "#fff"; b2.style.borderColor = "#58a6ff";
+            b1.style.background = "#161b22"; b1.style.color = "#8b949e"; b1.style.borderColor = "#30363d";
+            initCortex();
+            pollCortex();
+            if (!pollTimer) pollTimer = setInterval(pollCortex, 400);
+            lastFrameMs = 0;
+            cancelAnimationFrame(animId);
+            animId = requestAnimationFrame(animate);
+        } else {
+            cortexActive = false;
+            wrap.style.display = "none";
+            if (pbtn) pbtn.style.display = "none";
+            if (rbtn) rbtn.style.display = "none";
+            if (vbtn) vbtn.style.display = "none";
+            if (gwrap) gwrap.style.display = "none";
+            updateFullHeatButton();
+            document.getElementById("bmas-cortex-tooltip").style.display = "none";
+            b1.style.background = "#1f6feb"; b1.style.color = "#fff"; b1.style.borderColor = "#58a6ff";
+            b2.style.background = "#161b22"; b2.style.color = "#8b949e"; b2.style.borderColor = "#30363d";
+            if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+            cancelAnimationFrame(animId);
+        }
+    };
+})();
+</script>
 </body>
 </html>

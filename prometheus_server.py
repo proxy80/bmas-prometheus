@@ -940,6 +940,293 @@ def api_launch_gguf():
     return jsonify({"ok": True, "message": f"Launched GGUF {os.path.basename(model_file)} on port :{port}"})
 
 
+
+# === BMAS_CORTEX_MOE_TELEMETRY ===
+import json
+import re as _bmas_re
+import struct as _bmas_struct
+import urllib.request as _bmas_urlreq
+from flask import send_from_directory as _bmas_send_from_dir
+
+_BMAS_GGUF_META_CACHE = {}
+
+def _bmas_read_gguf_dims(path):
+    if not path or not os.path.isfile(path):
+        return {}
+    try:
+        mtime = os.path.getmtime(path)
+    except OSError:
+        return {}
+    cache_key = (path, mtime)
+    if cache_key in _BMAS_GGUF_META_CACHE:
+        return _BMAS_GGUF_META_CACHE[cache_key]
+
+    out = {}
+    scalar_fmt = {
+        0: ("<B", 1), 1: ("<b", 1), 2: ("<H", 2), 3: ("<h", 2),
+        4: ("<I", 4), 5: ("<i", 4), 6: ("<f", 4), 7: ("<?", 1),
+        10: ("<Q", 8), 11: ("<q", 8), 12: ("<d", 8),
+    }
+
+    def _skip_val(f, vtype):
+        if vtype in scalar_fmt:
+            f.seek(scalar_fmt[vtype][1], 1)
+        elif vtype == 8:
+            slen = _bmas_struct.unpack("<Q", f.read(8))[0]
+            f.seek(slen, 1)
+        elif vtype == 9:
+            etype, cnt = _bmas_struct.unpack("<IQ", f.read(12))
+            if etype in scalar_fmt:
+                f.seek(cnt * scalar_fmt[etype][1], 1)
+            elif etype == 8:
+                for _ in range(cnt):
+                    slen = _bmas_struct.unpack("<Q", f.read(8))[0]
+                    f.seek(slen, 1)
+            else:
+                for _ in range(cnt):
+                    _skip_val(f, etype)
+
+    try:
+        with open(path, "rb") as f:
+            if f.read(4) != b"GGUF":
+                _BMAS_GGUF_META_CACHE[cache_key] = out
+                return out
+            ver, _ntensors, nkv = _bmas_struct.unpack("<IQQ", f.read(20))
+            if ver not in (2, 3):
+                _BMAS_GGUF_META_CACHE[cache_key] = out
+                return out
+            for _ in range(min(nkv, 2048)):
+                klen = _bmas_struct.unpack("<Q", f.read(8))[0]
+                k = f.read(klen).decode("utf-8", errors="ignore")
+                vtype = _bmas_struct.unpack("<I", f.read(4))[0]
+                if (
+                    k.startswith("tokenizer.")
+                    and any(x.endswith(".block_count") for x in out)
+                    and any(x.endswith(".attention.head_count") for x in out)
+                ):
+                    break
+                want = (
+                    k == "general.architecture"
+                    or k.endswith(".block_count")
+                    or k.endswith(".attention.head_count")
+                    or k.endswith(".embedding_length")
+                    or k.endswith(".expert_count")
+                )
+                if want and vtype in scalar_fmt:
+                    fmt, sz = scalar_fmt[vtype]
+                    out[k] = _bmas_struct.unpack(fmt, f.read(sz))[0]
+                elif want and vtype == 8:
+                    slen = _bmas_struct.unpack("<Q", f.read(8))[0]
+                    out[k] = f.read(slen).decode("utf-8", errors="ignore")
+                else:
+                    _skip_val(f, vtype)
+    except Exception:
+        pass
+
+    _BMAS_GGUF_META_CACHE[cache_key] = out
+    return out
+
+@app.route("/assets/<path:filename>", methods=["GET"])
+def bmas_serve_assets(filename):
+    return _bmas_send_from_dir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets"), filename)
+
+@app.route("/api/cortex/telemetry", methods=["GET"])
+def api_cortex_telemetry():
+    engine_port = str(request.args.get("port") or CURRENT_ENGINE_PORT)
+    model_name = "unknown-model"
+    model_path = ""
+    model_meta = {}
+
+    try:
+        with _bmas_urlreq.urlopen(f"http://127.0.0.1:{engine_port}/v1/models", timeout=0.3) as r:
+            mdata = json.loads(r.read().decode("utf-8", errors="ignore"))
+            items = mdata.get("data") or []
+            if items and isinstance(items[0], dict):
+                raw_id = items[0].get("id") or model_name
+                if os.path.isabs(raw_id):
+                    model_path = raw_id
+                model_name = os.path.basename(raw_id) or raw_id
+                if isinstance(items[0].get("meta"), dict):
+                    model_meta = items[0]["meta"]
+    except Exception:
+        pass
+
+    props_data = {}
+    try:
+        with _bmas_urlreq.urlopen(f"http://127.0.0.1:{engine_port}/props", timeout=0.3) as r:
+            props_data = json.loads(r.read().decode("utf-8", errors="ignore"))
+            mp = props_data.get("model_path", "") or props_data.get("model_alias", "")
+            if mp:
+                if os.path.isabs(mp):
+                    model_path = mp
+                if model_name == "unknown-model":
+                    model_name = os.path.basename(mp) or mp
+    except Exception:
+        pass
+
+    # Path 1: Colibri MoE engine (/experts)
+    try:
+        with _bmas_urlreq.urlopen(f"http://127.0.0.1:{engine_port}/experts", timeout=0.35) as r:
+            edata = json.loads(r.read().decode("utf-8", errors="ignore"))
+        rows = int(edata.get("rows", 0))
+        cols = int(edata.get("cols", 0))
+        total = rows * cols
+        if total > 0:
+            map_hex = edata.get("map", "")
+            seq = int(edata.get("seq", 0))
+            try:
+                raw_map = bytes.fromhex(map_hex)
+            except Exception:
+                raw_map = b""
+
+            tiers = []
+            heat = []
+            tier_counts = {"disk": 0, "ram": 0, "vram": 0}
+            for i in range(total):
+                b = raw_map[i] if i < len(raw_map) else 0
+                t = (b >> 6) & 0x03
+                h = b & 0x3F
+                tiers.append(t)
+                heat.append(h)
+                if t == 2:
+                    tier_counts["vram"] += 1
+                elif t == 1:
+                    tier_counts["ram"] += 1
+                else:
+                    tier_counts["disk"] += 1
+
+            layer_labels = [78 if r == rows - 1 else r + 3 for r in range(rows)]
+            return jsonify({
+                "available": True,
+                "mode": "moe",
+                "engine": "colibri",
+                "engine_port": int(engine_port),
+                "model": model_name,
+                "layers": rows,
+                "experts": cols,
+                "layer_labels": layer_labels,
+                "bank_size": 32 if cols >= 128 else 16,
+                "seq": seq,
+                "tiers": tiers,
+                "tier_counts": tier_counts,
+                "heat": heat
+            })
+    except Exception:
+        pass
+
+    # Path 2: llama.cpp / Prism Dense Transformer (/slots + /props + real GGUF header dims)
+    slots = []
+    slots_ok = False
+    try:
+        with _bmas_urlreq.urlopen(f"http://127.0.0.1:{engine_port}/slots", timeout=0.35) as r:
+            sdata = json.loads(r.read().decode("utf-8", errors="ignore"))
+            if isinstance(sdata, list):
+                slots = sdata
+                slots_ok = True
+    except Exception:
+        pass
+
+    if slots_ok or props_data:
+        gguf_dims = _bmas_read_gguf_dims(model_path)
+        arch = str(gguf_dims.get("general.architecture", "") or "")
+        exact_layers = next((int(v) for k, v in gguf_dims.items() if k.endswith(".block_count") and int(v) > 0), 0)
+        exact_heads = next((int(v) for k, v in gguf_dims.items() if k.endswith(".attention.head_count") and int(v) > 0), 0)
+        exact_embd = next((int(v) for k, v in gguf_dims.items() if k.endswith(".embedding_length") and int(v) > 0), 0)
+
+        n_params = int(model_meta.get("n_params", 0) or 0)
+        n_embd = int(model_meta.get("n_embd", 0) or exact_embd or 0)
+        ftype = str(model_meta.get("ftype") or props_data.get("model_ftype") or "")
+        params_b = round(n_params / 1e9, 1) if n_params > 0 else 0.0
+        if params_b == 0.0:
+            m_b = _bmas_re.search(r'(\d+(?:\.\d+)?)\s*[bB](?:[^a-zA-Z0-9]|$)', model_name)
+            if m_b:
+                params_b = float(m_b.group(1))
+
+        if exact_layers > 0:
+            rows = exact_layers
+        elif params_b >= 50:
+            rows = 64
+        elif params_b >= 20:
+            rows = 48
+        elif params_b >= 7:
+            rows = 32
+        else:
+            rows = 24
+
+        if exact_heads > 0:
+            cols = exact_heads
+            col_unit = "H"
+        else:
+            cols = max(16, min(64, int(n_embd // 128))) if n_embd > 0 else 32
+            col_unit = "C"
+
+        is_processing = False
+        active_slots = 0
+        n_ctx = 0
+        n_prompt_tokens = 0
+        n_prompt_processed = 0
+        n_prompt_cache = 0
+        seq_id = 0
+
+        for s in slots:
+            if not isinstance(s, dict):
+                continue
+            if s.get("is_processing"):
+                is_processing = True
+                active_slots += 1
+            n_ctx = max(n_ctx, int(s.get("n_ctx", 0) or 0))
+            n_prompt_tokens += int(s.get("n_prompt_tokens", 0) or 0)
+            n_prompt_processed += int(s.get("n_prompt_tokens_processed", 0) or 0)
+            n_prompt_cache += int(s.get("n_prompt_tokens_cache", 0) or 0)
+            seq_id = max(seq_id, int(s.get("id_task", 0) or 0))
+
+        return jsonify({
+            "available": True,
+            "mode": "dense",
+            "engine": "llama.cpp",
+            "engine_port": int(engine_port),
+            "model": model_name,
+            "layers": rows,
+            "experts": cols,
+            "bank_size": 8 if cols >= 16 else 4,
+            "seq": seq_id,
+            "dense": {
+                "is_processing": is_processing,
+                "active_slots": active_slots,
+                "total_slots": len(slots) or int(props_data.get("total_slots", 1) or 1),
+                "n_ctx": n_ctx,
+                "n_prompt_tokens": n_prompt_tokens,
+                "n_prompt_processed": n_prompt_processed,
+                "n_prompt_cache": n_prompt_cache,
+                "params_b": params_b,
+                "n_embd": n_embd,
+                "arch": arch,
+                "ftype": ftype,
+                "col_unit": col_unit,
+                "exact_gguf": exact_layers > 0
+            }
+        })
+
+    return jsonify({
+        "available": False,
+        "mode": "none",
+        "engine_port": int(engine_port),
+        "model": model_name,
+        "layers": 0,
+        "experts": 0,
+        "reason": f"No active Colibri or llama.cpp engine detected on :{engine_port}"
+    })
+
+@app.route("/api/cortex/atlas", methods=["GET"])
+def api_cortex_atlas():
+    engine_port = str(request.args.get("port") or CURRENT_ENGINE_PORT)
+    try:
+        with _bmas_urlreq.urlopen(f"http://127.0.0.1:{engine_port}/experts.json", timeout=0.6) as r:
+            adata = json.loads(r.read().decode("utf-8", errors="ignore"))
+            return jsonify({"available": True, "experts": adata.get("experts", {})})
+    except Exception:
+        return jsonify({"available": False, "experts": {}})
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="BMAS Project Prometheus Server")
     parser.add_argument("--host", default=os.environ.get("BMAS_BIND_HOST", os.environ.get("BMAS_HOST", "::")), help="Controller bind host (default: :: dual-stack all NICs/VLANs)")
