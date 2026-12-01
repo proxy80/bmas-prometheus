@@ -1008,7 +1008,7 @@
             <button id="bmas-cortex-pause" onclick="toggleCortexPause()" style="display:none; padding:4px 10px; font-size:0.75rem; font-weight:700; border-radius:6px; border:1px solid #d29922; background:#161b22; color:#e3b341; cursor:pointer;">⏸ Pause</button>
             <button id="bmas-cortex-reset" onclick="resetCortexCleanSlate()" title="Zero out past prompt history into a calm ocean baseline" style="display:none; padding:4px 10px; font-size:0.75rem; font-weight:700; border-radius:6px; border:1px solid #38bdf8; background:#161b22; color:#79c0ff; cursor:pointer;">↻ Clean Slate</button>
             <button id="bmas-cortex-view-reset" onclick="resetCortexView()" title="Snap camera back to horizontal Tron horizon" style="display:none; padding:4px 10px; font-size:0.75rem; font-weight:700; border-radius:6px; border:1px solid #30363d; background:#161b22; color:#c9d1d9; cursor:pointer;">⌖ Reset View</button>
-            <div id="bmas-cortex-gain-wrap" title="Vertical Pylon & Thermal Gain (Binoculars)" style="display:none; align-items:center; gap:2px; padding:2px; border-radius:999px; border:1px solid #30363d; background:#0d1117;">
+            <div id="bmas-cortex-gain-wrap" title="Power Scale (1x / 2x / 4x / 8x)" style="display:none; align-items:center; gap:2px; padding:2px; border-radius:999px; border:1px solid #30363d; background:#0d1117;">
                 <button id="bmas-gain-1" onclick="setCortexGain(1)" style="padding:2px 8px; font-size:0.72rem; font-weight:700; border-radius:999px; border:1px solid #58a6ff; background:#1f6feb; color:#fff; cursor:pointer;">1x</button>
                 <button id="bmas-gain-2" onclick="setCortexGain(2)" style="padding:2px 8px; font-size:0.72rem; font-weight:700; border-radius:999px; border:1px solid transparent; background:transparent; color:#8b949e; cursor:pointer;">2x</button>
                 <button id="bmas-gain-4" onclick="setCortexGain(4)" style="padding:2px 8px; font-size:0.72rem; font-weight:700; border-radius:999px; border:1px solid transparent; background:transparent; color:#8b949e; cursor:pointer;">4x</button>
@@ -3363,10 +3363,12 @@ Are you sure you want to force ${fmtK(selCtx)} (${selQuant.toUpperCase()})?`
                         liveSurge[idx] *= 0.965;
                         if (liveSurge[idx] < 0.005) liveSurge[idx] = 0;
                     }
-                    heatIntensity = Math.min(1.0, baseNorm[idx] * 0.92 + liveSurge[idx] * 0.35);
-                    pylonH = heatIntensity <= 0.05
+                    const rawSignal = baseNorm[idx] * 0.92 + liveSurge[idx] * 0.35;
+                    const boostedSignal = rawSignal * gainScale;
+                    heatIntensity = Math.min(1.0, boostedSignal);
+                    pylonH = boostedSignal <= 0.02
                         ? (oceanH + washBoost)
-                        : (1.25 + Math.min(curMaxPylonH * 2.2, heatIntensity * curMaxPylonH * gainScale) + oceanH * 0.25 + washBoost);
+                        : (1.25 + Math.min(curMaxPylonH * 2.2, boostedSignal * curMaxPylonH) + oceanH * 0.25 + washBoost);
                 }
 
                 if (!cortexPaused) {

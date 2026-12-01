@@ -172,3 +172,13 @@ From the menu, administrators can:
 * **Single-Slot KV-Cache Enforcement (`-np 1`):** Applied across both GGUF launch paths (`llama-server` and `llama-server-prism`), reducing KV-cache VRAM overhead by **75%** versus the default 4-slot allocation—unlocking higher GPU layer offloading and **2×+ token velocity** on constrained VRAM GPUs (e.g., 27B ternary models on 8 GB RTX 3070).
 - **Dual-Engine Multi-Family Weight Support (`llama.cpp` + `llama-server-prism`):** Automatically routes standard GGUF dense/MoE weights (`Qwen`, `Llama`, `Apodex-1.1-mini`, `OLMoE`, `DeepSeek`, `GLM`) to `llama-server` and 1-bit/ternary `PTQ1_0` models (`Ternary-Bonsai-2.5-27B`) to `llama-server-prism`, allowing mixed model families to run seamlessly from a single control plane.
 - **Full-Screen KV-Cache Governor (`256K` Tier & Smart Reset):** Interactive full-screen context-window governor (persisted via `.kv_governor.json`) supporting tiers up to **256K** with deterministic smart-reset recovery and consolidated header controls.
+
+## 3D Cortex Grid & Power Magnification
+
+The **Cortex MoE / Dense Grid** provides real-time WebGL telemetry for both **Colibrì MoE** (`/experts`) and **`llama.cpp` Dense GGUF** (`/props` & `/slots`) engines:
+
+- **Power Scale (`1x | 2x | 4x | 8x`):** Multiplies vertical pylon elevation and thermal gradient intensity (`blue → cyan → gold → orange → crimson`) with a `2.2×` soft ceiling so sparse or low-intensity routing activity on wide grids (up to `40L × 256E`) remains readable without viewport clipping.
+- **Pause & Inspect:** Freeze the live 3D wave mid-pass (`⏸ Pause`) to orbit, zoom, and inspect per-layer / per-expert or per-head tooltips.
+- **Clean Slate / Full Heat:** Zero out the visual baseline (`↻ Clean Slate`) to isolate routing deltas for a single prompt, or toggle `↺ Full Heat` to restore cumulative session telemetry.
+- **Colibrì `hits` Bitmask Support:** Automatically decodes 1-bit-per-expert `hits` bitmasks when native 6-bit `map` heat is unpopulated (e.g., `qwen3.6-colibri`).
+- **Orientation Controls:** Includes `⌖ Reset View`, world-space origin axes, and a synchronized bottom-right 3D XYZ gizmo.

@@ -1073,11 +1073,28 @@ def api_cortex_telemetry():
         total = rows * cols
         if total > 0:
             map_hex = edata.get("map", "")
+            hits_hex = edata.get("hits", "")
             seq = int(edata.get("seq", 0))
             try:
                 raw_map = bytes.fromhex(map_hex)
             except Exception:
                 raw_map = b""
+            try:
+                raw_hits = bytes.fromhex(hits_hex) if hits_hex else b""
+            except Exception:
+                raw_hits = b""
+
+            hit_state = globals().setdefault("_BMAS_CORTEX_HIT_STATE", {})
+            state_key = (model_name, total)
+            if hit_state.get("key") != state_key:
+                hit_state.clear()
+                hit_state["key"] = state_key
+                hit_state["seq"] = -1
+                hit_state["counts"] = [0] * total
+            seq_changed = (seq != hit_state["seq"])
+            if seq_changed:
+                hit_state["seq"] = seq
+            hit_counts = hit_state["counts"]
 
             tiers = []
             heat = []
@@ -1086,6 +1103,12 @@ def api_cortex_telemetry():
                 b = raw_map[i] if i < len(raw_map) else 0
                 t = (b >> 6) & 0x03
                 h = b & 0x3F
+                if h == 0 and raw_hits:
+                    bi = i >> 3
+                    if bi < len(raw_hits) and ((raw_hits[bi] >> (i & 7)) & 1):
+                        if seq_changed:
+                            hit_counts[i] = min(63, hit_counts[i] + 1)
+                        h = min(63, max(1, hit_counts[i]) * 6 + t * 8)
                 tiers.append(t)
                 heat.append(h)
                 if t == 2:
