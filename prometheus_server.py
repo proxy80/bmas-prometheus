@@ -171,6 +171,12 @@ def _kv_engine_args():
     args = ["-c", str(st["ctx_size"]), "-np", "1"]
     if st["kv_quant"] in ("q8_0", "q4_0"):
         args.extend(["-ctk", st["kv_quant"], "-ctv", st["kv_quant"]])
+    try:
+        tst = _bmas_load_threads_state()
+        if tst.get("enabled"):
+            args.extend(["-t", str(tst["safe_t"])])
+    except Exception:
+        pass
     return args
 
 def _inspect_running_llama():
@@ -1250,6 +1256,228 @@ def api_cortex_atlas():
     except Exception:
         return jsonify({"available": False, "experts": {}})
 
+# === BMAS_THREADS_AUTOTUNE_AND_CPU_TELEMETRY ===
+_BMAS_THREADS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".threads_autotune.json")
+_BMAS_PREV_CPU_STAT = {}
+
+def _bmas_probe_cpu_info():
+    model = "Unknown CPU"
+    phys_pairs = set()
+    logical = 0
+    phys_id = "0"
+    core_id = None
+    try:
+        with open("/proc/cpuinfo", "r", encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                if line.startswith("model name") and model == "Unknown CPU":
+                    model = line.split(":", 1)[1].strip()
+                elif line.startswith("processor"):
+                    logical += 1
+                    phys_id = "0"
+                    core_id = None
+                elif line.startswith("physical id"):
+                    phys_id = line.split(":", 1)[1].strip()
+                elif line.startswith("core id"):
+                    core_id = line.split(":", 1)[1].strip()
+                    phys_pairs.add((phys_id, core_id))
+    except Exception:
+        pass
+    if logical <= 0:
+        logical = os.cpu_count() or 1
+    physical = len(phys_pairs) if phys_pairs else max(1, logical // 2)
+    reserve = 2 if physical >= 8 else (1 if physical >= 2 else 0)
+    safe_t = max(1, physical - reserve)
+    return {"model": model, "physical_cores": physical, "logical_cores": logical, "safe_t": safe_t}
+
+def _bmas_load_threads_state():
+    info = _bmas_probe_cpu_info()
+    state = {"enabled": True, "safe_t": info["safe_t"], **info}
+    try:
+        if os.path.exists(_BMAS_THREADS_FILE):
+            with open(_BMAS_THREADS_FILE, "r", encoding="utf-8") as f:
+                saved = json.load(f)
+            if isinstance(saved.get("enabled"), bool):
+                state["enabled"] = saved["enabled"]
+    except Exception:
+        pass
+    return state
+
+def _bmas_save_threads_state(enabled):
+    info = _bmas_probe_cpu_info()
+    state = {"enabled": bool(enabled), "safe_t": info["safe_t"]}
+    with open(_BMAS_THREADS_FILE, "w", encoding="utf-8") as f:
+        json.dump(state, f)
+    return {**state, **info}
+
+def _bmas_read_per_core_pct():
+    global _BMAS_PREV_CPU_STAT
+    curr = {}
+    try:
+        with open("/proc/stat", "r", encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("cpu") and len(line) > 3 and line[3].isdigit():
+                    parts = line.split()
+                    cid = parts[0]
+                    vals = [int(x) for x in parts[1:9]]
+                    idle = vals[3] + (vals[4] if len(vals) > 4 else 0)
+                    total = sum(vals)
+                    curr[cid] = (idle, total)
+    except Exception:
+        return []
+    pcts = []
+    for cid in sorted(curr.keys(), key=lambda k: int(k[3:])):
+        idle, total = curr[cid]
+        prev = _BMAS_PREV_CPU_STAT.get(cid)
+        if prev:
+            d_idle = idle - prev[0]
+            d_total = total - prev[1]
+            pct = 0.0 if d_total <= 0 else max(0.0, min(100.0, (1.0 - d_idle / d_total) * 100.0))
+        else:
+            pct = 0.0
+        pcts.append(round(pct, 1))
+    _BMAS_PREV_CPU_STAT = curr
+    return pcts
+
+def _bmas_active_llama_threads():
+    try:
+        out = subprocess.check_output(["ps", "-eo", "args"], stderr=subprocess.DEVNULL).decode("utf-8", errors="ignore")
+        for line in out.splitlines():
+            if "llama-server" in line and "grep" not in line:
+                toks = line.split()
+                for i, tok in enumerate(toks):
+                    if tok in ("-t", "--threads") and i + 1 < len(toks):
+                        return int(toks[i + 1])
+                return "auto"
+    except Exception:
+        pass
+    return None
+
+@app.route("/api/threads_autotune", methods=["GET", "POST"])
+def api_threads_autotune():
+    if request.method == "POST":
+        data = request.json or {}
+        st = _bmas_save_threads_state(bool(data.get("enabled", True)))
+        return jsonify({"ok": True, **st})
+    return jsonify({"ok": True, **_bmas_load_threads_state()})
+
+@app.route("/api/cpu_telemetry", methods=["GET"])
+def api_cpu_telemetry():
+    st = _bmas_load_threads_state()
+    per_core = _bmas_read_per_core_pct()
+    active_cores = sum(1 for p in per_core if p >= 12.0)
+    avg_pct = round(sum(per_core) / len(per_core), 1) if per_core else 0.0
+    return jsonify({
+        "ok": True,
+        "cpu_model": st["model"],
+        "physical_cores": st["physical_cores"],
+        "logical_cores": st["logical_cores"],
+        "autotune_enabled": st["enabled"],
+        "safe_t": st["safe_t"],
+        "active_t": _bmas_active_llama_threads(),
+        "per_core_pct": per_core,
+        "active_cores": active_cores,
+        "avg_pct": avg_pct,
+    })
+
+# === BMAS_OXMINI_COPILOT_BACKEND ===
+@app.route("/api/oxmini/chat", methods=["POST"])
+def api_oxmini_chat():
+    import shutil, urllib.request
+    data = request.get_json(silent=True) or {}
+    user_msgs = data.get("messages") or []
+    if not user_msgs:
+        return jsonify({"ok": False, "error": "No messages provided."}), 400
+
+    port = CURRENT_ENGINE_PORT
+    proc = _inspect_running_llama()
+    kv = _load_kv_gov()
+    cpu = _bmas_load_threads_state()
+    per_core = _bmas_read_per_core_pct()
+    active_cores = sum(1 for p in per_core if p >= 12.0)
+    cpu_avg = round(sum(per_core) / len(per_core), 1) if per_core else 0.0
+
+    gpus = _get_all_gpus()
+    total_vram = sum(g.get("vram_total_mib", 0) for g in gpus)
+    used_vram = sum(g.get("vram_used_mib", 0) for g in gpus)
+    gpu_util = round(sum(g.get("util_pct", 0) for g in gpus) / max(1, len(gpus)), 1)
+
+    shm_info = "unavailable"
+    try:
+        du = shutil.disk_usage("/dev/shm")
+        shm_used_g = round(du.used / (1024 ** 3), 1)
+        shm_tot_g = round(du.total / (1024 ** 3), 1)
+        shm_pct = round((du.used / max(1, du.total)) * 100, 1)
+        shm_info = f"{shm_used_g}G / {shm_tot_g}G ({shm_pct}%)"
+    except Exception:
+        pass
+
+    staged = []
+    try:
+        shm_dir = "/dev/shm/colibri_models"
+        if os.path.isdir(shm_dir):
+            staged = sorted(os.listdir(shm_dir))
+    except Exception:
+        pass
+
+    gov_prompt = (
+        "You are Oxmini, the built-in AI Copilot observing the BMAS Prometheus MoE Controller dashboard. "
+        "GUARDRAILS: Only report hardware and system facts from the Live Host Telemetry below. "
+        "Never invent metrics or claim features not listed. Be direct, concise, and skip long internal monologues.\n"
+        f"LIVE HOST TELEMETRY:\n"
+        f"- Active Engine: {'RUNNING' if proc.get('running') else 'STOPPED'} on port :{port} (PID: {proc.get('pid', 'N/A')})\n"
+        f"- Loaded Model: {proc.get('model_name', 'None')}\n"
+        f"- /dev/shm Zero-Copy RAM Disk: {shm_info} | Staged Models: {', '.join(staged) if staged else 'None'}\n"
+        f"- GPU(s): {len(gpus)}x | Util: {gpu_util}% | VRAM: {used_vram} / {total_vram} MiB\n"
+        f"- CPU: {cpu.get('model')} ({cpu.get('physical_cores')}C/{cpu.get('logical_cores')}T) | "
+        f"Load: {cpu_avg}% ({active_cores}/{cpu.get('logical_cores')} active cores)\n"
+        f"- Threads (-t) Auto-Tune: {'ENABLED (safe -t ' + str(cpu.get('safe_t')) + ')' if cpu.get('enabled') else 'ENGINE DEFAULT'} | "
+        f"Active -t on engine: {_bmas_active_llama_threads()}\n"
+        f"- KV-Cache Governor: {kv.get('ctx_size')} tokens ({str(kv.get('kv_quant', 'f16')).upper()})"
+    )
+
+    payload = {
+        "model": "local",
+        "messages": [{"role": "system", "content": gov_prompt}] + user_msgs[-10:],
+        "temperature": 0.3,
+        "max_tokens": 2048,
+    }
+    try:
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{port}/v1/chat/completions",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=180) as resp:
+            res_data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        choice = (res_data.get("choices") or [{}])[0]
+        msg = choice.get("message") or {}
+        content = (msg.get("content") or "").strip()
+        reasoning = (msg.get("reasoning_content") or "").strip()
+        if content:
+            reply = content
+        elif reasoning:
+            reply = f"[Reasoning truncated at token cap]\n{reasoning}"
+        else:
+            reply = "(Empty response from engine)"
+        timings = res_data.get("timings") or {}
+        ttft_ms = round(float(timings.get("prompt_ms", 0.0)), 1)
+        tok_s = round(float(timings.get("predicted_per_second", 0.0)), 2)
+        return jsonify({
+            "ok": True,
+            "reply": reply,
+            "port": port,
+            "model": proc.get("model_name", "local"),
+            "ttft_ms": ttft_ms,
+            "tok_s": tok_s,
+        })
+    except Exception as e:
+        return jsonify({
+            "ok": False,
+            "port": port,
+            "error": f"Engine on :{port} unreachable ({e}). Load a model in Prometheus first.",
+        }), 503
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="BMAS Project Prometheus Server")
     parser.add_argument("--host", default=os.environ.get("BMAS_BIND_HOST", os.environ.get("BMAS_HOST", "::")), help="Controller bind host (default: :: dual-stack all NICs/VLANs)")
@@ -1263,3 +1491,5 @@ if __name__ == "__main__":
     display_host = f"[{args.host}]" if ":" in args.host and not args.host.startswith("[") else args.host
     print(f"[BMAS-PROMETHEUS] Starting C-Extension Controller v1.2.0 on http://{display_host}:{CONTROLLER_PORT} (Engine Port :{CURRENT_ENGINE_PORT})")
     app.run(host=args.host, port=CONTROLLER_PORT, threaded=True)
+
+

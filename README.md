@@ -2,7 +2,7 @@
 
 <p align="center"><strong>Click the simulation above to launch the <a href="https://proxy80.github.io/bmas-prometheus/demo.html">Full-Screen Interactive Prometheus Sandbox (demo.html)</a></strong> — test /dev/shm staging, working-dir Auto-Fixer, 8-GPU switching, and the 3D P1–P4 MLP Reactor.</p>
 
-# BMAS Project Prometheus (`bmas-prometheus`) v1.2.1 — Preflight Ruleset 1.0
+# BMAS Project Prometheus (`bmas-prometheus`) v1.2.2 — Sovereign Telemetry & Oxmini Copilot
 **Cython-Compiled (`.so`) Bare-Metal Mixture-of-Experts (MoE) `/dev/shm` Zero-Copy Orchestrator, PKI/mTLS Gateway & Live Silicon Telemetry Suite**
 
 Engineered by **Bare Metal Applied Science LLC (BMAS)**, Project Prometheus is a commercial-grade bare-metal AI infrastructure appliance built to eliminate storage I/O starvation, orphaned shared-memory locks, and blind inference execution when running large Mixture-of-Experts (MoE) models (`Qwen3.6-35B-A3B`, `Qwen3.8-27B`, `Apodex-1.1-mini`, `Ternary-Bonsai-2.5-27B`, `OLMoE`, `GLM`, `DeepSeek`, `Llama-3.3`) across **AMD (EPYC/Ryzen)**, **Intel (Xeon/Core)**, and **ARM64 (Neoverse/Ampere/Grace)** servers.
@@ -23,6 +23,9 @@ Enterprise and sovereign AI teams deploying sparse MoE models on bare-metal or b
 
 ## 2. Core Architectural Capabilities
 
+- **Safe Hardware-Aware `-t` Threads Auto-Tune & Live CPU Cores Candlestick Ticker:** Automatically probes physical CPU cores via `/proc/cpuinfo` and injects a safe `-t` thread count (reserving OS/UI headroom to prevent SMT thread-thrashing on hybrid MoE offloads). Includes a live per-core utilization gauge with adaptive $\sqrt{N}$ matrix scaling (12T workstations up to 256+ core AMD EPYC nodes), a glowing `-t` status pill (`ACTIVE` / `PENDING` / `ENGINE`), and a 45-sample real-time candlestick load ticker.
+- **Oxmini AI Copilot (Zero-Config Governance Chat):** Unified, draggable, and resizable floating chat window (with gold `+` full-window toggle) that automatically binds to the active inference port (`:8000` or configured port). Injects live Prometheus host telemetry (`/dev/shm`, GPU VRAM/util, CPU load, `-t`, KV-Cache) into every turn, safely handles reasoning models (`reasoning_content`), and displays live **TTFT (Time To First Token)** and **TPS (Tokens Per Second)** per reply.
+- **Live-VRAM Anchored KV-Cache Governor (`F16` / `Q8_0` / `Q4_0`):** Anchors context-window OOM projections to actual live GPU VRAM usage rather than static disk file sizes, preventing false-positive OOM warnings during hybrid CPU/GPU layer offloading.
 * **Zero-Copy `/dev/shm` Shared-Memory Staging & Live RAM-Disk Gas Gauge:** Streams quantized MoE weights directly into volatile Linux RAM disk (`/dev/shm/colibri_models`) so inference engines execute at full host DDR memory bandwidth. The top-left SVG gas gauge tracks real-time `/dev/shm` consumption as a percentage of total available RAM-disk capacity (`(Used / Total) × 100`, e.g., `7.2 / 31.3 GB = 23%`), giving operators instant visibility into staging headroom.
 * **Self-Healing Auto-Fixer & Pre-Flight Model Auditor (Working-Directory Scoped):** Automatically inspects models discovered inside the operator's configured working directory and resolves deployment blockers before inference launch:
   * **Strict Directory Isolation:** Operates **exclusively** within the user's configured target working path—never scanning, modifying, or touching files outside that directory.

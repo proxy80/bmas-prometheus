@@ -27,3 +27,5 @@ bin/
 dist/*.tar.gz
 dist/*.sha256
 .kv_governor.json
+.threads_autotune.json
+prometheus.log
