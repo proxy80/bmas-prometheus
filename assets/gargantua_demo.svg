@@ -1,0 +1,168 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" width="1200" height="540">
+  <defs>
+    <radialGradient id="bgGrad" cx="56%" cy="52%" r="65%">
+      <stop offset="0%" stop-color="#1d140c"/>
+      <stop offset="38%" stop-color="#0a0c14"/>
+      <stop offset="100%" stop-color="#03050a"/>
+    </radialGradient>
+
+    <radialGradient id="haloGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff4d6" stop-opacity="0.95"/>
+      <stop offset="28%" stop-color="#ffaa44" stop-opacity="0.65"/>
+      <stop offset="55%" stop-color="#d95b16" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="diskFront" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#9e3208" stop-opacity="0.15"/>
+      <stop offset="22%" stop-color="#ff8c2e" stop-opacity="0.9"/>
+      <stop offset="48%" stop-color="#fff6dd" stop-opacity="1"/>
+      <stop offset="72%" stop-color="#ffbe5c" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#7a2406" stop-opacity="0.1"/>
+    </linearGradient>
+
+    <linearGradient id="lensArch" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#fff1cc" stop-opacity="0.95"/>
+      <stop offset="45%" stop-color="#ff9b3d" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#d94f0c" stop-opacity="0.5"/>
+    </linearGradient>
+
+    <linearGradient id="photonRing" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff9e6"/>
+      <stop offset="50%" stop-color="#ffb347"/>
+      <stop offset="100%" stop-color="#ffe5a3"/>
+    </linearGradient>
+
+    <filter id="glowSoft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="14" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <filter id="glowTight" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <clipPath id="clipUpper">
+      <rect x="0" y="0" width="1200" height="278"/>
+    </clipPath>
+    <clipPath id="clipLower">
+      <rect x="0" y="276" width="1200" height="264"/>
+    </clipPath>
+
+    <style>
+      .mono { font-family: "SF Mono", "Cascadia Code", Consolas, Menlo, monospace; }
+      .pulse { animation: pulseGlow 4.2s ease-in-out infinite; transform-origin: 675px 278px; }
+      .drift { animation: diskShimmer 5.5s linear infinite; }
+      .twinkle1 { animation: tw 3.1s ease-in-out infinite; }
+      .twinkle2 { animation: tw 4.4s ease-in-out 1.2s infinite; }
+      .twinkle3 { animation: tw 2.7s ease-in-out 0.6s infinite; }
+      @keyframes pulseGlow {
+        0%, 100% { opacity: 0.88; transform: scale(1.00); }
+        50%      { opacity: 1.00; transform: scale(1.03); }
+      }
+      @keyframes diskShimmer {
+        0%   { stroke-dashoffset: 0; }
+        100% { stroke-dashoffset: -420; }
+      }
+      @keyframes tw {
+        0%, 100% { opacity: 0.25; }
+        50%      { opacity: 0.95; }
+      }
+    </style>
+  </defs>
+
+  <rect width="1200" height="540" rx="14" fill="url(#bgGrad)"/>
+
+  <g fill="#dbe8ff">
+    <circle class="twinkle1" cx="95" cy="72" r="1.4"/>
+    <circle class="twinkle2" cx="215" cy="145" r="1.1"/>
+    <circle class="twinkle3" cx="340" cy="58" r="1.6"/>
+    <circle class="twinkle1" cx="465" cy="112" r="1.2"/>
+    <circle class="twinkle2" cx="530" cy="48" r="1.5"/>
+    <circle class="twinkle3" cx="845" cy="64" r="1.4"/>
+    <circle class="twinkle1" cx="940" cy="118" r="1.7" fill="#ffd9a8"/>
+    <circle class="twinkle2" cx="1065" cy="82" r="1.3"/>
+    <circle class="twinkle3" cx="1130" cy="175" r="1.5"/>
+    <circle class="twinkle1" cx="1015" cy="245" r="1.1"/>
+    <circle class="twinkle2" cx="1110" cy="365" r="1.6" fill="#ffd9a8"/>
+    <circle class="twinkle3" cx="975" cy="442" r="1.2"/>
+    <circle class="twinkle1" cx="860" cy="470" r="1.4"/>
+    <circle class="twinkle2" cx="430" cy="455" r="1.3"/>
+    <circle class="twinkle3" cx="290" cy="410" r="1.5" fill="#ffd9a8"/>
+    <circle class="twinkle1" cx="145" cy="475" r="1.2"/>
+    <circle class="twinkle2" cx="62" cy="380" r="1.4"/>
+    <circle class="twinkle3" cx="765" cy="95" r="1.0"/>
+    <circle class="twinkle1" cx="605" cy="485" r="1.1"/>
+  </g>
+
+  <ellipse class="pulse" cx="675" cy="278" rx="355" ry="185" fill="url(#haloGlow)"/>
+
+  <g clip-path="url(#clipUpper)" filter="url(#glowSoft)">
+    <circle cx="675" cy="278" r="126" fill="none" stroke="url(#lensArch)" stroke-width="26" opacity="0.72"/>
+    <circle cx="675" cy="278" r="108" fill="none" stroke="#fff4d2" stroke-width="11" opacity="0.92"/>
+  </g>
+
+  <g clip-path="url(#clipLower)" filter="url(#glowSoft)">
+    <circle cx="675" cy="278" r="118" fill="none" stroke="url(#lensArch)" stroke-width="18" opacity="0.62"/>
+    <circle cx="675" cy="278" r="104" fill="none" stroke="#ffdf9e" stroke-width="7" opacity="0.85"/>
+  </g>
+
+  <circle cx="675" cy="278" r="95" fill="#000000"/>
+  <circle cx="675" cy="278" r="97.5" fill="none" stroke="url(#photonRing)" stroke-width="2.4" filter="url(#glowTight)" opacity="0.95"/>
+
+  <g transform="rotate(-7 675 278)">
+    <ellipse cx="675" cy="288" rx="330" ry="52" fill="none" stroke="url(#diskFront)" stroke-width="28" filter="url(#glowSoft)" opacity="0.82"/>
+    <ellipse class="drift" cx="675" cy="286" rx="295" ry="42" fill="none" stroke="#ffd27d" stroke-width="7" stroke-dasharray="140 70 90 120" opacity="0.85"/>
+    <ellipse class="drift" cx="675" cy="285" rx="240" ry="33" fill="none" stroke="#fff6db" stroke-width="5.5" stroke-dasharray="180 60 110 70" opacity="0.95"/>
+    <ellipse class="drift" cx="675" cy="284" rx="185" ry="24" fill="none" stroke="#ff9a3c" stroke-width="6" stroke-dasharray="95 55 150 120" opacity="0.88"/>
+    <path d="M 385 286 Q 675 324 965 286" fill="none" stroke="#fff9e8" stroke-width="4.5" filter="url(#glowTight)" opacity="0.92"/>
+  </g>
+
+  <g transform="translate(26, 24)">
+    <rect width="290" height="206" rx="12" fill="#080a10" fill-opacity="0.86" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1"/>
+    <text x="16" y="28" class="mono" font-size="13.5" font-weight="700" fill="#ffb066" letter-spacing="1.2">◉ GARGANTUA — LIVE WEBGL</text>
+
+    <text x="16" y="56" class="mono" font-size="11.5" fill="#cdd5e4">Spin (a*)</text>
+    <text x="274" y="56" class="mono" font-size="11.5" fill="#ffb066" text-anchor="end">0.70</text>
+    <rect x="16" y="64" width="258" height="5" rx="2.5" fill="#222836"/>
+    <rect x="16" y="64" width="182" height="5" rx="2.5" fill="#ff9a3c"/>
+    <circle cx="198" cy="66.5" r="5.5" fill="#ffb066"/>
+
+    <text x="16" y="96" class="mono" font-size="11.5" fill="#cdd5e4">Glow intensity</text>
+    <text x="274" y="96" class="mono" font-size="11.5" fill="#ffb066" text-anchor="end">1.20</text>
+    <rect x="16" y="104" width="258" height="5" rx="2.5" fill="#222836"/>
+    <rect x="16" y="104" width="104" height="5" rx="2.5" fill="#ff9a3c"/>
+    <circle cx="120" cy="106.5" r="5.5" fill="#ffb066"/>
+
+    <text x="16" y="136" class="mono" font-size="11.5" fill="#cdd5e4">Disk brightness</text>
+    <text x="274" y="136" class="mono" font-size="11.5" fill="#ffb066" text-anchor="end">1.00</text>
+    <rect x="16" y="144" width="258" height="5" rx="2.5" fill="#222836"/>
+    <rect x="16" y="144" width="104" height="5" rx="2.5" fill="#ff9a3c"/>
+    <circle cx="120" cy="146.5" r="5.5" fill="#ffb066"/>
+
+    <line x1="16" y1="166" x2="274" y2="166" stroke="#ffffff" stroke-opacity="0.08"/>
+    <text x="16" y="186" class="mono" font-size="10.5" fill="#3fb950">▶ CLICK TO LAUNCH INTERACTIVE 3D SHADER</text>
+  </g>
+
+  <g transform="translate(868, 24)">
+    <rect width="306" height="34" rx="8" fill="#0d1b16" stroke="#3fb950" stroke-opacity="0.65" stroke-width="1"/>
+    <circle cx="18" cy="17" r="4.5" fill="#3fb950"/>
+    <text x="32" y="21" class="mono" font-size="11.5" font-weight="700" fill="#56d364">RTX 3070 + GPU UNLOCK (80 TFLOPS)</text>
+  </g>
+
+  <g transform="translate(26, 466)">
+    <rect width="1148" height="52" rx="10" fill="#080c14" fill-opacity="0.88" stroke="#58a6ff" stroke-opacity="0.28" stroke-width="1"/>
+    <text x="18" y="22" class="mono" font-size="12" font-weight="700" fill="#58a6ff">BMAS PROJECT PROMETHEUS • LOCAL 1-SHOT CODE GENERATION SHOWCASE</text>
+    <text x="18" y="40" class="mono" font-size="11" fill="#cdd5e4">MODEL: Qwen4-35B-A3B-UD-Q4_K_M (32.8 GB Direct Run I/O Stream)  |  KV: 128K Q4_0  |  VRAM: 6.7/8.0 GB  |  DECODE: 16.4 tok/s</text>
+    <text x="1130" y="31" class="mono" font-size="10.5" fill="#8b949e" text-anchor="end">© 2026 Bare Metal Applied Science LLC</text>
+  </g>
+
+  <rect x="1" y="1" width="1198" height="538" rx="14" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1.5"/>
+</svg>

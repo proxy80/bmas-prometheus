@@ -194,6 +194,16 @@ The **Cortex MoE / Dense Grid** provides real-time WebGL telemetry for both **Co
 
 ---
 
+## Live 1-Shot Code-Gen Showcase: Relativistic Black Hole (`Gargantua`)
+
+Demonstrated locally on an **8 GB NVIDIA RTX 3070 with BMAS GPU Unlock (80 TFLOPS)** running **`Qwen4-35B-A3B-UD-Q4_K_M` (`32.8 GB`)** via **Direct Run I/O streaming** (`128K Q4_0` KV-Cache, `6.7 / 8.0 GB` VRAM, `~16.4 tok/s`, zero OOM).
+
+In a single local prompt, Prometheus generated a self-contained Three.js + GLSL ray-marched Schwarzschild black hole (`blackhole.html`) featuring gravitational light bending, Keplerian accretion disk shear, relativistic Doppler beaming, procedural starfield, and live **Spin (`a*`) / Glow Intensity / Disk Brightness** controls.
+
+[![Gargantua — Relativistic Black Hole generated locally on RTX 3070 via BMAS Prometheus](assets/gargantua_demo.svg)](https://proxy80.github.io/bmas-prometheus/blackhole.html)
+
+*Click the animated SVG above to launch the live interactive WebGL shader (`blackhole.html`) via GitHub Pages.*
+
 ## Case Study: 27B-Class Local Inference on 8 GB VRAM (55.08 tok/s)
 
 Most local LLM deployments hit a wall when a 27B-class model triggers a silent PCIe spill into system DDR4 RAM, collapsing throughput to ~3–4 tok/s. **BMAS Prometheus** eliminates this trap with a unified, hardware-agnostic pre-launch tuner (`_auto_ngl_args` + `_kv_engine_args`) that queries live aggregate VRAM across **1–8 NVIDIA GPUs**, enforces Flash Attention (`-fa on`), pins physical CPU threads (`-t 5`), and dynamically steps down KV-cache precision (`Q8_0`/`Q4_0`) before ever surrendering `-ngl 99`.
