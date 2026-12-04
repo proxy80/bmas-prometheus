@@ -4,7 +4,8 @@
 
 set -euo pipefail
 
-APP_DIR="/home/jeff/bmas_ai/prometheus"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+APP_DIR="${PROMETHEUS_HOME:-${BMAS_HOME:-$SCRIPT_DIR}}"
 WIPE_SHM=0
 REQ_PORT=""
 
@@ -53,7 +54,7 @@ NEW_PID=$!
 sleep 2
 
 if curl -sf "http://127.0.0.1:${PORT}/api/network/interfaces" >/dev/null 2>&1; then
-    echo "[4/4] [OK] Prometheus is live on http://rtx3070:${PORT} (PID: ${NEW_PID})"
+    echo "[4/4] [OK] Prometheus is live on http://$(hostname -s):${PORT} (PID: ${NEW_PID})"
 else
     echo "[4/4] [FAIL] Prometheus did not respond on :${PORT}. Check /tmp/prometheus_${PORT}.log"
     exit 1
