@@ -166,11 +166,46 @@ def _save_kv_gov(ctx_size, kv_quant):
         json.dump(state, f)
     return state
 
-def _kv_engine_args():
+def _get_free_vram_mib():
+    try:
+        out = subprocess.check_output(
+            ["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
+            stderr=subprocess.DEVNULL,
+        ).decode().strip().splitlines()
+        vals = [int(x.strip()) for x in out if x.strip().isdigit()]
+        vis = os.environ.get("CUDA_VISIBLE_DEVICES", "").strip()
+        if vis and vis.lower() != "all":
+            idxs = [int(i) for i in vis.split(",") if i.strip().isdigit()]
+            vals = [vals[i] for i in idxs if 0 <= i < len(vals)]
+        return sum(vals)
+    except Exception:
+        return 0
+
+def _kv_engine_args(model_file=None):
     st = _load_kv_gov()
-    args = ["-c", str(st["ctx_size"]), "-np", "1"]
-    if st["kv_quant"] in ("q8_0", "q4_0"):
-        args.extend(["-ctk", st["kv_quant"], "-ctv", st["kv_quant"]])
+    ctx = int(st.get("ctx_size", 4096))
+    kvq = st.get("kv_quant", "q8_0")
+
+    # Smart VRAM headroom guard: step down KV cache before spilling out of GDDR6
+    if model_file and os.path.exists(model_file):
+        free_mib = _get_free_vram_mib()
+        model_mib = os.path.getsize(model_file) / (1024 * 1024)
+        headroom_mib = free_mib - model_mib
+        if free_mib > 0 and headroom_mib > 400:
+            if headroom_mib < 1500:
+                if kvq == "f16":
+                    kvq = "q8_0"
+                    ctx = min(ctx, 4096)
+                else:
+                    ctx = min(ctx, 8192)
+            elif headroom_mib < 2800:
+                ctx = min(ctx, 8192)
+                if kvq == "f16":
+                    kvq = "q8_0"
+
+    args = ["-c", str(ctx), "-np", "1", "-fa", "on"]
+    if kvq in ("q8_0", "q4_0"):
+        args.extend(["-ctk", kvq, "-ctv", kvq])
     try:
         tst = _bmas_load_threads_state()
         if tst.get("enabled"):
@@ -280,7 +315,7 @@ def api_kv_governor():
                 _wait_port_free(CURRENT_ENGINE_PORT, timeout_s=3.0)
             time.sleep(0.4)
             subprocess.Popen(
-                [proc["binary"], "-m", proc["model_path"], "--host", "::", "--port", str(CURRENT_ENGINE_PORT), *_auto_ngl_args(proc["model_path"]), *_kv_engine_args()],
+                [proc["binary"], "-m", proc["model_path"], "--host", "::", "--port", str(CURRENT_ENGINE_PORT), *_auto_ngl_args(proc["model_path"]), *_kv_engine_args(proc["model_path"])],
                 stdout=open("/tmp/colibri.log", "a"),
                 stderr=subprocess.STDOUT,
             )
@@ -494,7 +529,7 @@ def launch_engine():
         if not llama_bin:
             return jsonify({"error": "llama-server not installed."}), 400
         subprocess.Popen(
-            [llama_bin, "-m", ggufs_in_ram[0], "--host", "::", "--port", str(CURRENT_ENGINE_PORT), *_auto_ngl_args(ggufs_in_ram[0]), *_kv_engine_args()],
+            [llama_bin, "-m", ggufs_in_ram[0], "--host", "::", "--port", str(CURRENT_ENGINE_PORT), *_auto_ngl_args(ggufs_in_ram[0]), *_kv_engine_args(ggufs_in_ram[0])],
             stdout=open("/tmp/colibri.log", "a"),
             stderr=subprocess.STDOUT,
         )
@@ -507,7 +542,7 @@ def launch_engine():
             if not _lbin:
                 return jsonify({'error': 'GGUF runtime not installed. Click Fix & Rescan first.'}), 400
             subprocess.Popen(
-                [_lbin, '-m', _ggufs_ram[0], '--host', '::', '--port', str(CURRENT_ENGINE_PORT), *_auto_ngl_args(_ggufs_ram[0]), *_kv_engine_args()],
+                [_lbin, '-m', _ggufs_ram[0], '--host', '::', '--port', str(CURRENT_ENGINE_PORT), *_auto_ngl_args(_ggufs_ram[0]), *_kv_engine_args(_ggufs_ram[0])],
                 stdout=open('/tmp/colibri.log', 'a'),
                 stderr=subprocess.STDOUT,
             )
@@ -538,7 +573,7 @@ def launch_direct():
         if not _lbin:
             return jsonify({'error': 'GGUF runtime not installed. Click Fix & Rescan first.'}), 400
         subprocess.Popen(
-            [_lbin, '-m', _ggufs_ram[0], '--host', '::', '--port', str(CURRENT_ENGINE_PORT), *_auto_ngl_args(_ggufs_ram[0]), *_kv_engine_args()],
+            [_lbin, '-m', _ggufs_ram[0], '--host', '::', '--port', str(CURRENT_ENGINE_PORT), *_auto_ngl_args(_ggufs_ram[0]), *_kv_engine_args(_ggufs_ram[0])],
             stdout=open('/tmp/colibri.log', 'a'),
             stderr=subprocess.STDOUT,
         )
@@ -626,16 +661,11 @@ def _is_ptq1_dir(model_dir):
     return any("ptq1_0" in os.path.basename(f).lower() for f in _glob.glob(os.path.join(model_dir, "*.gguf")))
 
 def _auto_ngl_args(model_file):
-    """Return ['-ngl', '99'] only if model fits in free GPU VRAM; otherwise let llama.cpp auto-fit GPU+RAM."""
+    """Return ['-ngl', '99'] if model fits in free GPU VRAM with KV headroom; otherwise hybrid GPU+RAM."""
     try:
-        free_mib = int(
-            subprocess.check_output(
-                ["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
-                stderr=subprocess.DEVNULL,
-            ).decode().strip().splitlines()[0]
-        )
+        free_mib = _get_free_vram_mib()
         model_mib = os.path.getsize(model_file) / (1024 * 1024)
-        if model_mib + 1024 < free_mib:
+        if free_mib > 0 and (model_mib + 512 < free_mib):
             return ["-ngl", "99"]
     except Exception:
         pass
@@ -939,7 +969,7 @@ def api_launch_gguf():
     model_file = ggufs[0]
     port = str(CURRENT_ENGINE_PORT)
     subprocess.Popen(
-        [llama_bin, "-m", model_file, "--host", "::", "--port", port, *_auto_ngl_args(model_file), *_kv_engine_args()],
+        [llama_bin, "-m", model_file, "--host", "::", "--port", port, *_auto_ngl_args(model_file), *_kv_engine_args(model_file)],
         stdout=open("/tmp/colibri.log", "a"),
         stderr=subprocess.STDOUT,
     )
