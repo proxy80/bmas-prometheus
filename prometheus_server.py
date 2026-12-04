@@ -138,7 +138,14 @@ def _get_all_gpus():
 
 @app.route("/api/gpus", methods=["GET"])
 def api_gpus():
-    return jsonify({"gpus": _get_all_gpus()})
+    try:
+        from gpu_telemetry import collect_per_gpu_telemetry
+        data = collect_per_gpu_telemetry()
+        for g in data.get("gpus", []):
+            g["util_pct"] = g.get("gpu_util_pct", 0)
+        return jsonify(data)
+    except Exception:
+        return jsonify({"gpus": _get_all_gpus()})
 
 # --- BMAS KV-Cache Governor (Deterministic Smart Reset + OOM Guardrail) ---
 _KV_GOV_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".kv_governor.json")
@@ -529,7 +536,7 @@ def launch_engine():
         if not llama_bin:
             return jsonify({"error": "llama-server not installed."}), 400
         subprocess.Popen(
-            [llama_bin, "-m", ggufs_in_ram[0], "--host", "::", "--port", str(CURRENT_ENGINE_PORT), *_auto_ngl_args(ggufs_in_ram[0]), *_kv_engine_args(ggufs_in_ram[0])],
+            [llama_bin, "--metrics", "-m", ggufs_in_ram[0], "--host", "::", "--port", str(CURRENT_ENGINE_PORT), *_auto_ngl_args(ggufs_in_ram[0]), *_kv_engine_args(ggufs_in_ram[0])],
             stdout=open("/tmp/colibri.log", "a"),
             stderr=subprocess.STDOUT,
         )
@@ -969,7 +976,7 @@ def api_launch_gguf():
     model_file = ggufs[0]
     port = str(CURRENT_ENGINE_PORT)
     subprocess.Popen(
-        [llama_bin, "-m", model_file, "--host", "::", "--port", port, *_auto_ngl_args(model_file), *_kv_engine_args(model_file)],
+        [llama_bin, "--metrics", "-m", model_file, "--host", "::", "--port", port, *_auto_ngl_args(model_file), *_kv_engine_args(model_file)],
         stdout=open("/tmp/colibri.log", "a"),
         stderr=subprocess.STDOUT,
     )

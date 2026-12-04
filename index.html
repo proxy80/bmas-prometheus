@@ -2404,6 +2404,51 @@
       fillEl.style.width = `${pct.toFixed(1)}%`;
       fillEl.style.boxShadow = pct > 5 ? "0 0 12px rgba(188, 140, 255, 0.75)" : "none";
 
+      // Render per-GPU / aggregate active session metrics strip
+      if (pillsWrap && pillsWrap.parentElement) {
+        let sessBox = document.getElementById("bmas-gpu-sessions-strip");
+        if (!sessBox) {
+          sessBox = document.createElement("div");
+          sessBox.id = "bmas-gpu-sessions-strip";
+          sessBox.style.cssText = "margin-top:6px;display:flex;flex-direction:column;gap:4px;font-family:monospace;font-size:10px;";
+          pillsWrap.insertAdjacentElement("afterend", sessBox);
+        }
+        const scopedGpus = window.__bmasFlopsScope === "ALL"
+          ? gpus
+          : (byIndex.has(window.__bmasFlopsScope) ? [byIndex.get(window.__bmasFlopsScope)] : []);
+
+        const rows = [];
+        scopedGpus.forEach(g => {
+          const gSessions = Array.isArray(g.sessions) ? g.sessions : [];
+          if (gSessions.length > 0) {
+            gSessions.forEach(s => {
+              const tok = Number(s.decode_tok_s || 0).toFixed(1);
+              const busy = Number(s.slots_processing || 0) > 0;
+              const badgeColor = busy ? "#22c55e" : "#38bdf8";
+              rows.push(
+                `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 8px;border-radius:6px;background:rgba(15,23,42,0.75);border:1px solid #30363d;color:#e6edf3;">` +
+                `<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">` +
+                `<strong style="color:#d2a8ff;">GPU ${g.index}</strong> &bull; ${s.model} <span style="color:#8b949e;">(${s.engine} :${s.port})</span>` +
+                `</span>` +
+                `<span style="white-space:nowrap;color:${badgeColor};font-weight:700;">` +
+                `${tok} tok/s &bull; ${s.vram_mib} MiB &bull; ${g.temp_c}&deg;C` +
+                (g.power_w ? ` &bull; ${Number(g.power_w).toFixed(1)}W` : "") +
+                `</span></div>`
+              );
+            });
+          } else {
+            rows.push(
+              `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;border-radius:6px;background:rgba(15,23,42,0.45);border:1px dashed #30363d;color:#8b949e;">` +
+              `<span><strong style="color:#cbd5e1;">GPU ${g.index}</strong> (${g.name}) &bull; No active LLM session</span>` +
+              `<span>${g.vram_used_mib}/${g.vram_total_mib} MiB &bull; ${g.temp_c}&deg;C` +
+              (g.power_w ? ` &bull; ${Number(g.power_w).toFixed(1)}W` : "") +
+              `</span></div>`
+            );
+          }
+        });
+        sessBox.innerHTML = rows.join("");
+      }
+
       // Sync P4 HUD to selected GPU
       const p4Gpu = byIndex.get(selectedGpuIdx) || gpus[0];
       if (p4Gpu) {
