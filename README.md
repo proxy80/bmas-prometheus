@@ -180,6 +180,12 @@ From the menu, administrators can:
 
 The **Cortex MoE / Dense Grid** provides real-time WebGL telemetry for both **Colibrì MoE** (`/experts`) and **`llama.cpp` Dense GGUF** (`/props` & `/slots`) engines:
 
+- **Live `⚡ KV Layer` Cache & Reuse Map (`llama.cpp` / `llama-server-prism`):** Toggleable 3D KV-cache visualizer mapped across the active context window (`0` to `n_ctx`) using live `/slots` telemetry (`n_prompt_tokens`, `n_prompt_tokens_cache`, `n_ctx`).
+  - **Electric Violet Slab (`CACHED HIT`):** Latched recycled KV prefix pulled directly from VRAM without recomputing prefill.
+  - **Hot Red / Orange Frontier (`NEW KV WRITTEN` / `ACTIVE PREFILL`):** Newly computed KV tokens along the leading edge.
+  - **Flat Teal Grid (`FREE VRAM CAPACITY`):** Unallocated context headroom.
+  - **Engine Isolation Guard:** Automatically hides the `⚡ KV Layer` toggle and clears stale `/slots` state when switching to **Colibrì MoE** engines.
+
 - **Power Scale (`1x | 2x | 4x | 8x`):** Multiplies vertical pylon elevation and thermal gradient intensity (`blue → cyan → gold → orange → crimson`) with a `2.2×` soft ceiling so sparse or low-intensity routing activity on wide grids (up to `40L × 256E`) remains readable without viewport clipping.
 - **Pause & Inspect:** Freeze the live 3D wave mid-pass (`⏸ Pause`) to orbit, zoom, and inspect per-layer / per-expert or per-head tooltips.
 - **Clean Slate / Full Heat:** Zero out the visual baseline (`↻ Clean Slate`) to isolate routing deltas for a single prompt, or toggle `↺ Full Heat` to restore cumulative session telemetry.
