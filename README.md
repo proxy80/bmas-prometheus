@@ -228,3 +228,18 @@ Most local LLM deployments hit a wall when a 27B-class model triggers a silent P
 - **14.5× Speedup on Existing Silicon:** Locking `Ternary-Bonsai-2.5-27B-PTQ1_0.gguf` (`5,717 MiB`) inside GDDR6 (`7,362 / 8,192 MiB` used) boosted sustained generation from **3.80 tok/s** to **55.08 tok/s** across 511 tokens (`9.3s`) with zero graph reallocations.
 - **Zero Hardware Lock-In (1–8 GPUs):** Prometheus sums free VRAM across all visible GPUs (`CUDA_VISIBLE_DEVICES`-aware). On 8 GB cards it protects against spills automatically; on 24 GB–32 GB cards (RTX 3090/4090/5090) or multi-GPU A100/H100/B200 rigs it steps out of the way and unlocks full `FP16` long-context headroom.
 - **Honest Capacity Trade-Off:** 32 GB cards retain the advantage for full 4-bit (`Q4_K_M`) 27B+ weights at 64K–128K context entirely in VRAM. For larger models exceeding local VRAM (e.g., `15.7 GB`–`20.7 GB` GGUFs), Prometheus automatically transitions to `/dev/shm`-staged hybrid GPU+RAM execution.
+
+## Live Showcase #2: Yiheyuan · Kunming Lake (`Summer Palace`)
+**[Launch Live Demo](https://proxy80.github.io/bmas-prometheus/summer_palace.html)** · **File:** `summer_palace.html` (Single-file ES Module · Three.js / WebGL / GLSL / Web Audio API)
+
+Built as a second demonstration alongside **Gargantua** to show how a model engine can be used to architect, debug, and iteratively refine a complete, real-time 3D environment from scratch—combining custom shaders, astronomical math, instanced foliage, and procedural audio in a single HTML file with zero build step.
+
+### Key Technical Highlights
+- **Real-Time Astronomical Ephemeris (2026–2030):** Calculates solar, lunar, and planetary positions (Venus, Mars, Jupiter, Saturn) for Beijing (`39.9999°N, 116.2755°E`, UTC+8) with horizon-occluded sky rendering, accurate lunar phases, a 1,000-object trackable star/cluster catalog, J2000 constellation lines, mythological silhouettes, and a live RA/Dec celestial grid with N/S/E/W horizon markers.
+- **Custom GLSL Water & Atmosphere:** Multi-octave traveling wind ripples and Gerstner swells with sun/moon specular glitter, lantern reflections, shoreline foam, and drifting mist planes.
+- **Instanced Garden & Wildlife:** 4,800 wind-reactive grass blades, weeping willows, 32 cherry blossom trees with 600 drifting petals, bamboo groves, lotus blossoms, Taihu scholar's rocks, bobbing wooden boats, and up to 80 articulated butterflies.
+- **Camera & Interactive HUD:** Launches into a guided cinema-drone flyby tour and switches seamlessly into a 400 ft-capped Free-Roam Drone Mode (`WASD` + `E/Q` + free mouse look), complete with hover tooltips, click-to-pin SVG leader-line callouts, and a minimizable HUD (`H` key).
+- **Procedural Web Audio Engine:** Real-time synthesized wind, water lapping, and an extensible pentatonic Music Box / wind-chime generator that scales with wind strength.
+
+### Running Locally
+Open `summer_palace.html` directly in any modern WebGL-enabled browser (or serve via `python3 -m http.server`).

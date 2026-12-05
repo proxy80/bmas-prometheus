@@ -1,0 +1,2384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Yiheyuan · Kunming Lake — Celestial & Garden Simulator (2026–2030)</title>
+<style>
+  html,body{margin:0;padding:0;overflow:hidden;background:#000;font-family:'Segoe UI',system-ui,sans-serif;}
+  #app{position:fixed;inset:0;}
+  #skyTip{display:none;position:fixed;z-index:25;pointer-events:none;max-width:250px;
+    background:rgba(8,12,24,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    border:1px solid rgba(255,217,160,.45);border-radius:10px;padding:9px 12px;color:#e8ecf4;
+    box-shadow:0 8px 28px rgba(0,0,0,.6);font-size:11px;line-height:1.45;}
+  #skyTip .t-title{font-size:12.5px;font-weight:700;color:#ffd9a0;margin-bottom:2px;}
+  #skyTip .t-sub{font-size:9.5px;text-transform:uppercase;letter-spacing:1px;color:#7cb8ff;margin-bottom:5px;}
+  #skyTip .t-meta{font-size:10px;color:#cbd5e1;margin-bottom:4px;font-variant-numeric:tabular-nums;}
+  #skyTip .t-desc{font-size:10.5px;color:#dbe4f0;opacity:.9;}
+  #pinSvg{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:24;}
+  #pinBubble{display:none;position:fixed;z-index:26;width:240px;
+    background:rgba(8,13,26,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border:1px solid rgba(255,217,160,.65);border-radius:12px;padding:10px 13px;color:#e8ecf4;
+    box-shadow:0 10px 34px rgba(0,0,0,.68);font-size:11px;line-height:1.45;}
+  #pinBubble .p-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;}
+  #pinBubble .p-title{font-size:13px;font-weight:700;color:#ffd9a0;}
+  #pinBubble .p-close{background:none;border:none;color:#94a3b8;font-size:15px;cursor:pointer;padding:0 2px;line-height:1;}
+  #pinBubble .p-close:hover{color:#fff;}
+  #pinBubble .p-sub{font-size:9.5px;text-transform:uppercase;letter-spacing:1px;color:#7cb8ff;margin-bottom:5px;}
+  #pinBubble .p-meta{font-size:10px;color:#cbd5e1;margin-bottom:4px;font-variant-numeric:tabular-nums;}
+  #pinBubble .p-desc{font-size:10.5px;color:#dbe4f0;opacity:.92;}
+  #errBox{display:none;position:fixed;bottom:14px;right:14px;z-index:30;max-width:460px;
+    background:rgba(120,18,24,.92);color:#fff;border:1px solid rgba(255,140,140,.5);
+    border-radius:10px;padding:10px 12px;font-size:11px;font-family:monospace;white-space:pre-wrap;}
+  #ui{
+    position:fixed;top:14px;left:14px;z-index:10;width:280px;max-height:calc(100vh - 28px);overflow-y:auto;
+    background:rgba(9,13,22,.72);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:14px 16px;color:#e8ecf4;
+    box-shadow:0 10px 42px rgba(0,0,0,.55);user-select:none;
+  }
+  #ui::-webkit-scrollbar{width:4px;}
+  #ui::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:2px;}
+  #ui-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;}
+  #ui h1{font-size:14px;margin:0;font-weight:600;letter-spacing:.4px;color:#ffd9a0;}
+  #btnMin{background:rgba(255,255,255,.1);color:#ffd9a0;border:1px solid rgba(255,255,255,.2);
+    border-radius:6px;width:24px;height:22px;cursor:pointer;font-size:14px;line-height:1;padding:0;}
+  #ui.minimized{width:auto;padding:8px 12px;overflow:hidden;}
+  #ui.minimized .sub,#ui.minimized .row,#ui.minimized .astro-box,#ui.minimized .hint{display:none;}
+  #ui .sub{font-size:10px;opacity:.65;margin-bottom:10px;letter-spacing:1.2px;text-transform:uppercase;}
+  .row{margin:9px 0;}
+  .row label{display:flex;justify-content:space-between;font-size:10.5px;opacity:.88;margin-bottom:4px;letter-spacing:.3px;}
+  .row label span{color:#ffcf8f;font-variant-numeric:tabular-nums;}
+  input[type=range]{width:100%;-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;
+    background:linear-gradient(90deg,#20304f,#ffb060,#5a7fd0,#20304f);outline:none;cursor:pointer;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;
+    background:#ffd9a0;border:2px solid rgba(0,0,0,.45);box-shadow:0 0 8px rgba(255,190,110,.8);cursor:pointer;}
+  input[type=date]{
+    width:100%;box-sizing:border-box;padding:6px 8px;border-radius:8px;
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);
+    color:#fff;font-family:inherit;font-size:11.5px;color-scheme:dark;outline:none;
+  }
+  .modes{display:flex;gap:5px;margin-top:3px;}
+  .modes button{flex:1;padding:6px 4px;font-size:10.5px;border-radius:8px;cursor:pointer;letter-spacing:.2px;
+    border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#cfd6e4;transition:.18s;}
+  .modes button.on{background:linear-gradient(135deg,#c97a2e,#8a4a1c);color:#fff;border-color:rgba(255,190,110,.65);
+    box-shadow:0 0 10px rgba(220,140,60,.35);}
+  .astro-box{
+    margin-top:10px;padding:8px 10px;border-radius:10px;
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);
+    font-size:10px;line-height:1.55;color:#cbd5e1;font-variant-numeric:tabular-nums;
+  }
+  .astro-box b{color:#ffd9a0;font-weight:600;}
+  .hint{font-size:9.5px;opacity:.48;margin-top:8px;line-height:1.4;}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="errBox"></div>
+<div id="skyTip"></div>
+<svg id="pinSvg"></svg>
+<div id="pinBubble"></div>
+<div id="ui">
+  <div id="ui-head"><h1>颐和园 · Summer Palace</h1><button id="btnMin" title="Minimize HUD (H)">–</button></div>
+  <div class="sub">Beijing 40.00°N, 116.28°E (UTC+8)</div>
+
+  <div class="row">
+    <label>Camera Mode</label>
+    <div class="modes">
+      <button id="btnCine" class="on">Slow Cinematic</button>
+      <button id="btnFree">Free Orbit</button>
+    </div>
+  </div>
+
+  <div class="row">
+    <label>Calendar Date (2026–2030) <span id="vSeason">Winter</span></label>
+    <input id="sDate" type="date" min="2026-01-01" max="2030-12-31" value="2026-12-04">
+  </div>
+
+  <div class="row">
+    <label>Beijing Local Time <span id="vTime">16:45 CST</span></label>
+    <input id="sTime" type="range" min="0" max="1439" step="1" value="1005">
+  </div>
+
+  <div class="row">
+    <label>Time-Lapse Speed <span id="vWarp">1× Live</span></label>
+    <div class="modes" id="warpBtns">
+      <button data-w="0">Pause</button>
+      <button data-w="1" class="on">1×</button>
+      <button data-w="120">2m/s</button>
+      <button data-w="900">15m/s</button>
+      <button data-w="3600">1h/s</button>
+    </div>
+  </div>
+
+  <div class="row">
+    <label>Wind Strength <span id="vWind">1.0</span></label>
+    <input id="sWind" type="range" min="0.1" max="2.4" step="0.05" value="1.0">
+  </div>
+
+  <div class="row">
+    <label>Wind Direction <span id="vWDir">SW (225°)</span></label>
+    <input id="sWDir" type="range" min="0" max="360" step="5" value="225">
+  </div>
+
+  <div class="row">
+    <label>Mist Density <span id="vMist">0.60</span></label>
+    <input id="sMist" type="range" min="0" max="2.0" step="0.05" value="0.60">
+  </div>
+
+  <div class="row">
+    <label>Butterflies <span id="vBfly">48</span></label>
+    <input id="sBfly" type="range" min="0" max="80" step="4" value="48">
+  </div>
+
+  <div class="row">
+    <label>Sky &amp; Sound</label>
+    <div class="modes">
+      <button id="btnConst" class="on">Lines</button>
+      <button id="btnFigs" class="on">Figures</button>
+      <button id="btnGrid" class="on">Grid</button>
+      <button id="btnSound">Sound: OFF</button>
+    </div>
+  </div>
+
+  <div class="row">
+    <label>Music Box <span id="vTrack">青花瓷 (Blue &amp; White)</span></label>
+    <div class="modes">
+      <button id="btnTrack" class="on">Next Melody ▸</button>
+    </div>
+  </div>
+
+  <div class="row">
+    <label>Camera Altitude <span id="vAlt">30 ft</span></label>
+    <div class="modes">
+      <button id="btn400ft">Ascend 400 ft</button>
+      <button id="btnLookSky">Look Up</button>
+    </div>
+  </div>
+
+  <div class="astro-box" id="astroReadout">
+    <b>Sun:</b> Alt +2.1° · Az 238° (WSW)<br>
+    <b>Moon:</b> Waning Crescent (21%)<br>
+    <b>Planets Visible:</b> Venus, Jupiter
+  </div>
+  <div class="hint">Drone Mode: drag look (any angle) · WASD fly · E/Q or wheel alt (max 400ft) · H hide HUD</div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+}}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls }   from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer }  from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass }      from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass }      from 'three/addons/postprocessing/OutputPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const errBox = document.getElementById('errBox');
+function showErr(msg) {
+  errBox.style.display = 'block';
+  errBox.textContent = String(msg);
+}
+addEventListener('error', e => showErr(e.message || e.error || 'Runtime error'));
+addEventListener('unhandledrejection', e => showErr(e.reason || 'Promise rejection'));
+
+const LAT_DEG = 39.9999;
+const LON_DEG = 116.2755;
+const DEG = Math.PI / 180;
+const RAD = 180 / Math.PI;
+const MAX_ALT_METERS = 121.92; // 400 feet
+
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xdfa06b, 140, 1450);
+
+const camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, 0.5, 4200);
+camera.position.set(28, 9, 82);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(-10, 12, -18);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minPolarAngle = 0.04;
+controls.maxPolarAngle = Math.PI * 0.53;
+controls.minDistance = 5;
+controls.maxDistance = 620;
+controls.enabled = false;
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.42, 0.55, 0.86);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+const uTime = { value: 0 };
+const uWind = { value: 1.0 };
+const uWindDir = { value: new THREE.Vector2(-0.707, -0.707) };
+
+/* ============================================================ ASTRONOMICAL EPHEMERIS (2026-2030) */
+function altAzToVec3(altRad, azRad) {
+  const ca = Math.cos(altRad);
+  return new THREE.Vector3(ca * Math.sin(azRad), Math.sin(altRad), -ca * Math.cos(azRad)).normalize();
+}
+function raDecToAltAz(raRad, decRad, lstRad, latRad) {
+  const ha = lstRad - raRad;
+  const sinAlt = Math.sin(decRad) * Math.sin(latRad) + Math.cos(decRad) * Math.cos(latRad) * Math.cos(ha);
+  const alt = Math.asin(Math.max(-1, Math.min(1, sinAlt)));
+  const y = -Math.sin(ha) * Math.cos(decRad);
+  const x = Math.sin(decRad) * Math.cos(latRad) - Math.cos(decRad) * Math.sin(latRad) * Math.cos(ha);
+  const az = (Math.atan2(y, x) + Math.PI * 2) % (Math.PI * 2);
+  return { alt, az };
+}
+function getJulianDate(year, month, day, hourUTC) {
+  let y = year, m = month;
+  if (m <= 2) { y -= 1; m += 12; }
+  const A = Math.floor(y / 100);
+  const B = 2 - A + Math.floor(A / 4);
+  return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + day + hourUTC / 24 + B - 1524.5;
+}
+function computeAstronomy(year, month, day, localMinutes) {
+  const hourUTC = (localMinutes / 60) - 8.0;
+  const jd = getJulianDate(year, month, day, hourUTC);
+  const d = jd - 2451545.0;
+  const latRad = LAT_DEG * DEG;
+  const gmstDeg = (280.46061837 + 360.98564736629 * d) % 360;
+  const lstRad = (((gmstDeg + LON_DEG) % 360 + 360) % 360) * DEG;
+  const eps = (23.4393 - 0.0000004 * d) * DEG;
+
+  const gSun = ((357.529 + 0.98560028 * d) % 360 + 360) % 360 * DEG;
+  const qSun = ((280.459 + 0.98564736 * d) % 360 + 360) % 360;
+  const Lsun = ((qSun + 1.915 * Math.sin(gSun) + 0.020 * Math.sin(2 * gSun)) % 360 + 360) % 360 * DEG;
+  const raSun = Math.atan2(Math.cos(eps) * Math.sin(Lsun), Math.cos(Lsun));
+  const decSun = Math.asin(Math.sin(eps) * Math.sin(Lsun));
+  const sunAA = raDecToAltAz(raSun, decSun, lstRad, latRad);
+  const sunVec = altAzToVec3(sunAA.alt, sunAA.az);
+
+  const Lm = ((218.316 + 13.176396 * d) % 360 + 360) % 360 * DEG;
+  const Mm = ((134.963 + 13.064993 * d) % 360 + 360) % 360 * DEG;
+  const F  = ((93.272  + 13.229350 * d) % 360 + 360) % 360 * DEG;
+  const lonM = Lm + (6.289 * Math.sin(Mm) + 1.274 * Math.sin(2 * (Lm - Lsun) - Mm) + 0.658 * Math.sin(2 * (Lm - Lsun))) * DEG;
+  const latM = (5.128 * Math.sin(F)) * DEG;
+  const raMoon = Math.atan2(Math.sin(lonM) * Math.cos(eps) - Math.tan(latM) * Math.sin(eps), Math.cos(lonM));
+  const decMoon = Math.asin(Math.sin(latM) * Math.cos(eps) + Math.cos(latM) * Math.sin(eps) * Math.sin(lonM));
+  const moonAA = raDecToAltAz(raMoon, decMoon, lstRad, latRad);
+  const moonVec = altAzToVec3(moonAA.alt, moonAA.az);
+
+  const elong = Math.acos(Math.max(-1, Math.min(1,
+    Math.sin(decSun) * Math.sin(decMoon) + Math.cos(decSun) * Math.cos(decMoon) * Math.cos(raSun - raMoon)
+  )));
+  const illum = 0.5 * (1 + Math.cos(Math.PI - elong));
+  const waxing = Math.sin(lonM - Lsun) > 0;
+  let phaseName = 'New Moon';
+  if (illum > 0.97) phaseName = 'Full Moon';
+  else if (illum < 0.03) phaseName = 'New Moon';
+  else if (illum < 0.44) phaseName = waxing ? 'Waxing Crescent' : 'Waning Crescent';
+  else if (illum < 0.56) phaseName = waxing ? 'First Quarter' : 'Last Quarter';
+  else phaseName = waxing ? 'Waxing Gibbous' : 'Waning Gibbous';
+
+  const xe = Math.cos(Lsun), ye = Math.sin(Lsun) * Math.cos(eps), ze = Math.sin(Lsun) * Math.sin(eps);
+  const planetDefs = [
+    { name:'Venus',   a:0.72333, e:0.00677, I:3.3947,  O:76.680,  w:131.533, L0:181.979, n:1.60213022, col:0xfff4d8 },
+    { name:'Mars',    a:1.52368, e:0.09340, I:1.8506,  O:49.578,  w:336.041, L0:355.453, n:0.52402078, col:0xff9c6e },
+    { name:'Jupiter', a:5.20260, e:0.04849, I:1.3053,  O:100.556, w:14.754,  L0:34.404,  n:0.08308530, col:0xffe6bd },
+    { name:'Saturn',  a:9.55491, e:0.05555, I:2.4845,  O:113.715, w:92.432,  L0:49.944,  n:0.03344423, col:0xf5d693 }
+  ];
+  const planets = planetDefs.map(p => {
+    const L = ((p.L0 + p.n * d) % 360 + 360) % 360;
+    const M = ((L - p.w) % 360 + 360) % 360 * DEG;
+    const E = M + p.e * Math.sin(M) * (1 + p.e * Math.cos(M));
+    const xv = p.a * (Math.cos(E) - p.e), yv = p.a * Math.sqrt(1 - p.e * p.e) * Math.sin(E);
+    const v = Math.atan2(yv, xv), r = Math.hypot(xv, yv);
+    const O = p.O * DEG, w = (p.w - p.O) * DEG, I = p.I * DEG;
+    const xh = r * (Math.cos(O) * Math.cos(v + w) - Math.sin(O) * Math.sin(v + w) * Math.cos(I));
+    const yh = r * (Math.sin(O) * Math.cos(v + w) + Math.cos(O) * Math.sin(v + w) * Math.cos(I));
+    const zh = r * (Math.sin(v + w) * Math.sin(I));
+    const xg = xh + xe, yg = yh * Math.cos(eps) - zh * Math.sin(eps) + ye, zg = yh * Math.sin(eps) + zh * Math.cos(eps) + ze;
+    const aa = raDecToAltAz(Math.atan2(yg, xg), Math.atan2(zg, Math.hypot(xg, yg)), lstRad, latRad);
+    return { ...p, alt: aa.alt, az: aa.az, vec: altAzToVec3(aa.alt, aa.az) };
+  });
+
+  return { lstRad, latRad, sunAA, sunVec, moonAA, moonVec, illum, waxing, phaseName, planets };
+}
+
+/* ============================================================ PROCEDURAL TEXTURES */
+function canvasTex(size, fn, rx = 1, ry = 1) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  fn(c.getContext('2d'), size);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry);
+  t.anisotropy = 4;
+  return t;
+}
+const marbleTex = canvasTex(256, (g, s) => {
+  g.fillStyle = '#eae6db'; g.fillRect(0, 0, s, s);
+  for (let i = 0; i < 30; i++) {
+    g.strokeStyle = `rgba(140,142,150,${0.05 + Math.random() * 0.13})`;
+    g.lineWidth = 0.5 + Math.random() * 1.6; g.beginPath();
+    let x = Math.random() * s, y = Math.random() * s; g.moveTo(x, y);
+    for (let k = 0; k < 5; k++) { x += (Math.random() - 0.5) * 95; y += (Math.random() - 0.5) * 95; g.lineTo(x, y); }
+    g.stroke();
+  }
+}, 3, 3);
+const tileTex = canvasTex(256, (g, s) => {
+  const grad = g.createLinearGradient(0, 0, 0, s);
+  grad.addColorStop(0, '#a8552a'); grad.addColorStop(1, '#8f4423');
+  g.fillStyle = grad; g.fillRect(0, 0, s, s);
+  for (let x = 0; x < s; x += 16) {
+    const gg = g.createLinearGradient(x, 0, x + 16, 0);
+    gg.addColorStop(0, 'rgba(0,0,0,.45)'); gg.addColorStop(.45, 'rgba(255,200,140,.28)');
+    gg.addColorStop(.6, 'rgba(255,220,170,.35)'); gg.addColorStop(1, 'rgba(0,0,0,.45)');
+    g.fillStyle = gg; g.fillRect(x, 0, 16, s);
+  }
+  for (let y = 0; y < s; y += 30) { g.fillStyle = 'rgba(40,15,5,.4)'; g.fillRect(0, y, s, 3); }
+}, 10, 3);
+const stoneTex = canvasTex(256, (g, s) => {
+  g.fillStyle = '#9a968c'; g.fillRect(0, 0, s, s);
+  for (let i = 0; i < 900; i++) {
+    g.fillStyle = `rgba(${60 + Math.random() * 90 | 0},${60 + Math.random() * 85 | 0},${55 + Math.random() * 80 | 0},.25)`;
+    g.fillRect(Math.random() * s, Math.random() * s, 2 + Math.random() * 4, 2 + Math.random() * 4);
+  }
+  g.strokeStyle = 'rgba(50,48,44,.35)';
+  for (let y = 0; y < s; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(s, y); g.stroke(); }
+}, 4, 2);
+const latticeTex = canvasTex(256, (g, s) => {
+  g.fillStyle = '#4d130d'; g.fillRect(0, 0, s, s);
+  g.strokeStyle = '#d9a441'; g.lineWidth = 5;
+  for (let i = 0; i <= 4; i++) {
+    const p = i * s / 4;
+    g.beginPath(); g.moveTo(p, 0); g.lineTo(p, s); g.stroke();
+    g.beginPath(); g.moveTo(0, p); g.lineTo(s, p); g.stroke();
+  }
+  g.lineWidth = 2.5;
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    const x = i * s / 4, y = j * s / 4, w = s / 4;
+    g.beginPath(); g.moveTo(x + w * .5, y); g.lineTo(x + w, y + w * .5); g.lineTo(x + w * .5, y + w); g.lineTo(x, y + w * .5); g.closePath(); g.stroke();
+  }
+}, 2, 1);
+const beamTex = canvasTex(256, (g, s) => {
+  g.fillStyle = '#1e3f7a'; g.fillRect(0, 0, s, s);
+  g.fillStyle = '#175c3d'; g.fillRect(0, 0, s, s * .28); g.fillRect(0, s * .72, s, s * .28);
+  for (let x = 0; x < s; x += 42) {
+    g.fillStyle = '#e2b04c'; g.beginPath(); g.arc(x + 21, s * .5, 13, 0, 7); g.fill();
+    g.fillStyle = '#1e3f7a'; g.beginPath(); g.arc(x + 21, s * .5, 7, 0, 7); g.fill();
+    g.fillStyle = '#caa244'; g.fillRect(x, s * .05, 26, s * .18); g.fillRect(x + 8, s * .77, 26, s * .18);
+  }
+}, 6, 1);
+const grassTex = canvasTex(256, (g, s) => {
+  g.fillStyle = '#365824'; g.fillRect(0, 0, s, s);
+  for (let i = 0; i < 2400; i++) {
+    g.fillStyle = `rgba(${35 + Math.random() * 55 | 0},${75 + Math.random() * 75 | 0},${22 + Math.random() * 32 | 0},.6)`;
+    g.fillRect(Math.random() * s, Math.random() * s, 1 + Math.random() * 3, 2 + Math.random() * 5);
+  }
+}, 56, 56);
+const frondTex2 = (() => {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 512;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 26; i++) {
+    const x0 = 8 + Math.random() * 112, len = 180 + Math.random() * 320, sway = (Math.random() - 0.5) * 60;
+    g.strokeStyle = `rgba(${52 + Math.random() * 40 | 0},${95 + Math.random() * 60 | 0},${38 + Math.random() * 30 | 0},.95)`;
+    g.lineWidth = 1.6; g.beginPath(); g.moveTo(x0, 0);
+    for (let t = 0; t <= 1; t += .06) g.lineTo(x0 + Math.sin(t * 3 + i) * sway * t, t * len);
+    g.stroke();
+    for (let t = .1; t <= 1; t += .07) {
+      const px = x0 + Math.sin(t * 3 + i) * sway * t, py = t * len;
+      g.fillStyle = `rgba(${70 + Math.random() * 60 | 0},${120 + Math.random() * 70 | 0},${45 + Math.random() * 30 | 0},.9)`;
+      g.beginPath(); g.ellipse(px + (Math.random() - .5) * 6, py, 1.6, 5, (Math.random() - .5), 0, 7); g.fill();
+    }
+  }
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+})();
+const glowTex = canvasTex(64, (g, s) => {
+  const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+  gr.addColorStop(0, 'rgba(255,245,220,1)'); gr.addColorStop(.35, 'rgba(255,215,150,.55)');
+  gr.addColorStop(1, 'rgba(255,180,80,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, s, s);
+});
+
+/* ============================================================ SHADERS */
+const SNOISE = `
+vec2 mod289(vec2 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec3 permute(vec3 x){return mod289(((x*34.0)+1.0)*x);}
+float snoise(vec2 v){
+  const vec4 C=vec4(0.211324865405187,0.366025403784439,-0.577350269189626,0.024390243902439);
+  vec2 i=floor(v+dot(v,C.yy));
+  vec2 x0=v-i+dot(i,C.xx);
+  vec2 i1=(x0.x>x0.y)?vec2(1.0,0.0):vec2(0.0,1.0);
+  vec4 x12=x0.xyxy+C.xxzz; x12.xy-=i1;
+  i=mod289(i);
+  vec3 p=permute(permute(i.y+vec3(0.0,i1.y,1.0))+i.x+vec3(0.0,i1.x,1.0));
+  vec3 m=max(0.5-vec3(dot(x0,x0),dot(x12.xy,x12.xy),dot(x12.zw,x12.zw)),0.0);
+  m=m*m; m=m*m;
+  vec3 x=2.0*fract(p*C.www)-1.0;
+  vec3 h=abs(x)-0.5;
+  vec3 ox=floor(x+0.5);
+  vec3 a0=x-ox;
+  m*=1.79284291400159-0.85373472095314*(a0*a0+h*h);
+  vec3 g; g.x=a0.x*x0.x+h.x*x0.y; g.yz=a0.yz*x12.xz+h.yz*x12.yw;
+  return 130.0*dot(m,g);
+}`;
+const SKY_GLSL = `
+uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uTint; uniform vec3 uSunDir;
+vec3 skyBase(vec3 d){
+  vec3 col=mix(uHorizon,uZenith,pow(smoothstep(-0.04,0.58,d.y),0.72));
+  float sunVis = smoothstep(-0.14, 0.04, uSunDir.y);
+  float s=clamp(dot(d,uSunDir),0.0,1.0);
+  col += uTint * (pow(s,5.0)*0.30 + pow(s,40.0)*0.75) * sunVis;
+  return col;
+}`;
+
+const skyUni = {
+  uZenith: { value: new THREE.Color() },
+  uHorizon: { value: new THREE.Color() },
+  uTint: { value: new THREE.Color() },
+  uSunDir: { value: new THREE.Vector3(0, 0.1, -1) },
+  uMoonDir: { value: new THREE.Vector3(0.45, 0.55, -0.55).normalize() },
+  uNight: { value: 0 }
+};
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(2100, 48, 32),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyUni,
+    vertexShader: `varying vec3 vDir; void main(){ vDir=position;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader: `
+      varying vec3 vDir;
+      uniform vec3 uMoonDir; uniform float uNight;
+      ${SKY_GLSL}
+      void main(){
+        vec3 d = normalize(vDir);
+        vec3 col = skyBase(d);
+        float aboveHorizon = smoothstep(-0.004, 0.008, d.y);
+
+        float s = clamp(dot(d, uSunDir), 0.0, 1.0);
+        float sunAbove = smoothstep(-0.02, 0.015, uSunDir.y);
+        float sunDisc = smoothstep(0.99962, 0.99990, s) * aboveHorizon * sunAbove;
+        col += uTint * sunDisc * 3.8;
+
+        float mDot = clamp(dot(d, uMoonDir), 0.0, 1.0);
+        float moonAbove = smoothstep(-0.02, 0.015, uMoonDir.y);
+        col += vec3(0.55, 0.68, 0.95) * pow(mDot, 70.0) * 0.28 * aboveHorizon * moonAbove;
+
+        vec3 mUp = normalize(vec3(0.0, 1.0, 0.0) - uMoonDir * uMoonDir.y + vec3(1e-5));
+        vec3 mRight = normalize(cross(mUp, uMoonDir));
+        float rMoon = 0.0145;
+        vec2 mUV = vec2(dot(d, mRight), dot(d, mUp)) / rMoon;
+        float r2 = dot(mUV, mUV);
+        if (mDot > 0.95 && r2 < 1.0 && aboveHorizon > 0.01 && moonAbove > 0.01) {
+          float zSphere = sqrt(max(0.0, 1.0 - r2));
+          vec3 nSphere = vec3(mUV.x, mUV.y, zSphere);
+          vec3 sLocal = normalize(vec3(
+            dot(uSunDir, mRight),
+            dot(uSunDir, mUp),
+            dot(uSunDir, uMoonDir)
+          ));
+          float lit = smoothstep(-0.06, 0.08, dot(nSphere, sLocal));
+          float maria = 0.85 + 0.15 * sin(mUV.x * 5.0 + 1.2) * cos(mUV.y * 4.5 - 0.7);
+          vec3 moonLit = vec3(0.96, 0.95, 0.90) * maria * (1.35 + 0.95 * uNight);
+          vec3 earthshine = vec3(0.10, 0.14, 0.22) * (0.35 + 0.65 * uNight);
+          float limbAA = 1.0 - smoothstep(0.92, 1.0, sqrt(r2));
+          col = mix(col, mix(earthshine, moonLit, lit), limbAA * aboveHorizon * moonAbove);
+        }
+
+        col = mix(uHorizon * 0.35, col, smoothstep(-0.015, 0.005, d.y));
+        gl_FragColor = vec4(col, 1.0);
+      }`
+  })
+);
+scene.add(sky);
+
+/* ============================================================ STARS, CONSTELLATIONS & PLANETS */
+const STAR_CATALOG = [
+  // Brightest stars + Full Orion (including 3-star Orion's Belt!)
+  [6.7525, -16.716, -1.46, 0xcad8ff], [18.6156, 38.784,  0.03, 0xdbe6ff],
+  [5.2782,  45.998,  0.08, 0xfff2d2], [5.2423,  -8.202,  0.13, 0xc6daff], // Rigel
+  [7.6550,   5.225,  0.34, 0xfff6e5], [5.9195,   7.407,  0.42, 0xffb478], // Betelgeuse
+  [5.4190,   6.350,  1.20, 0xc8dcff], // Bellatrix
+  [5.5334,  -0.299,  1.10, 0xd6e8ff], // Mintaka (Orion Belt 1)
+  [5.6036,  -1.202,  0.95, 0xd6e8ff], // Alnilam (Orion Belt 2)
+  [5.6793,  -1.943,  1.05, 0xd6e8ff], // Alnitak (Orion Belt 3)
+  [5.7959,  -9.670,  1.45, 0xc8dcff], // Saiph
+  // Ursa Major (Big Dipper)
+  [11.0621, 61.751,  1.15, 0xffe0b2], [11.0307, 56.382,  1.35, 0xe2ebff],
+  [11.8972, 53.695,  1.40, 0xe2ebff], [12.2571, 57.033,  1.55, 0xe2ebff],
+  [12.9005, 55.960,  1.15, 0xe2ebff], [13.3988, 54.925,  1.30, 0xe2ebff],
+  [13.7923, 49.313,  1.20, 0xd6e4ff],
+  // Cassiopeia (W)
+  [0.1530,  59.150,  1.35, 0xfff0d0], [0.6751,  56.537,  1.30, 0xffd29e],
+  [0.9451,  60.717,  1.30, 0xcad8ff], [1.4303,  60.235,  1.45, 0xe2ebff],
+  [1.9066,  63.670,  1.60, 0xd4e2ff],
+  // Cygnus & Leo & Seasonal Anchors
+  [20.6905, 45.280,  1.25, 0xe4ecff], [20.3705, 40.258,  1.40, 0xfff2d2],
+  [19.5120, 27.960,  1.65, 0xffd699], [19.7495, 45.131,  1.55, 0xd8e6ff],
+  [20.7702, 33.970,  1.55, 0xffe4b8], [19.8464,  8.868,  0.76, 0xe8efff],
+  [4.5987,  16.509,  0.86, 0xffbe82], [16.4901,-26.432,  0.96, 0xff9f68],
+  [13.4199,-11.161,  0.97, 0xc4d8ff], [7.7553,  28.026,  1.14, 0xffe4b8],
+  [10.1395, 11.967,  1.35, 0xd4e2ff], [10.3329, 19.842,  1.45, 0xffd699],
+  [11.8177, 14.572,  1.45, 0xe2ebff], [22.9608,-29.622,  1.16, 0xdce8ff],
+  [2.5303,  89.264,  1.30, 0xfff2d6], [14.2610, 19.182, -0.05, 0xffcc88]
+];
+const ALL_STARS = [...STAR_CATALOG];
+const SPECTRAL_TYPES = [
+  { cls:'B2V Blue-White', hex:0xbcd4ff, distBase:420 },
+  { cls:'A0V White',      hex:0xe8f0ff, distBase:110 },
+  { cls:'F5V Yellow-White',hex:0xfff6e0, distBase:65  },
+  { cls:'G2V Solar-Type', hex:0xffe8b8, distBase:85  },
+  { cls:'K1III Orange Giant',hex:0xffc88a, distBase:190 },
+  { cls:'M0III Red Giant',hex:0xffa670, distBase:310 }
+];
+const CATALOG_STARS = [];
+for (let i = 0; i < 981; i++) {
+  const s1 = Math.sin((i + 1) * 12.9898) * 43758.5453;
+  const s2 = Math.sin((i + 1) * 78.2330) * 29413.1731;
+  const s3 = Math.sin((i + 1) * 39.4251) * 15731.7431;
+  const u = s1 - Math.floor(s1), v = s2 - Math.floor(s2), w = s3 - Math.floor(s3);
+  const raH = u * 24.0;
+  const decD = Math.asin(2 * v - 1) * RAD;
+  const mag = 2.4 + w * 3.1;
+  const sp = SPECTRAL_TYPES[i % SPECTRAL_TYPES.length];
+  ALL_STARS.push([raH, decD, mag, sp.hex]);
+  const hipId = 10400 + i * 97;
+  const distLy = Math.round(sp.distBase * (0.5 + w * 2.4));
+  CATALOG_STARS.push({
+    name: `HIP ${hipId}`,
+    type: `Star (${sp.cls})`,
+    constel: `RA ${raH.toFixed(1)}h · Dec ${decD >= 0 ? '+' : ''}${decD.toFixed(1)}°`,
+    ra: raH, dec: decD,
+    mag: `+${mag.toFixed(2)}`,
+    dist: `${distLy} ly`,
+    desc: `Cataloged Hipparcos star tracked in the 1,000-object celestial sky map.`
+  });
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ALL_STARS.length * 3), 3));
+starGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(ALL_STARS.length * 3), 3));
+const starField = new THREE.Points(starGeo, new THREE.PointsMaterial({
+  size: 9.5, map: glowTex, vertexColors: true, transparent: true,
+  blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.9
+}));
+scene.add(starField);
+
+const CONSTELLATION_PAIRS = [
+  // Ursa Major (Big Dipper — accurate J2000: Dubhe, Merak, Phecda, Megrez, Alioth, Mizar, Alkaid)
+  [11.062, 61.751, 11.031, 56.382], [11.031, 56.382, 11.897, 53.695],
+  [11.897, 53.695, 12.257, 57.033], [12.257, 57.033, 11.062, 61.751],
+  [12.257, 57.033, 12.901, 55.960], [12.901, 55.960, 13.399, 54.925],
+  [13.399, 54.925, 13.792, 49.313],
+  // Orion (Betelgeuse, Bellatrix, Mintaka, Alnilam, Alnitak, Saiph, Rigel)
+  [5.919,  7.407,  5.419,  6.350],  [5.419,  6.350,  5.533, -0.299],
+  [5.533, -0.299,  5.604, -1.202],  [5.604, -1.202,  5.679, -1.943],
+  [5.679, -1.943,  5.919,  7.407],  [5.533, -0.299,  5.242, -8.202],
+  [5.679, -1.943,  5.796, -9.670],  [5.242, -8.202,  5.796, -9.670],
+  // Cassiopeia (Caph, Schedar, Gamma Cas, Ruchbah, Segin)
+  [0.153, 59.150,  0.675, 56.537],  [0.675, 56.537,  0.945, 60.717],
+  [0.945, 60.717,  1.430, 60.235],  [1.430, 60.235,  1.907, 63.670],
+  // Cygnus (Deneb, Sadr, Albireo, Gienah, Delta Cyg)
+  [20.691, 45.280, 20.370, 40.258], [20.370, 40.258, 19.512, 27.960],
+  [19.749, 45.131, 20.370, 40.258], [20.370, 40.258, 20.770, 33.970],
+  // Leo (Regulus, Eta Leo, Algieba, Adhafera, Rasalas, Zosma, Denebola, Chertan)
+  [10.140, 11.967, 10.122, 16.763], [10.122, 16.763, 10.333, 19.842],
+  [10.333, 19.842, 10.278, 23.417], [10.278, 23.417,  9.764, 23.774],
+  [10.140, 11.967, 11.237, 15.429], [11.237, 15.429, 11.818, 14.572],
+  [11.818, 14.572, 11.235, 20.524], [11.235, 20.524, 10.333, 19.842]
+];
+const constGeo = new THREE.BufferGeometry();
+constGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(CONSTELLATION_PAIRS.length * 6), 3));
+const constLines = new THREE.LineSegments(constGeo, new THREE.LineBasicMaterial({
+  color: 0x7cb8ff, transparent: true, opacity: 0.72, depthWrite: false
+}));
+scene.add(constLines);
+let showConstellations = true;
+
+const planetGeo = new THREE.BufferGeometry();
+planetGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
+planetGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(12), 3));
+const planetPoints = new THREE.Points(planetGeo, new THREE.PointsMaterial({
+  size: 16.0, map: glowTex, vertexColors: true, transparent: true,
+  blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.95
+}));
+scene.add(planetPoints);
+planetPoints.material.size = 24.0;
+starField.material.size = 12.5;
+
+/* ============================================================ CONSTELLATION FIGURES (MYTHOLOGICAL SILHOUETTES) */
+let showFigures = true;
+const figureSprites = [];
+
+function makeFigureTexture(name, subtitle, drawFn) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, 512, 512);
+  g.save();
+  g.strokeStyle = 'rgba(135, 200, 255, 0.72)';
+  g.fillStyle = 'rgba(80, 145, 235, 0.14)';
+  g.lineWidth = 4;
+  g.shadowColor = 'rgba(110, 185, 255, 0.85)';
+  g.shadowBlur = 14;
+  drawFn(g);
+  g.restore();
+  // Label
+  g.font = '600 26px "Segoe UI", system-ui, sans-serif';
+  g.fillStyle = 'rgba(255, 224, 168, 0.92)';
+  g.textAlign = 'center';
+  g.fillText(name, 256, 466);
+  g.font = '500 16px "Segoe UI", system-ui, sans-serif';
+  g.fillStyle = 'rgba(155, 205, 255, 0.82)';
+  g.fillText(subtitle, 256, 492);
+  const t = new THREE.CanvasTexture(c);
+  t.needsUpdate = true;
+  return t;
+}
+
+const FIGURE_DEFS = [
+  {
+    name: 'ORION', sub: 'The Hunter', ra: 5.58, dec: 1.5, scale: 620,
+    draw: g => {
+      // Hunter silhouette: raised club, shield/lion pelt, belted tunic, stride
+      g.beginPath();
+      g.arc(256, 130, 24, 0, Math.PI * 2); // head
+      g.moveTo(212, 168); g.lineTo(300, 168); g.lineTo(286, 265); g.lineTo(226, 265); g.closePath(); // torso
+      g.fill(); g.stroke();
+      g.beginPath();
+      g.moveTo(212, 175); g.lineTo(155, 115); g.lineTo(135, 58); // raised club arm
+      g.moveTo(300, 175); g.lineTo(368, 155); // shield arm
+      g.moveTo(372, 105); g.quadraticCurveTo(415, 165, 365, 235); // bow/pelt arc
+      g.moveTo(226, 265); g.lineTo(192, 395); // left leg
+      g.moveTo(286, 265); g.lineTo(324, 390); // right leg
+      g.moveTo(222, 248); g.lineTo(290, 248); // Orion's belt
+      g.stroke();
+    }
+  },
+  {
+    name: 'URSA MAJOR', sub: 'The Great Bear', ra: 12.2, dec: 56.0, scale: 680,
+    draw: g => {
+      g.beginPath();
+      g.moveTo(115, 230); g.quadraticCurveTo(165, 155, 265, 165);
+      g.quadraticCurveTo(355, 160, 405, 210); // back & snout
+      g.quadraticCurveTo(420, 245, 375, 260);
+      g.lineTo(360, 345); g.lineTo(325, 345); g.lineTo(320, 275);
+      g.lineTo(220, 275); g.lineTo(205, 345); g.lineTo(168, 345); g.lineTo(175, 265);
+      g.quadraticCurveTo(110, 270, 90, 225); g.closePath();
+      g.fill(); g.stroke();
+    }
+  },
+  {
+    name: 'CASSIOPEIA', sub: 'The Seated Queen', ra: 1.05, dec: 59.5, scale: 540,
+    draw: g => {
+      // Throne + crowned figure
+      g.beginPath();
+      g.moveTo(145, 355); g.lineTo(175, 185); g.lineTo(256, 235); g.lineTo(335, 175); g.lineTo(365, 355);
+      g.stroke();
+      g.beginPath();
+      g.arc(256, 155, 22, 0, Math.PI * 2);
+      g.moveTo(234, 132); g.lineTo(244, 110); g.lineTo(256, 125); g.lineTo(268, 110); g.lineTo(278, 132); // crown
+      g.moveTo(220, 195); g.lineTo(292, 195); g.lineTo(315, 340); g.lineTo(198, 340); g.closePath();
+      g.fill(); g.stroke();
+    }
+  },
+  {
+    name: 'CYGNUS', sub: 'The Swan', ra: 20.37, dec: 40.5, scale: 580,
+    draw: g => {
+      g.beginPath();
+      g.moveTo(256, 85); g.lineTo(256, 395); // long neck & tail
+      g.moveTo(85, 210); g.quadraticCurveTo(185, 165, 256, 225);
+      g.quadraticCurveTo(327, 165, 427, 210); // sweeping wings
+      g.quadraticCurveTo(355, 275, 256, 265);
+      g.quadraticCurveTo(157, 275, 85, 210);
+      g.fill(); g.stroke();
+    }
+  },
+  {
+    name: 'LEO', sub: 'The Lion', ra: 10.85, dec: 17.5, scale: 580,
+    draw: g => {
+      g.beginPath();
+      g.moveTo(125, 295); g.quadraticCurveTo(175, 215, 265, 205);
+      g.quadraticCurveTo(325, 135, 375, 165); // mane & head
+      g.quadraticCurveTo(395, 205, 355, 235);
+      g.lineTo(345, 335); g.lineTo(310, 335); g.lineTo(305, 265);
+      g.lineTo(205, 275); g.lineTo(185, 340); g.lineTo(148, 340); g.closePath();
+      g.fill(); g.stroke();
+    }
+  }
+];
+
+FIGURE_DEFS.forEach(f => {
+  const mat = new THREE.SpriteMaterial({
+    map: makeFigureTexture(f.name, f.sub, f.draw),
+    transparent: true, opacity: 0.72, depthWrite: false, fog: false, blending: THREE.AdditiveBlending
+  });
+  const sp = new THREE.Sprite(mat);
+  sp.scale.set(f.scale, f.scale, 1);
+  scene.add(sp);
+  figureSprites.push({ ...f, sprite: sp });
+});
+
+/* ============================================================ NAMED STARS, CLUSTERS & HOVER TOOLTIP */
+const HOVER_BODIES = [
+  // Bright Stars
+  { name:'Sirius',      type:'Star (A1V)',     constel:'Canis Major', ra:6.7525,  dec:-16.716, mag:'-1.46', dist:'8.6 ly',    desc:'Brightest star in Earth’s night sky; a blazing blue-white binary.' },
+  { name:'Vega',        type:'Star (A0V)',     constel:'Lyra',        ra:18.6156, dec:38.784,  mag:'+0.03', dist:'25 ly',     desc:'Anchor of the Summer Triangle; former & future North Pole star.' },
+  { name:'Capella',     type:'Star (G8III)',   constel:'Auriga',      ra:5.2782,  dec:45.998,  mag:'+0.08', dist:'43 ly',     desc:'Golden quadruple star system high in the winter northern sky.' },
+  { name:'Rigel',       type:'Blue Supergiant',constel:'Orion',       ra:5.2423,  dec:-8.202,  mag:'+0.13', dist:'860 ly',    desc:'Orion’s bright left foot, ~120,000× more luminous than the Sun.' },
+  { name:'Betelgeuse',  type:'Red Supergiant', constel:'Orion',       ra:5.9195,  dec:7.407,   mag:'+0.42', dist:'548 ly',    desc:'Massive crimson shoulder of Orion nearing the end of its life.' },
+  { name:'Bellatrix',   type:'Blue Giant',     constel:'Orion',       ra:5.4190,  dec:6.350,   mag:'+1.64', dist:'250 ly',    desc:'Orion’s western shoulder — the Amazon Star.' },
+  { name:'Mintaka',     type:'Blue Supergiant',constel:'Orion Belt',  ra:5.5334,  dec:-0.299,  mag:'+2.23', dist:'1,200 ly',  desc:'Westernmost star of Orion’s iconic 3-star Belt, right on the Celestial Equator.' },
+  { name:'Alnilam',     type:'Blue Supergiant',constel:'Orion Belt',  ra:5.6036,  dec:-1.202,  mag:'+1.69', dist:'2,000 ly',  desc:'Center star of Orion’s Belt — ~375,000× more luminous than the Sun.' },
+  { name:'Alnitak',     type:'Blue Supergiant',constel:'Orion Belt',  ra:5.6793,  dec:-1.943,  mag:'+1.77', dist:'1,260 ly',  desc:'Eastern star of Orion’s Belt, right beside the Horsehead and Flame Nebulae.' },
+  { name:'Saiph',       type:'Blue Supergiant',constel:'Orion',       ra:5.7959,  dec:-9.670,  mag:'+2.09', dist:'650 ly',    desc:'Orion’s eastern foot, radiating mostly in intense ultraviolet light.' },
+  { name:'Procyon',     type:'Star (F5IV)',    constel:'Canis Minor', ra:7.6550,  dec:5.225,   mag:'+0.34', dist:'11.5 ly',   desc:'One of our nearest stellar neighbors; forms the Winter Triangle.' },
+  { name:'Aldebaran',   type:'Orange Giant',   constel:'Taurus',      ra:4.5987,  dec:16.509,  mag:'+0.86', dist:'65 ly',     desc:'The fiery eye of Taurus the Bull, framed by the Hyades cluster.' },
+  { name:'Arcturus',    type:'Orange Giant',   constel:'Boötes',      ra:14.2610, dec:19.182,  mag:'-0.05', dist:'37 ly',     desc:'Brightest star in the northern celestial hemisphere.' },
+  { name:'Polaris',     type:'Supergiant',     constel:'Ursa Minor',  ra:2.5303,  dec:89.264,  mag:'+1.98', dist:'433 ly',    desc:'The North Star, aligned within 1° of Earth’s rotational axis.' },
+  { name:'Deneb',       type:'Blue Supergiant',constel:'Cygnus',      ra:20.6905, dec:45.280,  mag:'+1.25', dist:'2,600 ly',  desc:'Tail of Cygnus the Swan; one of the most luminous stars known.' },
+  { name:'Regulus',     type:'Star (B8IV)',    constel:'Leo',         ra:10.1395, dec:11.967,  mag:'+1.35', dist:'79 ly',     desc:'The Lion’s Heart, spinning so fast it bulges at its equator.' },
+  // Local Star Clusters & Nebulae (visible to naked eye)
+  { name:'Pleiades (M45)',     type:'Open Star Cluster', constel:'Taurus', ra:3.790,  dec:24.117, mag:'+1.6', dist:'444 ly',   desc:'The Seven Sisters — hot young blue stars veiled in reflection nebulosity.' },
+  { name:'Hyades Cluster',     type:'Open Star Cluster', constel:'Taurus', ra:4.450,  dec:15.870, mag:'+0.5', dist:'153 ly',   desc:'The nearest open star cluster to Earth, forming Taurus’s V-shaped head.' },
+  { name:'Orion Nebula (M42)', type:'Diffuse Nebula',    constel:'Orion',  ra:5.588,  dec:-5.391, mag:'+4.0', dist:'1,344 ly', desc:'Active stellar nursery visible to the naked eye in Orion’s sword.' },
+  { name:'Beehive (M44)',      type:'Open Star Cluster', constel:'Cancer', ra:8.673,  dec:19.670, mag:'+3.7', dist:'577 ly',   desc:'Praesepe — a rich naked-eye cluster of ~1,000 stars.' }
+];
+
+const PLANET_META = {
+  Venus:   { type:'Terrestrial Planet', mag:'-4.1', dist:'0.72 AU', desc:'Brightest planet in the sky, shrouded in reflective sulfuric-acid clouds.' },
+  Mars:    { type:'Terrestrial Planet', mag:'-0.5', dist:'1.52 AU', desc:'The Red Planet, colored by iron-oxide dust across its canyons and volcanoes.' },
+  Jupiter: { type:'Gas Giant',          mag:'-2.6', dist:'5.20 AU', desc:'Largest planet in the Solar System, home to the Great Red Spot and 4 Galilean moons.' },
+  Saturn:  { type:'Ringed Gas Giant',   mag:'+0.6', dist:'9.55 AU', desc:'Iconic icy ring system spanning 282,000 km across.' }
+};
+
+// Dedicated soft glow points for the 4 local star clusters
+const clusterGeo = new THREE.BufferGeometry();
+clusterGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
+clusterGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(12), 3));
+const clusterPoints = new THREE.Points(clusterGeo, new THREE.PointsMaterial({
+  size: 28.0, map: glowTex, vertexColors: true, transparent: true,
+  blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.85
+}));
+scene.add(clusterPoints);
+
+/* ============================================================ GLOBAL RA / DEC GRID & CARDINAL MARKERS */
+let showGrid = true;
+const GRID_DECS = [-30, 0, 30, 60];
+const GRID_RAS = [0, 3, 6, 9, 12, 15, 18, 21];
+const GRID_SEGS = 72;
+const gridVertCount = (GRID_DECS.length * GRID_SEGS + GRID_RAS.length * 48) * 2;
+const gridGeo = new THREE.BufferGeometry();
+gridGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(gridVertCount * 3), 3));
+gridGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(gridVertCount * 3), 3));
+const gridLines = new THREE.LineSegments(gridGeo, new THREE.LineBasicMaterial({
+  vertexColors: true, transparent: true, opacity: 0.32, depthWrite: false, fog: false
+}));
+scene.add(gridLines);
+
+function makeLabelSprite(text, color = '#ffd9a0', bg = 'rgba(8,14,26,0.68)', fontSize = 44) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 96;
+  const g = c.getContext('2d');
+  g.fillStyle = bg;
+  g.beginPath(); g.roundRect(14, 14, 228, 68, 16); g.fill();
+  g.strokeStyle = color; g.lineWidth = 3; g.stroke();
+  g.font = `700 ${fontSize}px "Segoe UI", system-ui, sans-serif`;
+  g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 128, 50);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false
+  }));
+  return sp;
+}
+
+// Cardinal horizon markers (N, E, S, W, NE, SE, SW, NW)
+const CARDINAL_DEFS = [
+  { label: 'N',  az: 0,   col: '#ff8a65', sc: 170 },
+  { label: 'NE', az: 45,  col: '#94a3b8', sc: 115 },
+  { label: 'E',  az: 90,  col: '#ffd9a0', sc: 160 },
+  { label: 'SE', az: 135, col: '#94a3b8', sc: 115 },
+  { label: 'S',  az: 180, col: '#ffd9a0', sc: 160 },
+  { label: 'SW', az: 225, col: '#94a3b8', sc: 115 },
+  { label: 'W',  az: 270, col: '#ffd9a0', sc: 160 },
+  { label: 'NW', az: 315, col: '#94a3b8', sc: 115 }
+];
+const cardinalSprites = CARDINAL_DEFS.map(d => {
+  const sp = makeLabelSprite(d.label, d.col, 'rgba(6,10,20,0.75)', d.label.length === 1 ? 52 : 38);
+  sp.scale.set(d.sc, d.sc * 0.38, 1);
+  scene.add(sp);
+  return { ...d, sprite: sp };
+});
+
+// RA & Dec coordinate label sprites on the celestial sphere
+const GRID_LABEL_DEFS = [
+  { text: 'Dec +60°', ra: 0,  dec: 60 }, { text: 'Dec +30°', ra: 0,  dec: 30 },
+  { text: '0° EQ',    ra: 0,  dec: 0  }, { text: 'Dec -30°', ra: 0,  dec: -30 },
+  { text: 'RA 0h',    ra: 0,  dec: 12 }, { text: 'RA 6h',    ra: 6,  dec: 12 },
+  { text: 'RA 12h',   ra: 12, dec: 12 }, { text: 'RA 18h',   ra: 18, dec: 12 }
+];
+const gridLabelSprites = GRID_LABEL_DEFS.map(d => {
+  const sp = makeLabelSprite(d.text, '#7cb8ff', 'rgba(8,14,28,0.62)', 34);
+  sp.scale.set(165, 62, 1);
+  scene.add(sp);
+  return { ...d, sprite: sp };
+});
+
+let pinnedBodyName = null;
+const pinSvg = document.getElementById('pinSvg');
+const pinBubble = document.getElementById('pinBubble');
+
+let hoverTargets = [];
+const skyTip = document.getElementById('skyTip');
+let mouseX = -999, mouseY = -999;
+addEventListener('pointermove', e => { mouseX = e.clientX; mouseY = e.clientY; });
+
+function updateCelestialBodies(astro, nightFactor, camPos) {
+  const sp = starGeo.attributes.position.array, sc = starGeo.attributes.color.array;
+  const c = new THREE.Color(), R = 1950;
+  for (let i = 0; i < ALL_STARS.length; i++) {
+    const [raH, decD, mag, hex] = ALL_STARS[i];
+    const aa = raDecToAltAz(raH * 15 * DEG, decD * DEG, astro.lstRad, astro.latRad);
+    if (aa.alt <= 0.005) {
+      sp[i * 3] = 0; sp[i * 3 + 1] = -9999; sp[i * 3 + 2] = 0;
+      sc[i * 3] = sc[i * 3 + 1] = sc[i * 3 + 2] = 0;
+      continue;
+    }
+    const v = altAzToVec3(aa.alt, aa.az);
+    sp[i * 3] = camPos.x + v.x * R; sp[i * 3 + 1] = camPos.y + v.y * R; sp[i * 3 + 2] = camPos.z + v.z * R;
+    const ext = Math.min(1, Math.max(0, (aa.alt - 0.01) * 4.5));
+    const bright = Math.max(0.18, Math.min(1.5, (4.8 - mag) * 0.34)) * nightFactor * ext;
+    c.setHex(hex).multiplyScalar(bright);
+    sc[i * 3] = c.r; sc[i * 3 + 1] = c.g; sc[i * 3 + 2] = c.b;
+  }
+  starGeo.attributes.position.needsUpdate = true;
+  starGeo.attributes.color.needsUpdate = true;
+
+  const lp = constGeo.attributes.position.array;
+  constLines.visible = showConstellations && nightFactor > 0.05;
+  if (constLines.visible) {
+    for (let i = 0; i < CONSTELLATION_PAIRS.length; i++) {
+      const [ra1, dec1, ra2, dec2] = CONSTELLATION_PAIRS[i];
+      const aa1 = raDecToAltAz(ra1 * 15 * DEG, dec1 * DEG, astro.lstRad, astro.latRad);
+      const aa2 = raDecToAltAz(ra2 * 15 * DEG, dec2 * DEG, astro.lstRad, astro.latRad);
+      const v1 = altAzToVec3(Math.max(-0.02, aa1.alt), aa1.az);
+      const v2 = altAzToVec3(Math.max(-0.02, aa2.alt), aa2.az);
+      const b = i * 6;
+      lp[b] = camPos.x + v1.x * R; lp[b + 1] = camPos.y + v1.y * R; lp[b + 2] = camPos.z + v1.z * R;
+      lp[b + 3] = camPos.x + v2.x * R; lp[b + 4] = camPos.y + v2.y * R; lp[b + 5] = camPos.z + v2.z * R;
+    }
+    constGeo.attributes.position.needsUpdate = true;
+    constLines.material.opacity = Math.min(0.82, nightFactor * 0.90);
+  }
+
+  const pp = planetGeo.attributes.position.array, pc = planetGeo.attributes.color.array;
+  const visiblePlanets = [];
+  astro.planets.forEach((pl, i) => {
+    if (pl.alt <= 0.008) {
+      pp[i * 3] = 0; pp[i * 3 + 1] = -9999; pp[i * 3 + 2] = 0;
+      pc[i * 3] = pc[i * 3 + 1] = pc[i * 3 + 2] = 0;
+      return;
+    }
+    visiblePlanets.push(pl.name);
+    pp[i * 3] = camPos.x + pl.vec.x * R; pp[i * 3 + 1] = camPos.y + pl.vec.y * R; pp[i * 3 + 2] = camPos.z + pl.vec.z * R;
+    const vis = Math.min(1, nightFactor * 1.4 + 0.15) * Math.min(1, pl.alt * 6.0);
+    c.setHex(pl.col).multiplyScalar(vis * 1.35);
+    pc[i * 3] = c.r; pc[i * 3 + 1] = c.g; pc[i * 3 + 2] = c.b;
+  });
+  planetGeo.attributes.position.needsUpdate = true;
+  planetGeo.attributes.color.needsUpdate = true;
+  // Update Constellation Mythological Figures
+  figureSprites.forEach(f => {
+    const aa = raDecToAltAz(f.ra * 15 * DEG, f.dec * DEG, astro.lstRad, astro.latRad);
+    const vis = showFigures && nightFactor > 0.04 && aa.alt > 0.02;
+    f.sprite.visible = vis;
+    if (vis) {
+      const v = altAzToVec3(aa.alt, aa.az);
+      f.sprite.position.set(camPos.x + v.x * 1880, camPos.y + v.y * 1880, camPos.z + v.z * 1880);
+      f.sprite.material.opacity = Math.min(0.75, nightFactor * 0.82) * Math.min(1, aa.alt * 4.5);
+    }
+  });
+
+  // Update Local Clusters + rebuild hoverTargets list
+  hoverTargets = [];
+  const cp = clusterGeo.attributes.position.array, cc = clusterGeo.attributes.color.array;
+  let cIdx = 0;
+  HOVER_BODIES.forEach(b => {
+    const aa = raDecToAltAz(b.ra * 15 * DEG, b.dec * DEG, astro.lstRad, astro.latRad);
+    const isCluster = b.type.includes('Cluster') || b.type.includes('Nebula');
+    if (aa.alt > 0.015) {
+      const v = altAzToVec3(aa.alt, aa.az);
+      const wx = camPos.x + v.x * R, wy = camPos.y + v.y * R, wz = camPos.z + v.z * R;
+      if (nightFactor > 0.04) {
+        hoverTargets.push({ ...b, worldPos: new THREE.Vector3(wx, wy, wz) });
+      }
+      if (isCluster && cIdx < 4) {
+        cp[cIdx * 3] = wx; cp[cIdx * 3 + 1] = wy; cp[cIdx * 3 + 2] = wz;
+        const vis = Math.min(1, nightFactor * 1.15) * Math.min(1, aa.alt * 4.0);
+        cc[cIdx * 3] = 0.65 * vis; cc[cIdx * 3 + 1] = 0.82 * vis; cc[cIdx * 3 + 2] = 1.0 * vis;
+        cIdx++;
+      }
+    } else if (isCluster && cIdx < 4) {
+      cp[cIdx * 3] = 0; cp[cIdx * 3 + 1] = -9999; cp[cIdx * 3 + 2] = 0;
+      cc[cIdx * 3] = cc[cIdx * 3 + 1] = cc[cIdx * 3 + 2] = 0;
+      cIdx++;
+    }
+  });
+  clusterGeo.attributes.position.needsUpdate = true;
+  clusterGeo.attributes.color.needsUpdate = true;
+
+  // Track all 981 cataloged background stars above the horizon (total = 1,000 sky objects)
+  if (nightFactor > 0.05) {
+    for (let i = 0; i < CATALOG_STARS.length; i++) {
+      const b = CATALOG_STARS[i];
+      const aa = raDecToAltAz(b.ra * 15 * DEG, b.dec * DEG, astro.lstRad, astro.latRad);
+      if (aa.alt > 0.015) {
+        const v = altAzToVec3(aa.alt, aa.az);
+        hoverTargets.push({ ...b, worldPos: new THREE.Vector3(camPos.x + v.x * R, camPos.y + v.y * R, camPos.z + v.z * R) });
+      }
+    }
+  }
+
+  // Add visible planets to hoverTargets
+  astro.planets.forEach(pl => {
+    if (pl.alt > 0.015) {
+      const meta = PLANET_META[pl.name] || { type:'Planet', mag:'—', dist:'—', desc:'' };
+      hoverTargets.push({
+        name: pl.name, type: meta.type, constel: 'Ecliptic',
+        mag: meta.mag, dist: meta.dist, desc: meta.desc,
+        worldPos: new THREE.Vector3(camPos.x + pl.vec.x * R, camPos.y + pl.vec.y * R, camPos.z + pl.vec.z * R)
+      });
+    }
+  });
+
+  // Update Global RA/Dec Grid & Cardinal Markers
+  gridLines.visible = showGrid;
+  if (showGrid) {
+    const gp = gridGeo.attributes.position.array;
+    const gc = gridGeo.attributes.color.array;
+    let ptr = 0;
+    const Rg = 1920;
+    const pushSeg = (v1, v2, r, g, b) => {
+      gp[ptr]     = camPos.x + v1.x * Rg; gp[ptr + 1] = camPos.y + v1.y * Rg; gp[ptr + 2] = camPos.z + v1.z * Rg;
+      gp[ptr + 3] = camPos.x + v2.x * Rg; gp[ptr + 4] = camPos.y + v2.y * Rg; gp[ptr + 5] = camPos.z + v2.z * Rg;
+      gc[ptr]     = r; gc[ptr + 1] = g; gc[ptr + 2] = b;
+      gc[ptr + 3] = r; gc[ptr + 4] = g; gc[ptr + 5] = b;
+      ptr += 6;
+    };
+    // Declination parallels
+    GRID_DECS.forEach(decD => {
+      const isEq = decD === 0;
+      const cr = isEq ? 0.95 : 0.38, cg = isEq ? 0.78 : 0.65, cb = isEq ? 0.42 : 0.95;
+      for (let s = 0; s < GRID_SEGS; s++) {
+        const ra1 = (s / GRID_SEGS) * Math.PI * 2;
+        const ra2 = ((s + 1) / GRID_SEGS) * Math.PI * 2;
+        const aa1 = raDecToAltAz(ra1, decD * DEG, astro.lstRad, astro.latRad);
+        const aa2 = raDecToAltAz(ra2, decD * DEG, astro.lstRad, astro.latRad);
+        if (aa1.alt < -0.02 && aa2.alt < -0.02) {
+          pushSeg(new THREE.Vector3(0,-5,0), new THREE.Vector3(0,-5,0), 0, 0, 0);
+        } else {
+          pushSeg(altAzToVec3(Math.max(0.0, aa1.alt), aa1.az), altAzToVec3(Math.max(0.0, aa2.alt), aa2.az), cr, cg, cb);
+        }
+      }
+    });
+    // Right Ascension meridians
+    GRID_RAS.forEach(raH => {
+      const raRad = raH * 15 * DEG;
+      for (let s = 0; s < 48; s++) {
+        const d1 = (-60 + (150 * s) / 48) * DEG;
+        const d2 = (-60 + (150 * (s + 1)) / 48) * DEG;
+        const aa1 = raDecToAltAz(raRad, d1, astro.lstRad, astro.latRad);
+        const aa2 = raDecToAltAz(raRad, d2, astro.lstRad, astro.latRad);
+        if (aa1.alt < -0.02 && aa2.alt < -0.02) {
+          pushSeg(new THREE.Vector3(0,-5,0), new THREE.Vector3(0,-5,0), 0, 0, 0);
+        } else {
+          pushSeg(altAzToVec3(Math.max(0.0, aa1.alt), aa1.az), altAzToVec3(Math.max(0.0, aa2.alt), aa2.az), 0.35, 0.62, 0.92);
+        }
+      }
+    });
+    gridGeo.attributes.position.needsUpdate = true;
+    gridGeo.attributes.color.needsUpdate = true;
+    gridLines.material.opacity = 0.22 + 0.24 * nightFactor;
+  }
+
+  // Cardinal N/S/E/W markers along the horizon
+  cardinalSprites.forEach(c => {
+    c.sprite.visible = showGrid;
+    if (showGrid) {
+      const v = altAzToVec3(0.035, c.az * DEG);
+      c.sprite.position.set(camPos.x + v.x * 1850, camPos.y + v.y * 1850, camPos.z + v.z * 1850);
+    }
+  });
+  gridLabelSprites.forEach(gl => {
+    const aa = raDecToAltAz(gl.ra * 15 * DEG, gl.dec * DEG, astro.lstRad, astro.latRad);
+    const vis = showGrid && aa.alt > 0.05;
+    gl.sprite.visible = vis;
+    if (vis) {
+      const v = altAzToVec3(aa.alt, aa.az);
+      gl.sprite.position.set(camPos.x + v.x * 1880, camPos.y + v.y * 1880, camPos.z + v.z * 1880);
+    }
+  });
+
+  return visiblePlanets;
+}
+
+/* ============================================================ LIGHTS & WATER */
+const sun = new THREE.DirectionalLight(0xffa050, 3);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -130, right: 130, top: 130, bottom: -130, near: 40, far: 850 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
+scene.add(sun, sun.target);
+sun.target.position.set(0, 0, -10);
+
+const hemi = new THREE.HemisphereLight(0x8fa3cc, 0x3b5828, 0.55);
+scene.add(hemi);
+
+const waterUni = {
+  uTime, uWind, uWindDir,
+  uZenith: skyUni.uZenith, uHorizon: skyUni.uHorizon, uTint: skyUni.uTint,
+  uSunDir: { value: new THREE.Vector3(0, 0.1, -1) },
+  uMoonDir: skyUni.uMoonDir, uNight: skyUni.uNight,
+  uDeep: { value: new THREE.Color(0x133544) },
+  uFogColor: { value: new THREE.Color(0xdfa06b) },
+  uFogNear: { value: 140 }, uFogFar: { value: 1450 }, uDay: { value: 1 },
+  uLanternColor: { value: new THREE.Color(0xff5a26) },
+  uLanterns: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 0)) }
+};
+const waterGeo = new THREE.PlaneGeometry(1800, 1800, 220, 220);
+waterGeo.rotateX(-Math.PI / 2);
+const water = new THREE.Mesh(waterGeo, new THREE.ShaderMaterial({
+  uniforms: waterUni,
+  vertexShader: `
+    uniform float uTime; uniform float uWind; uniform vec2 uWindDir;
+    varying vec3 vWorldPos; varying vec3 vNormalW; varying float vCrest;
+    vec3 gerstner(vec2 p,vec2 dir,float steep,float len,float amp,float t,inout vec3 tg,inout vec3 bm){
+      vec2 d=normalize(dir);
+      float k=6.28318/len, c=sqrt(9.8/k);
+      float f=k*(dot(d,p)-c*t);
+      tg+=vec3(-d.x*d.x*steep*cos(f), d.x*steep*sin(f), -d.x*d.y*steep*cos(f));
+      bm+=vec3(-d.x*d.y*steep*cos(f), d.y*steep*sin(f), -d.y*d.y*steep*cos(f));
+      return vec3(d.x*amp*cos(f), amp*sin(f), d.y*amp*cos(f));
+    }
+    void main(){
+      vec3 p=position, tg=vec3(1,0,0), bm=vec3(0,0,1);
+      float w=clamp(uWind,0.1,2.4);
+      vec2 wd=normalize(uWindDir), wp=vec2(-wd.y, wd.x);
+      vec3 disp=vec3(0.0);
+      disp+=gerstner(p.xz, wd,             0.24*w, 28.0, 0.55*w, uTime,      tg,bm);
+      disp+=gerstner(p.xz, wd*0.8+wp*0.5,  0.22*w, 15.0, 0.32*w, uTime*1.15, tg,bm);
+      disp+=gerstner(p.xz, wd*0.7-wp*0.6,  0.20*w,  8.5, 0.18*w, uTime*1.35, tg,bm);
+      disp+=gerstner(p.xz, -wd*0.4+wp*0.9, 0.18*w,  4.8, 0.09*w, uTime*1.65, tg,bm);
+      p+=disp; vCrest=disp.y; vNormalW=normalize(cross(bm,tg)); vWorldPos=p;
+      gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0);
+    }`,
+  fragmentShader: `
+    uniform float uTime,uWind,uFogNear,uFogFar,uDay,uNight;
+    uniform vec2 uWindDir;
+    uniform vec3 uDeep,uFogColor,uLanternColor,uMoonDir;
+    uniform vec4 uLanterns[6];
+    varying vec3 vWorldPos; varying vec3 vNormalW; varying float vCrest;
+    ${SNOISE}
+    ${SKY_GLSL}
+    float rippleHeight(vec2 gp, vec2 wd, float spd){
+      vec2 wp = vec2(-wd.y, wd.x);
+      float t = uTime * (1.1 + 1.15 * spd);
+      float h = 0.0;
+      // Large & medium traveling wave trains (wavelengths ~18m, 9m, 4.5m) visible even at 400ft
+      h += 0.95 * sin(dot(gp, wd * 0.35 + wp * 0.08) - t * 2.2);
+      h += 0.65 * sin(dot(gp, wd * 0.72 - wp * 0.25) - t * 3.1 + 1.4);
+      h += 0.45 * sin(dot(gp, wd * 1.35 + wp * 0.45) - t * 4.2 + 2.7);
+      // Organic wind-chop noise
+      h += 0.75 * snoise(gp * 0.16 - wd * t * 0.45);
+      h += 0.50 * snoise(gp * 0.42 - (wd * 0.8 + wp * 0.4) * t * 0.75);
+      h += 0.25 * snoise(gp * 1.15 - (wd * 0.6 - wp * 0.6) * t * 1.10);
+      return h;
+    }
+    void main(){
+      vec3 V = normalize(cameraPosition - vWorldPos);
+      vec2 gp = vWorldPos.xz;
+      vec2 wd = normalize(uWindDir);
+      float wSpd = 0.45 + 0.75 * clamp(uWind, 0.1, 2.4);
+      float wAmp = clamp(uWind, 0.25, 2.4);
+      float e = 0.45;
+      float h0 = rippleHeight(gp, wd, wSpd);
+      float hx = rippleHeight(gp + vec2(e, 0.0), wd, wSpd);
+      float hz = rippleHeight(gp + vec2(0.0, e), wd, wSpd);
+      vec2 grad = vec2(hx - h0, hz - h0) / e;
+      vec3 n = normalize(vNormalW + vec3(-grad.x, 0.0, -grad.y) * 0.85 * wAmp);
+
+      float fres = mix(0.10, 0.96, pow(1.0 - max(dot(n, V), 0.0), 3.6));
+      vec3 R = reflect(-V, n); R.y = abs(R.y) + 0.03;
+
+      // Distinct crest-vs-trough shading so every moving ripple is clearly visible
+      float crest = smoothstep(-1.1, 1.4, h0);
+      vec3 refl = skyBase(normalize(R)) * (0.52 + 0.78 * crest);
+      vec3 deep = uDeep * (0.48 + 0.72 * crest);
+      vec3 col = mix(deep, refl, fres);
+
+      // Moving white-gold/silver ripple crest highlights
+      float ridge = smoothstep(0.75, 1.85, h0) * (0.18 + 0.22 * wAmp);
+      col += mix(vec3(0.65, 0.80, 0.98), uTint, uDay) * ridge;
+
+      float sunAbove = smoothstep(-0.02, 0.03, uSunDir.y);
+      vec3 H = normalize(uSunDir + V);
+      col += uTint * (pow(max(dot(n, H), 0.0), 140.0) * 4.2 + pow(max(dot(n, H), 0.0), 24.0) * 0.42) * sunAbove;
+
+      float moonAbove = smoothstep(-0.02, 0.03, uMoonDir.y);
+      vec3 Hm = normalize(uMoonDir + V);
+      float moonGlitter = pow(max(dot(n, Hm), 0.0), 120.0) * 2.8 + pow(max(dot(n, Hm), 0.0), 22.0) * 0.28;
+      col += vec3(0.75, 0.88, 1.0) * moonGlitter * moonAbove * (0.3 + 0.7 * uNight);
+
+      for(int i=0;i<6;i++){
+        vec4 L=uLanterns[i];
+        vec2 dv=gp-L.xz; float d2=dot(dv,dv); float dd=sqrt(d2);
+        float sh=0.5+0.5*snoise(gp*1.2-wd*uTime*1.8+float(i)*7.0);
+        col+=uLanternColor*L.w*sh*7.5/(1.0+d2*0.34)*smoothstep(72.0,5.0,dd);
+      }
+
+      float fn=0.5+0.5*snoise(gp*0.55+wd*uTime*0.3);
+      float foam=0.0;
+      float shoreS=vWorldPos.z-(46.0+7.0*sin(vWorldPos.x*0.045)+3.0*sin(vWorldPos.x*0.11+1.7));
+      foam+=smoothstep(5.0,0.4,abs(shoreS))*smoothstep(0.35,0.75,fn);
+      float pen=length(gp-vec2(-38.0,8.0))-17.0;
+      foam+=smoothstep(3.5,0.3,abs(pen))*smoothstep(0.4,0.8,fn)*0.8;
+      float est=vWorldPos.x-(52.0+6.0*sin(vWorldPos.z*0.05)+2.5*sin(vWorldPos.z*0.13));
+      foam+=smoothstep(4.0,0.4,abs(est))*smoothstep(0.4,0.8,fn)*smoothstep(90.0,40.0,abs(vWorldPos.z+40.0))*0.8;
+      foam+=smoothstep(0.5,0.95,vCrest)*fn*0.45;
+      foam=clamp(foam,0.0,1.0)*0.6;
+      col=mix(col,vec3(0.75,0.82,0.88)*(0.25+0.75*uDay),foam);
+      col=mix(col,uFogColor,smoothstep(uFogNear,uFogFar,distance(cameraPosition,vWorldPos)));
+      gl_FragColor=vec4(col,1.0);
+    }`
+}));
+scene.add(water);
+
+/* ============================================================ TERRAIN, GRASS, PAVILION, BRIDGE, WILLOWS, LOTUS, BUTTERFLIES */
+const landMat = new THREE.MeshStandardMaterial({ map: grassTex, color: 0x6ea842, roughness: 0.95, side: THREE.DoubleSide });
+const shoreS = x => 46.0 + 7.0 * Math.sin(x * 0.045) + 3.0 * Math.sin(x * 0.11 + 1.7);
+const edgeE  = z => 52.0 + 6.0 * Math.sin(z * 0.05) + 2.5 * Math.sin(z * 0.13);
+function landMesh(pts, y) {
+  const shp = new THREE.Shape();
+  shp.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) shp.lineTo(pts[i][0], pts[i][1]);
+  shp.closePath();
+  const g = new THREE.ShapeGeometry(shp, 4); g.rotateX(Math.PI / 2);
+  const m = new THREE.Mesh(g, landMat); m.position.y = y; m.receiveShadow = true;
+  scene.add(m); return m;
+}
+{
+  const p = []; for (let x = -380; x <= 380; x += 10) p.push([x, shoreS(x)]);
+  p.push([380, 650], [-380, 650]); landMesh(p, 0.9);
+}
+{
+  const p = []; for (let a = 0; a < Math.PI * 2; a += Math.PI / 28) {
+    const r = 17 + 2.5 * Math.sin(3 * a) + 1.5 * Math.sin(7 * a);
+    p.push([-38 + r * Math.cos(a), 8 + r * Math.sin(a)]);
+  } landMesh(p, 1.05);
+}
+{
+  const p = [[380, -170], [380, 90]];
+  for (let z = 90; z >= -170; z -= 10) p.push([edgeE(z), z]);
+  landMesh(p, 0.9);
+}
+{
+  const p = [[-650, -650], [650, -650], [650, -215]];
+  for (let x = 650; x >= -650; x -= 20) p.push([x, -215 + 8 * Math.sin(0.03 * x)]);
+  landMesh(p, 1.4);
+}
+
+const grassBladeMat = new THREE.MeshStandardMaterial({ color: 0x5ca334, roughness: 0.78, side: THREE.DoubleSide });
+grassBladeMat.onBeforeCompile = sh => {
+  sh.uniforms.uTime = uTime; sh.uniforms.uWind = uWind; sh.uniforms.uWindDir = uWindDir;
+  sh.vertexShader = 'uniform float uTime; uniform float uWind; uniform vec2 uWindDir;\n' +
+    sh.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      float hFactor = clamp(transformed.y / 1.15, 0.0, 1.0);
+      hFactor *= hFactor;
+      float ph = 0.0;
+      #ifdef USE_INSTANCING
+        ph = instanceMatrix[3][0] * 0.29 + instanceMatrix[3][2] * 0.41;
+      #endif
+      float gust = 0.55 + 0.45 * sin(uTime * 1.9 + ph) + 0.25 * cos(uTime * 3.3 + ph * 1.7);
+      vec2 bend = normalize(uWindDir) * gust * uWind * 1.05 * hFactor;
+      transformed.x += bend.x;
+      transformed.z += bend.y;
+    `);
+};
+{
+  const bladeGeo = new THREE.ConeGeometry(0.09, 1.15, 3, 2);
+  bladeGeo.scale(1.0, 1.0, 0.28);
+  bladeGeo.translate(0, 0.55, 0);
+  const GRASS_COUNT = 4800;
+  const grassInst = new THREE.InstancedMesh(bladeGeo, grassBladeMat, GRASS_COUNT);
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(),
+        P = new THREE.Vector3(), S = new THREE.Vector3(), c = new THREE.Color();
+  for (let i = 0; i < GRASS_COUNT; i++) {
+    let x, y = 0.9, z;
+    if (i < 3400) {
+      x = -120 + Math.random() * 240; z = shoreS(x) + 1.2 + Math.random() * 58;
+    } else if (i < 4100) {
+      const a = Math.random() * Math.PI * 2, r = 13.8 + Math.random() * 2.5;
+      x = -38 + r * Math.cos(a); z = 8 + r * Math.sin(a); y = 1.05;
+    } else {
+      z = -120 + Math.random() * 195; x = edgeE(z) + 1.2 + Math.random() * 45;
+    }
+    Q.setFromEuler(E.set((Math.random() - 0.5) * 0.2, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.2));
+    const sc = 0.65 + Math.random() * 0.85;
+    M.compose(P.set(x, y, z), Q, S.set(sc, sc * (0.8 + Math.random() * 0.5), sc));
+    grassInst.setMatrixAt(i, M);
+    c.setHSL(0.24 + (Math.random() - 0.5) * 0.04, 0.58 + Math.random() * 0.18, 0.34 + Math.random() * 0.16);
+    grassInst.setColorAt(i, c);
+  }
+  grassInst.receiveShadow = true;
+  scene.add(grassInst);
+}
+
+const marbleMat = new THREE.MeshStandardMaterial({ map: marbleTex, roughness: 0.45 });
+const stoneMat  = new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.85 });
+const columnMat = new THREE.MeshStandardMaterial({ color: 0x9e2b20, roughness: 0.55 });
+const darkWood  = new THREE.MeshStandardMaterial({ color: 0x4d130d, roughness: 0.7 });
+const goldMat   = new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.3, metalness: 0.8 });
+const tileMat   = new THREE.MeshStandardMaterial({ map: tileTex, bumpMap: tileTex, bumpScale: 0.6, roughness: 0.45, side: THREE.DoubleSide });
+const latMat    = new THREE.MeshStandardMaterial({ map: latticeTex, roughness: 0.6, emissive: 0xff9a3c, emissiveMap: latticeTex, emissiveIntensity: 0 });
+const beamMat   = new THREE.MeshStandardMaterial({ map: beamTex, roughness: 0.6 });
+
+const postXf = [];
+function addPost(x, y, z, ry = 0, s = 1) { postXf.push({ x, y, z, ry, s }); }
+
+function roofGeometry(R, H) {
+  const pts = []; const N = 14;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    pts.push(new THREE.Vector2(Math.max(R * t, 0.001), H * Math.pow(1 - t, 1.35) + H * 0.30 * Math.pow(t, 9)));
+  }
+  let g = new THREE.LatheGeometry(pts, 6, 0, Math.PI * 2);
+  g = g.toNonIndexed(); g.computeVertexNormals();
+  return g;
+}
+function buildRoof(parent, R, H, yBase) {
+  const grp = new THREE.Group(); grp.position.y = yBase;
+  const roof = new THREE.Mesh(roofGeometry(R, H), tileMat);
+  roof.castShadow = true; grp.add(roof);
+  const yEdge = H * 0.30;
+  for (let k = 0; k < 6; k++) {
+    const a = k * Math.PI / 3, ca = Math.cos(a), sa = Math.sin(a);
+    const apex = new THREE.Vector3(0, H, 0), eave = new THREE.Vector3(R * ca, yEdge, R * sa);
+    const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, apex.distanceTo(eave), 6), darkWood);
+    ridge.position.copy(apex).lerp(eave, 0.5);
+    ridge.lookAt(eave); ridge.rotateX(Math.PI / 2);
+    grp.add(ridge);
+    const p0 = eave, p1 = new THREE.Vector3(R * 1.14 * ca, yEdge + 0.15, R * 1.14 * sa),
+          p2 = new THREE.Vector3(R * 1.24 * ca, yEdge + 0.75, R * 1.24 * sa);
+    const horn = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(p0, p1, p2), 8, 0.10, 5), tileMat);
+    horn.castShadow = true; grp.add(horn);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), goldMat);
+    ball.position.copy(p2); grp.add(ball);
+  }
+  parent.add(grp); return grp;
+}
+
+const pav = new THREE.Group(); pav.position.set(-38, 0, 8); scene.add(pav);
+{
+  [[13.5, 0.6], [11, 1.8], [9, 3.0]].forEach(([h, y]) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(h * 2, 1.2, h * 2), marbleMat);
+    b.position.y = y; b.castShadow = b.receiveShadow = true; pav.add(b);
+  });
+  for (let i = 0; i < 3; i++) {
+    const s = new THREE.Mesh(new THREE.BoxGeometry(7 - i * 0.8, 0.5, 2.4), marbleMat);
+    s.position.set(0, 0.5 + i * 1.1, 13.8 - i * 1.6); s.receiveShadow = true; pav.add(s);
+  }
+  const rail = (half, y) => {
+    for (let s = 0; s < 4; s++) {
+      const horiz = s < 2, sgn = (s % 2) ? 1 : -1;
+      const rl = new THREE.Mesh(new THREE.BoxGeometry(horiz ? half * 2 - 0.4 : 0.16, 0.16, horiz ? 0.16 : half * 2 - 0.4), marbleMat);
+      rl.position.set(horiz ? 0 : sgn * half, y + 0.98, horiz ? sgn * half : 0); rl.castShadow = true; pav.add(rl);
+      const pn = new THREE.Mesh(new THREE.BoxGeometry(horiz ? half * 2 - 0.4 : 0.1, 0.55, horiz ? 0.1 : half * 2 - 0.4), marbleMat);
+      pn.position.set(horiz ? 0 : sgn * half, y + 0.5, horiz ? sgn * half : 0); pav.add(pn);
+      const n = Math.round(half * 2 / 2.1);
+      for (let i = 0; i <= n; i++) {
+        const t = -half + 0.3 + (half * 2 - 0.6) * i / n;
+        addPost(horiz ? t : sgn * half + pav.position.x, y, (horiz ? sgn * half : t) + pav.position.z, 0, 1);
+      }
+    }
+  };
+  rail(9, 3.6); rail(11, 2.4);
+  const R = 6;
+  for (let k = 0; k < 6; k++) {
+    const a = k * Math.PI / 3, x = R * Math.cos(a), z = R * Math.sin(a);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 6.2, 10), columnMat);
+    col.position.set(x, 3.6 + 3.1, z); col.castShadow = true; pav.add(col);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.56, 0.4, 10), marbleMat);
+    base.position.set(x, 3.8, z); pav.add(base);
+  }
+  for (let k = 0; k < 6; k++) {
+    const a0 = k * Math.PI / 3, a1 = (k + 1) * Math.PI / 3;
+    const x0 = R * Math.cos(a0), z0 = R * Math.sin(a0), x1 = R * Math.cos(a1), z1 = R * Math.sin(a1);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(x1 - x0, z1 - z0), 0.85, 0.3), beamMat);
+    beam.position.set((x0 + x1) / 2, 9.5, (z0 + z1) / 2); beam.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
+    beam.castShadow = true; pav.add(beam);
+  }
+  for (let k = 0; k < 6; k++) {
+    const a0 = k * Math.PI / 3, a1 = (k + 1) * Math.PI / 3;
+    const mx = (R * Math.cos(a0) + R * Math.cos(a1)) / 2, mz = (R * Math.sin(a0) + R * Math.sin(a1)) / 2;
+    const ang = -Math.atan2(mz, mx) + Math.PI / 2;
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 4.4), k % 2 ? latMat : darkWood);
+    face.position.set(mx * 0.985, 6.4, mz * 0.985); face.rotation.y = ang; pav.add(face);
+    if (k % 2 === 0) {
+      const par = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.5), beamMat);
+      par.position.set(mx * 0.985, 4.5, mz * 0.985); par.rotation.y = ang; pav.add(par);
+    }
+  }
+  buildRoof(pav, 8.6, 3.4, 10.1);
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.7, 1.4, 6), darkWood);
+  drum.position.y = 13.3; drum.castShadow = true; pav.add(drum);
+  for (let k = 0; k < 6; k++) {
+    const a = k * Math.PI / 3;
+    const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 2.2, 8), columnMat);
+    c2.position.set(3.1 * Math.cos(a), 15.0, 3.1 * Math.sin(a)); c2.castShadow = true; pav.add(c2);
+  }
+  buildRoof(pav, 5.4, 2.7, 16.0);
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 10), goldMat); orb.position.y = 19.1;
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.0, 8), goldMat); tip.position.y = 19.9;
+  orb.castShadow = tip.castShadow = true; pav.add(orb, tip);
+}
+
+const bridge = new THREE.Group();
+bridge.position.set(16, 0, -8);
+bridge.rotation.y = 0.292;
+scene.add(bridge);
+const yTop = x => 1.0 + 6.8 * Math.pow(Math.max(Math.cos(x / 45 * Math.PI / 2), 0), 1.2);
+{
+  const shp = new THREE.Shape();
+  shp.moveTo(-45, -2.5);
+  for (let x = -45; x <= 45; x += 2.5) shp.lineTo(x, yTop(x));
+  shp.lineTo(45, -2.5); shp.closePath();
+  [[0, -0.7, 4.2], [17, -0.5, 3.0], [-17, -0.5, 3.0], [31, -0.3, 2.0], [-31, -0.3, 2.0]].forEach(([hx, hy, hr]) => {
+    const h = new THREE.Path(); h.absarc(hx, hy, hr, 0, Math.PI * 2, true); shp.holes.push(h);
+  });
+  const geo = new THREE.ExtrudeGeometry(shp, { depth: 8, bevelEnabled: false });
+  geo.translate(0, 0, -4);
+  const b = new THREE.Mesh(geo, stoneMat); b.castShadow = b.receiveShadow = true; bridge.add(b);
+  [-3.6, 3.6].forEach(z => {
+    [0.95, 0.5].forEach(off => {
+      const pts = []; for (let x = -43; x <= 43; x += 4.3) pts.push(new THREE.Vector3(x, yTop(x) + off, z));
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.11, 6), stoneMat);
+      tube.castShadow = true; bridge.add(tube);
+    });
+    const v = new THREE.Vector3();
+    for (let x = -43; x <= 43; x += 3.4) {
+      v.set(x, yTop(x), z).applyEuler(bridge.rotation).add(bridge.position);
+      addPost(v.x, v.y, v.z, bridge.rotation.y, 0.85);
+    }
+  });
+  [[-45.5], [45.5]].forEach(([x]) => {
+    [-3.4, 3.4].forEach(z => {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.6, 1.4), stoneMat); base.position.set(x, 1.3, z);
+      const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.42, 2.2, 8), stoneMat); pil.position.set(x, 2.7, z); pil.castShadow = true;
+      const lotus = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), stoneMat); lotus.position.set(x, 4.0, z); lotus.scale.y = 0.8;
+      bridge.add(base, pil, lotus);
+    });
+  });
+}
+
+{
+  const g = new THREE.BoxGeometry(0.24, 1.05, 0.24); g.translate(0, 0.525, 0);
+  const cap = new THREE.SphereGeometry(0.16, 10, 8);
+  const im = new THREE.InstancedMesh(g, marbleMat, postXf.length);
+  const ic = new THREE.InstancedMesh(cap, marbleMat, postXf.length);
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(),
+        P = new THREE.Vector3(), S = new THREE.Vector3();
+  postXf.forEach((p, i) => {
+    Q.setFromEuler(E.set(0, p.ry, 0));
+    M.compose(P.set(p.x, p.y, p.z), Q, S.set(p.s, p.s, p.s)); im.setMatrixAt(i, M);
+    M.compose(P.set(p.x, p.y + 1.12 * p.s, p.z), Q, S.set(p.s, p.s, p.s)); ic.setMatrixAt(i, M);
+  });
+  im.castShadow = ic.castShadow = true; scene.add(im, ic);
+}
+
+const frondMat = new THREE.MeshStandardMaterial({
+  map: frondTex2, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9, color: 0xbfd9a0
+});
+frondMat.onBeforeCompile = sh => {
+  sh.uniforms.uTime = uTime; sh.uniforms.uWind = uWind; sh.uniforms.uWindDir = uWindDir;
+  sh.vertexShader = 'uniform float uTime; uniform float uWind; uniform vec2 uWindDir;\n' +
+    sh.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      float ph = 0.0;
+      #ifdef USE_INSTANCING
+        ph = instanceMatrix[3][0]*0.37 + instanceMatrix[3][2]*0.53;
+      #endif
+      float droop = clamp(-transformed.y/4.5, 0.0, 1.0);
+      float sway = (0.45 + 0.55 * sin(uTime*1.45+ph)) * uWind * 1.35 * droop;
+      transformed.x += uWindDir.x * sway + sin(uTime*1.35+ph)*0.22*droop*uWind;
+      transformed.z += uWindDir.y * sway + cos(uTime*1.05+ph*1.31)*0.22*droop*uWind;
+    `);
+};
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3628, roughness: 1 });
+const frondGeo = (() => { const g = new THREE.PlaneGeometry(1.0, 4.5, 1, 6); g.translate(0, -2.25, 0); return g; })();
+const fronds = [];
+function buildWillow(x, z, s) {
+  const grp = new THREE.Group(); grp.position.set(x, 0.9, z); scene.add(grp);
+  const lean = (Math.random() - 0.5) * 0.8;
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0), new THREE.Vector3(lean * 0.4, 2.4, 0.2),
+    new THREE.Vector3(lean, 5.2, -0.3), new THREE.Vector3(lean * 0.6, 7.2, 0.4)]);
+  const trunk = new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.5 * s, 7), trunkMat);
+  trunk.castShadow = true; grp.add(trunk);
+  const anchors = [];
+  for (let b = 0; b < 5; b++) {
+    const a = b / 5 * Math.PI * 2 + Math.random();
+    const start = curve.getPoint(0.75 + Math.random() * 0.25);
+    const end = start.clone().add(new THREE.Vector3(Math.cos(a) * (3 + Math.random() * 2) * s,
+      (1.5 + Math.random() * 2) * s, Math.sin(a) * (3 + Math.random() * 2) * s));
+    const bc = new THREE.CatmullRomCurve3([start, start.clone().lerp(end, 0.5).add(new THREE.Vector3(0, 1.2 * s, 0)), end]);
+    const br = new THREE.Mesh(new THREE.TubeGeometry(bc, 6, 0.16 * s, 5), trunkMat);
+    br.castShadow = true; grp.add(br);
+    for (let i = 0; i < 7; i++) anchors.push(bc.getPoint(0.3 + 0.7 * i / 7));
+  }
+  anchors.push(curve.getPoint(1));
+  for (const a of anchors) {
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    q.setFromEuler(e.set(0, Math.random() * Math.PI * 2, 0));
+    const sc = (0.8 + Math.random() * 0.6) * s;
+    m.compose(a.clone().add(new THREE.Vector3(x + (Math.random() - .5), 0.9 + 0.3, z + (Math.random() - .5))), q, new THREE.Vector3(sc, sc, sc));
+    fronds.push(m);
+  }
+}
+[[-72, 0, 1.25], [-48, 0, 1.0], [-16, 0, 1.35], [18, 0, 1.05], [44, 0, 1.2], [72, 0, 0.95]].forEach(([x, , s]) => {
+  buildWillow(x, shoreS(x) + 3.5, s);
+});
+[[-52, 16, 1.1], [-24, 18, 0.9]].forEach(([x, z, s]) => buildWillow(x, z, s));
+{
+  const im = new THREE.InstancedMesh(frondGeo, frondMat, fronds.length);
+  fronds.forEach((m, i) => im.setMatrixAt(i, m));
+  im.castShadow = true; scene.add(im);
+}
+
+{
+  const padGeo = new THREE.CircleGeometry(1, 22, 0, Math.PI * 1.9);
+  padGeo.rotateX(-Math.PI / 2);
+  const pp = padGeo.attributes.position;
+  for (let i = 0; i < pp.count; i++) {
+    const r = Math.hypot(pp.getX(i), pp.getZ(i));
+    pp.setY(i, 0.22 * r * r);
+  }
+  padGeo.computeVertexNormals();
+  const padMat = new THREE.MeshStandardMaterial({ color: 0x2c5a30, roughness: 0.8, side: THREE.DoubleSide });
+  const pads = new THREE.InstancedMesh(padGeo, padMat, 150);
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+  for (let i = 0; i < 150; i++) {
+    let x, z;
+    if (i < 100) { x = -70 + Math.random() * 140; z = shoreS(x) - 3 - Math.random() * 14; }
+    else { const a = Math.random() * Math.PI * 2, r = 20 + Math.random() * 16; x = -38 + r * Math.cos(a); z = 8 + r * Math.sin(a); }
+    const s = 0.6 + Math.random();
+    Q.setFromEuler(E.set(0, Math.random() * 7, 0));
+    M.compose(new THREE.Vector3(x, 0.28 + Math.random() * 0.1, z), Q, new THREE.Vector3(s, s, s));
+    pads.setMatrixAt(i, M);
+  }
+  scene.add(pads);
+  const petals = [];
+  for (let i = 0; i < 8; i++) {
+    const p = new THREE.ConeGeometry(0.17, 0.62, 5);
+    p.scale(1, 1, 0.55); p.translate(0, 0.31, 0);
+    p.rotateX(0.65); p.rotateY(i / 8 * Math.PI * 2); p.translate(0.06 * Math.cos(i / 8 * Math.PI * 2), 0.05, 0.06 * Math.sin(i / 8 * Math.PI * 2));
+    petals.push(p);
+  }
+  const flowerGeo = mergeGeometries(petals);
+  const flMat = new THREE.MeshStandardMaterial({ color: 0xf2a7c3, roughness: 0.6, emissive: 0xd96a96, emissiveIntensity: 0.15 });
+  const fl = new THREE.InstancedMesh(flowerGeo, flMat, 26);
+  for (let i = 0; i < 26; i++) {
+    const x = -70 + Math.random() * 140, z = shoreS(x) - 2 - Math.random() * 12, s = 0.8 + Math.random() * 0.9;
+    Q.setFromEuler(E.set(0, Math.random() * 7, 0));
+    M.compose(new THREE.Vector3(x, 0.45, z), Q, new THREE.Vector3(s, s, s));
+    fl.setMatrixAt(i, M);
+  }
+  scene.add(fl);
+}
+
+const MAX_BFLY = 80;
+const butterflies = [];
+{
+  const wingShape = new THREE.Shape();
+  wingShape.moveTo(0, 0);
+  wingShape.bezierCurveTo(0.14, 0.22, 0.36, 0.24, 0.34, 0.05);
+  wingShape.bezierCurveTo(0.32, -0.04, 0.22, -0.06, 0.28, -0.16);
+  wingShape.bezierCurveTo(0.24, -0.26, 0.08, -0.20, 0, -0.06);
+  const wingGeo = new THREE.ShapeGeometry(wingShape, 8);
+  wingGeo.rotateX(-Math.PI / 2);
+
+  const palettes = [
+    [0xffb833, 0x1a1512], [0x6ec6ff, 0x122640], [0xfff3d1, 0xd99b43], [0xff7a45, 0x261410]
+  ];
+  for (let i = 0; i < MAX_BFLY; i++) {
+    const [c1, c2] = palettes[i % palettes.length];
+    const grp = new THREE.Group();
+    const wMat = new THREE.MeshStandardMaterial({
+      color: c1, emissive: c2, emissiveIntensity: 0.25, roughness: 0.5, side: THREE.DoubleSide
+    });
+    const wingL = new THREE.Mesh(wingGeo, wMat);
+    const wingR = new THREE.Mesh(wingGeo, wMat);
+    wingR.scale.x = -1;
+    grp.add(wingL, wingR);
+
+    const bx = -65 + Math.random() * 130;
+    const bz = shoreS(bx) - 4 + Math.random() * 24;
+    const by = 1.6 + Math.random() * 3.4;
+    grp.position.set(bx, by, bz);
+    grp.scale.setScalar(0.75 + Math.random() * 0.45);
+    scene.add(grp);
+
+    butterflies.push({
+      grp, wingL, wingR,
+      cx: bx, cy: by, cz: bz,
+      rx: 2.5 + Math.random() * 5.0,
+      rz: 2.5 + Math.random() * 5.0,
+      spd: 0.45 + Math.random() * 0.65,
+      flapSpd: 11.0 + Math.random() * 5.5,
+      ph: Math.random() * Math.PI * 2
+    });
+  }
+}
+
+const mountainMats = [];
+function ridgeRing(radius, h, seed, color) {
+  const segs = 180, pos = [], idx = [];
+  for (let i = 0; i <= segs; i++) {
+    const a = (i / segs) * Math.PI * 2;
+    const x = Math.cos(a) * radius, z = Math.sin(a) * radius;
+    const y = h * (0.42 + 0.28 * Math.sin(a * 5 + seed) + 0.18 * Math.sin(a * 11 + seed * 2.3) + 0.10 * Math.sin(a * 23 + seed * 4.7));
+    pos.push(x, -80, z, x, y, z);
+  }
+  for (let i = 0; i < segs; i++) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  const m = new THREE.MeshBasicMaterial({ color, fog: true, side: THREE.DoubleSide });
+  mountainMats.push({ mat: m, base: new THREE.Color(color) });
+  scene.add(new THREE.Mesh(g, m));
+}
+ridgeRing(980,  85,  1.3, 0x5d6f96);
+ridgeRing(1280, 145, 4.1, 0x6d7fa5);
+ridgeRing(1620, 205, 8.7, 0x8494b5);
+
+const hillMat = new THREE.MeshStandardMaterial({ color: 0x2e4632, roughness: 1 });
+const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 24), hillMat);
+hill.scale.set(260, 62, 140); hill.position.set(-60, -18, -330); scene.add(hill);
+const hill2 = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), hillMat);
+hill2.scale.set(180, 42, 120); hill2.position.set(210, -14, -390); scene.add(hill2);
+{
+  const t = new THREE.Group(); t.position.set(-60, 38, -330); scene.add(t);
+  const tm = new THREE.MeshStandardMaterial({ color: 0x3a3f4a, roughness: 0.9 });
+  t.add(new THREE.Mesh(new THREE.CylinderGeometry(7, 8, 2.5, 8), tm));
+  let y = 1.2;
+  [[5.2, 3.6], [4.2, 3.2], [3.2, 2.8]].forEach(([r, h]) => {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.06, h, 8), tm);
+    b.position.y = y + h / 2; t.add(b);
+    const rf = new THREE.Mesh(new THREE.ConeGeometry(r + 1.6, 2.0, 8), tm);
+    rf.position.y = y + h + 1; t.add(rf); y += h + 2;
+  });
+  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.5, 4, 6), goldMat);
+  spire.position.y = y + 1.5; t.add(spire);
+}
+
+const mistMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  uniforms: {
+    uTime, uWind, uWindDir, uDensity: { value: 0.30 },
+    uColor: { value: new THREE.Color(0xdfa06b) }, uTint: { value: new THREE.Color(0xffd9a8) }
+  },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader: `
+    uniform float uTime,uDensity,uWind; uniform vec2 uWindDir; uniform vec3 uColor,uTint;
+    varying vec2 vUv;
+    ${SNOISE}
+    void main(){
+      vec2 drift = normalize(uWindDir) * uTime * (0.015 + 0.025 * uWind);
+      float n=snoise(vUv*vec2(6.0,3.0)+drift)*0.5+0.5;
+      n=n*0.6+0.4*(snoise(vUv*vec2(13.0,7.0)-drift*0.8)*0.5+0.5);
+      float edge=smoothstep(0.0,0.25,vUv.x)*smoothstep(1.0,0.75,vUv.x)
+                *smoothstep(0.0,0.3,vUv.y)*smoothstep(1.0,0.7,vUv.y);
+      gl_FragColor=vec4(mix(uColor,uTint,0.35),n*edge*uDensity*0.28);
+    }`
+});
+[[640, 320, 2.4, -95], [700, 360, 4.0, -145], [760, 400, 5.8, -200], [840, 450, 7.8, -260]].forEach(([w, h, y, z]) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mistMat);
+  m.rotation.x = -Math.PI / 2; m.position.set(0, y, z); m.renderOrder = 5; scene.add(m);
+});
+
+const lanternLights = [], lanternGroups = [], lanternBases = [];
+const lanternBodyMat = new THREE.MeshStandardMaterial({ color: 0xd42a1a, roughness: 0.55, emissive: 0xff3a14, emissiveIntensity: 2.0 });
+function makeLantern(x, y, z) {
+  const pivot = new THREE.Group(); pivot.position.set(x, y, z); scene.add(pivot);
+  const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 4), darkWood); cord.position.y = -0.6; pivot.add(cord);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 12), lanternBodyMat); body.scale.y = 0.82; body.position.y = -1.55; pivot.add(body);
+  const capT = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.14, 8), goldMat); capT.position.y = -1.12; pivot.add(capT);
+  const capB = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.14, 8), goldMat); capB.position.y = -1.98; pivot.add(capB);
+  const tas = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.5, 6), new THREE.MeshStandardMaterial({ color: 0xc22214, roughness: 0.8 })); tas.position.y = -2.3; pivot.add(tas);
+  const li = new THREE.PointLight(0xff5522, 8, 34, 2); li.position.y = -1.55; pivot.add(li);
+  lanternLights.push(li); lanternGroups.push(pivot); lanternBases.push(new THREE.Vector3(x, y - 1.55, z));
+}
+[[-47, 4.8, -1], [-29, 4.8, -1], [-47, 4.8, 17], [-29, 4.8, 17]].forEach(p => makeLantern(...p));
+[[6, 5.6, -14], [26, 5.6, -2]].forEach(p => makeLantern(...p));
+
+/* ============================================================ CHERRY BLOSSOM TREES (樱花树) + PETALS */
+const cherryBarkMat = new THREE.MeshStandardMaterial({ color: 0x3b2620, roughness: 0.95 });
+const cherryPinkMat = new THREE.MeshStandardMaterial({ color: 0xffb7ce, emissive: 0x52182a, emissiveIntensity: 0.16, roughness: 0.75 });
+const cherryLightMat = new THREE.MeshStandardMaterial({ color: 0xffe0ec, emissive: 0x451a28, emissiveIntensity: 0.12, roughness: 0.72 });
+
+const blossomClumpGeo = new THREE.IcosahedronGeometry(1.0, 1);
+const cherryPinkMatrices = [], cherryLightMatrices = [];
+
+function buildCherryTree(x, z, s = 1.0) {
+  const grp = new THREE.Group();
+  grp.position.set(x, 0.9, z);
+  scene.add(grp);
+  const leanX = (Math.random() - 0.5) * 1.4, leanZ = (Math.random() - 0.5) * 1.4;
+  const trunkCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(leanX * 0.4, 2.2 * s, leanZ * 0.4),
+    new THREE.Vector3(leanX, 4.6 * s, leanZ)
+  ]);
+  const trunk = new THREE.Mesh(new THREE.TubeGeometry(trunkCurve, 8, 0.36 * s, 7), cherryBarkMat);
+  trunk.castShadow = true; grp.add(trunk);
+
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+  const topPt = trunkCurve.getPoint(1);
+  for (let b = 0; b < 5; b++) {
+    const a = (b / 5) * Math.PI * 2 + Math.random() * 0.5;
+    const rad = (2.2 + Math.random() * 1.8) * s;
+    const end = topPt.clone().add(new THREE.Vector3(Math.cos(a) * rad, (1.0 + Math.random() * 1.5) * s, Math.sin(a) * rad));
+    const bc = new THREE.CatmullRomCurve3([trunkCurve.getPoint(0.75), topPt.clone().lerp(end, 0.5).add(new THREE.Vector3(0, 0.6 * s, 0)), end]);
+    const br = new THREE.Mesh(new THREE.TubeGeometry(bc, 5, 0.13 * s, 5), cherryBarkMat);
+    br.castShadow = true; grp.add(br);
+
+    // Layered blossom puffs along each branch
+    for (let k = 0; k < 4; k++) {
+      const pt = bc.getPoint(0.45 + 0.55 * (k / 3));
+      const wx = x + pt.x + (Math.random() - 0.5) * 1.5 * s;
+      const wy = 0.9 + pt.y + (Math.random() - 0.5) * 0.9 * s;
+      const wz = z + pt.z + (Math.random() - 0.5) * 1.5 * s;
+      const r = (1.1 + Math.random() * 1.1) * s;
+      Q.setFromEuler(E.set(Math.random() * 3, Math.random() * 3, Math.random() * 3));
+      M.compose(new THREE.Vector3(wx, wy, wz), Q, new THREE.Vector3(r * 1.25, r * 0.78, r * 1.25));
+      if ((b + k) % 3 === 0) cherryLightMatrices.push(M.clone());
+      else cherryPinkMatrices.push(M.clone());
+    }
+  }
+}
+
+// 32 Cherry Blossom Trees lining the south shore, east bank, and peninsula
+for (let i = 0; i < 18; i++) {
+  const cx = -110 + i * 13 + (Math.random() - 0.5) * 4;
+  buildCherryTree(cx, shoreS(cx) + 7.5 + Math.random() * 14, 0.85 + Math.random() * 0.55);
+}
+for (let i = 0; i < 10; i++) {
+  const cz = -95 + i * 18 + (Math.random() - 0.5) * 5;
+  buildCherryTree(edgeE(cz) + 6.5 + Math.random() * 14, cz, 0.9 + Math.random() * 0.5);
+}
+[[-50, 14, 0.95], [-26, 15, 0.9], [-46, -4, 0.85], [-28, -3, 0.85]].forEach(([x, z, s]) => buildCherryTree(x, z, s));
+
+{
+  const imPink = new THREE.InstancedMesh(blossomClumpGeo, cherryPinkMat, cherryPinkMatrices.length);
+  cherryPinkMatrices.forEach((m, i) => imPink.setMatrixAt(i, m));
+  imPink.castShadow = imPink.receiveShadow = true;
+  scene.add(imPink);
+
+  const imLight = new THREE.InstancedMesh(blossomClumpGeo, cherryLightMat, cherryLightMatrices.length);
+  cherryLightMatrices.forEach((m, i) => imLight.setMatrixAt(i, m));
+  imLight.castShadow = imLight.receiveShadow = true;
+  scene.add(imLight);
+}
+
+// 600 Wind-Blown Drifting Cherry Blossom Petals
+const petals = (() => {
+  const N = 600, pos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    pos[i * 3]     = -115 + Math.random() * 230;
+    pos[i * 3 + 1] = 1.2 + Math.random() * 14;
+    pos[i * 3 + 2] = -60 + Math.random() * 165;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const m = new THREE.PointsMaterial({ size: 0.42, color: 0xffc4da, transparent: true, opacity: 0.88, depthWrite: false });
+  const p = new THREE.Points(g, m);
+  scene.add(p);
+  return p;
+})();
+
+/* ============================================================ BAMBOO GROVES, STONE LANTERNS, SCHOLAR ROCKS & BOATS */
+{
+  // Bamboo stalks (320 instanced green culms)
+  const bamGeo = new THREE.CylinderGeometry(0.06, 0.09, 8.5, 6);
+  bamGeo.translate(0, 4.25, 0);
+  const bamMat = new THREE.MeshStandardMaterial({ color: 0x4f7d32, roughness: 0.55 });
+  const bamInst = new THREE.InstancedMesh(bamGeo, bamMat, 320);
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+  const clusters = [[-85, 58], [-32, 62], [32, 60], [74, 56], [66, -28], [68, -74]];
+  let bi = 0;
+  clusters.forEach(([cx, cz]) => {
+    for (let k = 0; k < 53 && bi < 320; k++, bi++) {
+      const bx = cx + (Math.random() - 0.5) * 14, bz = cz + (Math.random() - 0.5) * 14;
+      const sc = 0.7 + Math.random() * 0.7;
+      Q.setFromEuler(E.set((Math.random() - 0.5) * 0.14, Math.random() * 6, (Math.random() - 0.5) * 0.14));
+      M.compose(new THREE.Vector3(bx, 0.9, bz), Q, new THREE.Vector3(sc, sc, sc));
+      bamInst.setMatrixAt(bi, M);
+    }
+  });
+  bamInst.castShadow = true;
+  scene.add(bamInst);
+
+  // Taihu Scholar's Rocks (太湖石) along shoreline
+  const rockGeo = new THREE.DodecahedronGeometry(1.4, 1);
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x7c7b74, roughness: 0.92 });
+  const rockInst = new THREE.InstancedMesh(rockGeo, rockMat, 36);
+  for (let i = 0; i < 36; i++) {
+    const rx = -95 + Math.random() * 190, rz = shoreS(rx) + 0.5 + Math.random() * 8;
+    Q.setFromEuler(E.set(Math.random() * 3, Math.random() * 3, Math.random() * 3));
+    M.compose(new THREE.Vector3(rx, 1.1, rz), Q, new THREE.Vector3(0.8 + Math.random() * 1.4, 0.6 + Math.random() * 1.1, 0.8 + Math.random() * 1.4));
+    rockInst.setMatrixAt(i, M);
+  }
+  rockInst.castShadow = rockInst.receiveShadow = true;
+  scene.add(rockInst);
+
+  // Traditional Carved Stone Garden Lanterns (石灯笼)
+  const stoneLanternPos = [[-62, shoreS(-62) + 3], [-24, shoreS(-24) + 3], [12, shoreS(12) + 3], [48, shoreS(48) + 3], [60, 22], [60, -34]];
+  stoneLanternPos.forEach(([lx, lz]) => {
+    const g = new THREE.Group(); g.position.set(lx, 0.9, lz);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.30, 2.2, 6), stoneMat); post.position.y = 1.1; g.add(post);
+    const box = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.65, 6), new THREE.MeshStandardMaterial({ color: 0xffd28a, emissive: 0xff8c2b, emissiveIntensity: 1.2 }));
+    box.position.y = 2.45; g.add(box);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.55, 6), stoneMat); cap.position.y = 3.05; g.add(cap);
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    scene.add(g);
+  });
+}
+
+// 2 Traditional Chinese Wooden Boats bobbing on Kunming Lake
+const lakeBoats = [];
+function buildBoat(x, z, rotY) {
+  const g = new THREE.Group(); g.position.set(x, 0.25, z); g.rotation.y = rotY;
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.65, 7.2), darkWood); hull.position.y = 0.2; g.add(hull);
+  const prow = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.0, 4), darkWood); prow.rotation.x = Math.PI / 2; prow.rotation.z = Math.PI / 4; prow.position.set(0, 0.3, 4.4); g.add(prow);
+  const canopy = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 3.2, 10, 1, true, 0, Math.PI), tileMat);
+  canopy.rotation.z = Math.PI / 2; canopy.rotation.y = Math.PI / 2; canopy.position.set(0, 1.05, -0.2); g.add(canopy);
+  const bowLantern = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 8), lanternBodyMat); bowLantern.position.set(0, 1.35, 3.6); g.add(bowLantern);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  scene.add(g);
+  lakeBoats.push({ g, baseX: x, baseZ: z, ph: Math.random() * 6.28 });
+}
+buildBoat(-10, 26, 0.65);
+buildBoat(28, -36, -0.85);
+
+const dust = (() => {
+  const N = 360, pos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    pos[i * 3] = -130 + Math.random() * 260;
+    pos[i * 3 + 1] = 1 + Math.random() * 24;
+    pos[i * 3 + 2] = -130 + Math.random() * 220;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const m = new THREE.PointsMaterial({ size: 0.65, map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffcf8f, opacity: 0.45 });
+  const p = new THREE.Points(g, m); scene.add(p); return p;
+})();
+
+/* ============================================================ ENVIRONMENT & UI */
+const hexCol = h => new THREE.Color(h);
+let mistSlider = 0.60, bflyLimit = 48, timeWarp = 1, simMinutes = 1005;
+
+function compassLabel(azRad) {
+  const dirs = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+  return dirs[Math.round(((azRad * RAD) % 360) / 22.5) % 16];
+}
+
+function updateEnvironment() {
+  const dateStr = document.getElementById('sDate').value || '2026-12-04';
+  const [yr, mo, dy] = dateStr.split('-').map(Number);
+  const season = (mo === 12 || mo <= 2) ? 'Winter' : (mo <= 5) ? 'Spring' : (mo <= 8) ? 'Summer' : 'Autumn';
+  document.getElementById('vSeason').textContent = season;
+
+  const hh = Math.floor(simMinutes / 60) % 24, mm = Math.floor(simMinutes % 60);
+  document.getElementById('vTime').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} CST`;
+
+  const astro = computeAstronomy(yr, mo, dy, simMinutes);
+  const sunAltDeg = astro.sunAA.alt * RAD;
+  const dayFactor = Math.max(0, Math.min(1, (sunAltDeg + 2.0) / 16.0));
+  const goldenFactor = Math.exp(-Math.pow((sunAltDeg - 2.5) / 6.5, 2.0));
+  const nightFactor = Math.max(0, Math.min(1, (-sunAltDeg - 3.0) / 11.0));
+
+  const zen = hexCol(0x050b1d).lerp(hexCol(0x28568f), dayFactor).lerp(hexCol(0x3a4c7a), goldenFactor * 0.5);
+  const hor = hexCol(0x111e36).lerp(hexCol(0x9bc4e8), dayFactor).lerp(hexCol(0xff9652), goldenFactor * 0.92);
+  const tint = hexCol(0x8aa8dc).lerp(hexCol(0xfff1d6), dayFactor).lerp(hexCol(0xff9a44), goldenFactor * 0.95);
+  const fogC = hexCol(0x0d1728).lerp(hexCol(0x9cb8d4), dayFactor).lerp(hexCol(0xe09862), goldenFactor * 0.88);
+
+  skyUni.uZenith.value.copy(zen); skyUni.uHorizon.value.copy(hor);
+  skyUni.uTint.value.copy(tint); skyUni.uSunDir.value.copy(astro.sunVec);
+  skyUni.uMoonDir.value.copy(astro.moonVec); skyUni.uNight.value = nightFactor;
+
+  const useMoonKey = sunAltDeg < -3.0 && astro.moonAA.alt > 0.02;
+  const keyVec = (useMoonKey ? astro.moonVec : astro.sunVec).clone();
+  if (keyVec.y < 0.12) keyVec.y = 0.12;
+  keyVec.normalize();
+
+  sun.position.copy(keyVec).multiplyScalar(360).add(new THREE.Vector3(0, 0, -10));
+  if (useMoonKey) {
+    sun.color.setHex(0x8fb0e8);
+    sun.intensity = 0.35 + 0.55 * astro.illum * Math.min(1, astro.moonAA.alt * 4.0);
+  } else {
+    sun.color.copy(hexCol(0xff8c42)).lerp(hexCol(0xfff4e0), Math.max(0, Math.min(1, sunAltDeg / 22.0)));
+    sun.intensity = Math.max(0.08, 3.2 * Math.max(0, Math.min(1, (sunAltDeg + 4.0) / 14.0)));
+  }
+
+  hemi.color.copy(zen).lerp(hexCol(0xffffff), 0.25);
+  hemi.groundColor.setHex(0x283d1c).lerp(hexCol(0x4b6e32), dayFactor);
+  hemi.intensity = 0.22 + 0.45 * dayFactor;
+
+  waterUni.uSunDir.value.copy(astro.sunVec);
+  waterUni.uFogColor.value.copy(fogC);
+  waterUni.uDay.value = dayFactor;
+  scene.fog.color.copy(fogC);
+
+  mistMat.uniforms.uColor.value.copy(fogC);
+  mistMat.uniforms.uTint.value.copy(tint);
+  mistMat.uniforms.uDensity.value = mistSlider * (0.45 + 0.45 * nightFactor);
+
+  const lanInt = 0.25 + 1.85 * nightFactor + 0.6 * goldenFactor;
+  lanternLights.forEach(l => l.intensity = 8 * lanInt);
+  lanternBodyMat.emissiveIntensity = 0.8 + 1.8 * lanInt;
+  latMat.emissiveIntensity = nightFactor * 1.15;
+  dust.material.opacity = 0.08 + 0.45 * dayFactor;
+  bloom.strength = 0.38 + 0.32 * nightFactor;
+  mountainMats.forEach(({ mat, base }) => mat.color.copy(fogC).lerp(base, 0.32));
+  lanternBases.forEach((p, i) => waterUni.uLanterns.value[i].set(p.x, p.y, p.z, lanInt * 0.52));
+
+  const visPlanets = updateCelestialBodies(astro, nightFactor, camera.position);
+  document.getElementById('astroReadout').innerHTML =
+    `<b>Sun:</b> Alt ${sunAltDeg >= 0 ? '+' : ''}${sunAltDeg.toFixed(1)}° · Az ${Math.round(astro.sunAA.az * RAD)}° (${compassLabel(astro.sunAA.az)})<br>` +
+    `<b>Moon:</b> ${astro.phaseName} (${Math.round(astro.illum * 100)}%) · Alt ${Math.round(astro.moonAA.alt * RAD)}°<br>` +
+    `<b>Planets Visible:</b> ${visPlanets.length ? visPlanets.join(', ') : 'None above horizon'}`;
+}
+
+/* ============================================================ AUDIO (BLUE & WHITE PORCELAIN + WIND CHIMES) */
+let ac = null, soundOn = false, windGain = null, windBiquad = null, waterGain = null;
+let melodyTimer = 0.25, melodyIdx = 0, gustChimeTimer = 0.6;
+const keys = {};
+addEventListener('keydown', e => { keys[e.code] = true; });
+addEventListener('keyup',   e => { keys[e.code] = false; });
+
+// Extensible Music Box Track List (add future melodies as new entries here)
+// Beat unit at ~78 BPM: 16th = 0.19s, 8th = 0.38s, dotted 8th = 0.57s, quarter = 0.76s
+const MUSIC_BOX_TRACKS = [
+  {
+    name: '青花瓷 (Blue & White)',
+    notes: [
+      // 天青色等烟雨 (Tiān qīng sè děng yān yǔ)
+      { f: 659.25, d: 0.20 }, { f: 659.25, d: 0.20 }, { f: 554.37, d: 0.38 },
+      { f: 493.88, d: 0.38 }, { f: 440.00, d: 0.38 }, { f: 493.88, d: 0.57 },
+      { f: 0,      d: 0.19 },
+      // 而我在等你 (Ér wǒ zài děng nǐ)
+      { f: 554.37, d: 0.38 }, { f: 659.25, d: 0.38 }, { f: 554.37, d: 0.38 },
+      { f: 493.88, d: 0.38 }, { f: 440.00, d: 1.14 },
+      { f: 0,      d: 0.38 },
+      // 炊烟袅袅升起 (Chuī yān niǎo niǎo shēng qǐ)
+      { f: 440.00, d: 0.20 }, { f: 493.88, d: 0.20 }, { f: 554.37, d: 0.38 },
+      { f: 659.25, d: 0.38 }, { f: 739.99, d: 0.38 }, { f: 659.25, d: 0.57 },
+      { f: 0,      d: 0.19 },
+      // 隔江千万里 (Gé jiāng qiān wàn lǐ)
+      { f: 554.37, d: 0.38 }, { f: 493.88, d: 0.38 }, { f: 440.00, d: 0.38 },
+      { f: 493.88, d: 0.38 }, { f: 554.37, d: 1.14 },
+      { f: 0,      d: 0.76 }
+    ]
+  },
+  {
+    name: '如果累了就回故乡',
+    notes: [
+      // 如果累了就回故乡
+      { f: 698.46, d: 0.30 }, { f: 830.61, d: 0.30 }, { f: 932.33, d: 0.45 },
+      { f: 932.33, d: 0.30 }, { f: 932.33, d: 0.30 }, { f: 830.61, d: 0.30 },
+      { f: 932.33, d: 0.30 }, { f: 1108.73, d: 0.78 },
+      // 去山野里走一趟
+      { f: 830.61, d: 0.30 }, { f: 830.61, d: 0.30 }, { f: 830.61, d: 0.30 },
+      { f: 698.46, d: 0.30 }, { f: 622.25, d: 0.30 }, { f: 698.46, d: 0.30 },
+      { f: 830.61, d: 0.78 },
+      // 让那红彤彤的夕阳
+      { f: 698.46, d: 0.30 }, { f: 698.46, d: 0.30 }, { f: 698.46, d: 0.30 },
+      { f: 830.61, d: 0.30 }, { f: 830.61, d: 0.30 }, { f: 698.46, d: 0.30 },
+      { f: 622.25, d: 0.30 }, { f: 698.46, d: 0.60 },
+      // 伴着蝉儿在歌唱
+      { f: 622.25, d: 0.30 }, { f: 554.37, d: 0.30 }, { f: 554.37, d: 0.30 },
+      { f: 622.25, d: 0.30 }, { f: 698.46, d: 0.30 }, { f: 622.25, d: 0.30 },
+      { f: 466.16, d: 0.78 },
+      // 有些话讲一讲
+      { f: 466.16, d: 0.30 }, { f: 554.37, d: 0.30 }, { f: 622.25, d: 0.45 },
+      { f: 622.25, d: 0.30 }, { f: 698.46, d: 0.30 }, { f: 622.25, d: 0.60 },
+      // 有些人望一望
+      { f: 466.16, d: 0.30 }, { f: 554.37, d: 0.30 }, { f: 622.25, d: 0.45 },
+      { f: 698.46, d: 0.30 }, { f: 830.61, d: 0.30 }, { f: 830.61, d: 0.60 },
+      // 望着那月光一点点变亮
+      { f: 698.46, d: 0.30 }, { f: 830.61, d: 0.30 }, { f: 932.33, d: 0.45 },
+      { f: 830.61, d: 0.30 }, { f: 698.46, d: 0.30 }, { f: 622.25, d: 0.30 },
+      { f: 698.46, d: 0.30 }, { f: 622.25, d: 0.30 }, { f: 554.37, d: 0.30 },
+      { f: 554.37, d: 1.00 },
+      { f: 0,      d: 0.85 }
+    ]
+  },
+  {
+    name: 'Wind Chimes Only',
+    notes: []
+  }
+];
+let currentTrackIdx = 0;
+const WIND_CHIME_SCALE = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
+
+function initAudio() {
+  if (ac) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  ac = new AC();
+  const sr = ac.sampleRate, buf = ac.createBuffer(1, sr * 3, sr), ch = buf.getChannelData(0);
+  let b0 = 0, b1 = 0, b2 = 0;
+  for (let i = 0; i < ch.length; i++) {
+    const w = Math.random() * 2 - 1;
+    b0 = 0.997 * b0 + w * 0.029; b1 = 0.985 * b1 + w * 0.032; b2 = 0.950 * b2 + w * 0.048;
+    ch[i] = (b0 + b1 + b2 + w * 0.18) * 0.4;
+  }
+  const wSrc = ac.createBufferSource(); wSrc.buffer = buf; wSrc.loop = true;
+  windBiquad = ac.createBiquadFilter(); windBiquad.type = 'bandpass'; windBiquad.frequency.value = 300; windBiquad.Q.value = 1.5;
+  windGain = ac.createGain(); windGain.gain.value = 0;
+  wSrc.connect(windBiquad); windBiquad.connect(windGain); windGain.connect(ac.destination); wSrc.start();
+
+  const waSrc = ac.createBufferSource(); waSrc.buffer = buf; waSrc.loop = true;
+  const waFilt = ac.createBiquadFilter(); waFilt.type = 'lowpass'; waFilt.frequency.value = 450;
+  waterGain = ac.createGain(); waterGain.gain.value = 0;
+  waSrc.connect(waFilt); waFilt.connect(waterGain); waterGain.connect(ac.destination); waSrc.start();
+}
+
+function strikeChime(freq, level, decaySec, withGlide) {
+  if (!ac || !soundOn || ac.state !== 'running') return;
+  const now = ac.currentTime;
+  const main = ac.createOscillator(), bell = ac.createOscillator(), shimmer = ac.createOscillator();
+  const filter = ac.createBiquadFilter(), env = ac.createGain();
+  main.type = 'sine'; main.frequency.setValueAtTime(freq, now);
+  if (withGlide) main.frequency.exponentialRampToValueAtTime(freq * 1.007, now + 0.12);
+  bell.type = 'triangle'; bell.frequency.setValueAtTime(freq * 2.0, now);
+  shimmer.type = 'sine'; shimmer.frequency.setValueAtTime(withGlide ? freq * 3.0 : freq * 2.756, now);
+
+  const bellG = ac.createGain(); bellG.gain.setValueAtTime(withGlide ? 0.16 : 0.28, now); bellG.gain.exponentialRampToValueAtTime(0.001, now + Math.min(1.4, decaySec * 0.6));
+  const shimG = ac.createGain(); shimG.gain.setValueAtTime(withGlide ? 0.05 : 0.14, now); shimG.gain.exponentialRampToValueAtTime(0.001, now + Math.min(0.8, decaySec * 0.35));
+  filter.type = 'lowpass'; filter.frequency.setValueAtTime(freq * 5.0, now); filter.frequency.exponentialRampToValueAtTime(freq * 1.6, now + decaySec);
+  env.gain.setValueAtTime(0.0001, now); env.gain.linearRampToValueAtTime(level, now + 0.012); env.gain.exponentialRampToValueAtTime(0.0001, now + decaySec);
+
+  main.connect(filter); bell.connect(bellG); bellG.connect(filter); shimmer.connect(shimG); shimG.connect(filter);
+  filter.connect(env); env.connect(ac.destination);
+  main.start(now); bell.start(now); shimmer.start(now);
+  main.stop(now + decaySec + 0.05); bell.stop(now + decaySec + 0.05); shimmer.stop(now + decaySec + 0.05);
+}
+
+function stepAudio(dt, windVal) {
+  if (!ac || !soundOn) return;
+  if (ac.state === 'suspended') ac.resume();
+  const now = ac.currentTime;
+  const w = Math.max(0.1, Math.min(2.4, windVal));
+  const wn = Math.min(1.0, w / 2.4);
+  const slowFactor = Math.max(0.0, Math.min(1.0, (1.35 - w) / 1.25));
+  windBiquad.frequency.setTargetAtTime(200 + wn * 640, now, 0.14);
+  windGain.gain.setTargetAtTime(0.015 + wn * 0.16, now, 0.14);
+  waterGain.gain.setTargetAtTime(0.03 + wn * 0.05, now, 0.16);
+
+  const track = MUSIC_BOX_TRACKS[currentTrackIdx];
+  if (track.notes.length > 0) {
+    melodyTimer -= dt;
+    if (melodyTimer <= 0) {
+      const note = track.notes[melodyIdx % track.notes.length];
+      melodyIdx++;
+      if (note.f > 0) {
+        // Crisp music-box decay proportional to note duration so notes never smear or overlap
+        const decay = Math.min(1.85, Math.max(0.55, note.d * 2.1));
+        strikeChime(note.f, 0.072, decay, true);
+      }
+      melodyTimer = note.d;
+    }
+  } else if (wn > 0.15) {
+    // Wind Chimes Only mode: pure breeze-driven chimes without melody clash
+    gustChimeTimer -= dt * (0.45 + wn * 3.2);
+    if (gustChimeTimer <= 0) {
+      const freq = WIND_CHIME_SCALE[Math.floor(Math.random() * WIND_CHIME_SCALE.length)];
+      strikeChime(freq, 0.025 + wn * 0.09, 1.6 + wn * 0.9, false);
+      gustChimeTimer = Math.max(0.22, (1.45 - wn * 0.95) * (0.65 + Math.random() * 0.7));
+    }
+  }
+}
+
+/* ============================================================ CAMERA & UI WIRING */
+let mode = 'cine', cineT = 0;
+// Guided Cinema-Drone Tour: synchronized flight spline + gimbal target spline
+const camPath = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(  6,  3.2,  36), // 1. Low skim over ripples & lotus pads
+  new THREE.Vector3(-18,  6.5,  26), // 2. Approach pavilion terrace & lanterns
+  new THREE.Vector3(-24, 15.5,  -4), // 3. Close flyby past upturned eaves
+  new THREE.Vector3(-10, 11.0, -24), // 4. Swoop over cove toward bridge
+  new THREE.Vector3( 18,  9.5, -14), // 5. Low pass over Seventeen-Arch Bridge
+  new THREE.Vector3( 48,  6.8,  10), // 6. Bank around eastern bridgehead
+  new THREE.Vector3( 38,  4.4,  44), // 7. Low willow & butterfly bank glide
+  new THREE.Vector3(  8, 14.0,  64), // 8. Pull back over green grass shore
+  new THREE.Vector3(-58, 66.0,  58), // 9. High-altitude 220ft panorama
+  new THREE.Vector3( 42, 48.0,  48)  // 10. Sweeping descent back to lake
+], true, 'catmullrom', 0.45);
+
+const lookPath = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-36,  7.0,   8), // Focus on pavilion from lake
+  new THREE.Vector3(-38, 12.5,   8), // Tilt up to pavilion eaves
+  new THREE.Vector3(  8,  7.5,  -8), // Pan across cove to bridge
+  new THREE.Vector3( 22,  6.5,  -6), // Track along bridge arches
+  new THREE.Vector3( 46,  4.5,   8), // Look ahead down bridge
+  new THREE.Vector3( 26,  3.5,  38), // Pan into willow shore & butterflies
+  new THREE.Vector3(-14,  6.0,  22), // Look back across lotus & pavilion
+  new THREE.Vector3(-38, 14.0,   8), // Frame pavilion & Kunming Lake
+  new THREE.Vector3(-25, 22.0, -60), // Wide vista + Longevity Hill & sky
+  new THREE.Vector3(-20,  6.0,  12)  // Dive focus back to lake surface
+], true, 'catmullrom', 0.45);
+
+const pavTop = new THREE.Vector3(-38, 14, 8), bridgeMid = new THREE.Vector3(16, 6, -8);
+
+const btnC = document.getElementById('btnCine'), btnF = document.getElementById('btnFree');
+const btnConst = document.getElementById('btnConst'), btnSound = document.getElementById('btnSound');
+const btn400 = document.getElementById('btn400ft'), btnSky = document.getElementById('btnLookSky');
+
+let droneYaw = 0, dronePitch = 0, isDragging = false, lastX = 0, lastY = 0;
+function syncDroneAnglesFromCamera() {
+  const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+  droneYaw = e.y;
+  dronePitch = Math.max(-1.48, Math.min(1.48, e.x));
+}
+function applyDroneLook() {
+  camera.quaternion.setFromEuler(new THREE.Euler(dronePitch, droneYaw, 0, 'YXZ'));
+}
+
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (mode !== 'free' || e.button !== 0) return;
+  isDragging = true; lastX = e.clientX; lastY = e.clientY;
+});
+addEventListener('pointerup', () => { isDragging = false; });
+addEventListener('pointermove', e => {
+  if (!isDragging || mode !== 'free') return;
+  const dx = e.clientX - lastX, dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  droneYaw -= dx * 0.0038;
+  dronePitch = Math.max(-1.48, Math.min(1.48, dronePitch - dy * 0.0038));
+  applyDroneLook();
+});
+renderer.domElement.addEventListener('wheel', e => {
+  if (mode !== 'free') return;
+  e.preventDefault();
+  camera.position.y = Math.max(1.2, Math.min(MAX_ALT_METERS, camera.position.y - e.deltaY * 0.04));
+}, { passive: false });
+
+const uiEl = document.getElementById('ui');
+const btnMin = document.getElementById('btnMin');
+function toggleHud() {
+  const min = uiEl.classList.toggle('minimized');
+  btnMin.textContent = min ? '+' : '–';
+}
+btnMin.onclick = toggleHud;
+addEventListener('keydown', e => {
+  if (e.code === 'KeyH' && document.activeElement.tagName !== 'INPUT') toggleHud();
+});
+
+btnC.onclick = () => { mode = 'cine'; controls.enabled = false; btnC.classList.add('on'); btnF.classList.remove('on'); };
+btnF.onclick = () => {
+  mode = 'free'; controls.enabled = false;
+  camera.position.y = Math.max(1.5, Math.min(MAX_ALT_METERS, camera.position.y));
+  syncDroneAnglesFromCamera();
+  btnF.classList.add('on'); btnC.classList.remove('on');
+};
+btnConst.onclick = () => {
+  showConstellations = !showConstellations;
+  btnConst.classList.toggle('on', showConstellations);
+  updateEnvironment();
+};
+const btnFigs = document.getElementById('btnFigs');
+btnFigs.onclick = () => {
+  showFigures = !showFigures;
+  btnFigs.classList.toggle('on', showFigures);
+  updateEnvironment();
+};
+const btnGrid = document.getElementById('btnGrid');
+btnGrid.onclick = () => {
+  showGrid = !showGrid;
+  btnGrid.classList.toggle('on', showGrid);
+  updateEnvironment();
+};
+
+// Click-to-pin celestial body (ignores drags)
+let downX = 0, downY = 0;
+renderer.domElement.addEventListener('pointerdown', e => { downX = e.clientX; downY = e.clientY; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
+  let best = null, bestDist = 30;
+  const proj = new THREE.Vector3();
+  for (let i = 0; i < hoverTargets.length; i++) {
+    proj.copy(hoverTargets[i].worldPos).project(camera);
+    if (proj.z > 1.0) continue;
+    const sx = (proj.x * 0.5 + 0.5) * innerWidth;
+    const sy = (-proj.y * 0.5 + 0.5) * innerHeight;
+    const d = Math.hypot(sx - e.clientX, sy - e.clientY);
+    if (d < bestDist) { bestDist = d; best = hoverTargets[i]; }
+  }
+  pinnedBodyName = best ? best.name : null;
+});
+btnSound.onclick = () => {
+  initAudio();
+  soundOn = !soundOn;
+  btnSound.textContent = soundOn ? 'Sound: ON' : 'Sound: OFF';
+  btnSound.classList.toggle('on', soundOn);
+  if (soundOn && ac && ac.state === 'suspended') ac.resume();
+};
+const btnTrack = document.getElementById('btnTrack');
+const vTrack = document.getElementById('vTrack');
+btnTrack.onclick = () => {
+  currentTrackIdx = (currentTrackIdx + 1) % MUSIC_BOX_TRACKS.length;
+  melodyIdx = 0;
+  melodyTimer = 0.08;
+  vTrack.textContent = MUSIC_BOX_TRACKS[currentTrackIdx].name;
+};
+btn400.onclick = () => {
+  mode = 'free'; controls.enabled = false;
+  btnF.classList.add('on'); btnC.classList.remove('on');
+  camera.position.set(0, MAX_ALT_METERS, 65);
+  droneYaw = 0; dronePitch = -0.35;
+  applyDroneLook();
+};
+btnSky.onclick = () => {
+  mode = 'free'; controls.enabled = false;
+  btnF.classList.add('on'); btnC.classList.remove('on');
+  // Keep exact current altitude (never climb higher), just pitch cleanly up to the stars
+  dronePitch = 1.05;
+  applyDroneLook();
+};
+
+const sDate = document.getElementById('sDate'), sTime = document.getElementById('sTime');
+sDate.onchange = () => updateEnvironment();
+sTime.oninput = e => { simMinutes = parseFloat(e.target.value); updateEnvironment(); };
+
+document.querySelectorAll('#warpBtns button').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('#warpBtns button').forEach(b => b.classList.remove('on'));
+    btn.classList.add('on');
+    timeWarp = parseFloat(btn.dataset.w);
+    document.getElementById('vWarp').textContent = btn.textContent;
+  };
+});
+
+document.getElementById('sWind').oninput = e => {
+  uWind.value = parseFloat(e.target.value);
+  document.getElementById('vWind').textContent = uWind.value.toFixed(1);
+};
+document.getElementById('sWDir').oninput = e => {
+  const deg = parseFloat(e.target.value), rad = deg * DEG;
+  uWindDir.value.set(-Math.sin(rad), Math.cos(rad)).normalize();
+  document.getElementById('vWDir').textContent = `${compassLabel(rad)} (${deg}°)`;
+};
+document.getElementById('sMist').oninput = e => {
+  mistSlider = parseFloat(e.target.value);
+  document.getElementById('vMist').textContent = mistSlider.toFixed(2);
+  updateEnvironment();
+};
+document.getElementById('sBfly').oninput = e => {
+  bflyLimit = parseInt(e.target.value, 10);
+  document.getElementById('vBfly').textContent = bflyLimit;
+};
+
+updateEnvironment();
+
+const clock = new THREE.Clock();
+const _look = new THREE.Vector3();
+
+function advanceCalendar(dtSec) {
+  if (timeWarp <= 0) return;
+  simMinutes += (dtSec * timeWarp) / 60.0;
+  if (simMinutes >= 1440) {
+    simMinutes -= 1440;
+    const d = new Date((sDate.value || '2026-12-04') + 'T12:00:00Z');
+    d.setUTCDate(d.getUTCDate() + 1);
+    if (d.getUTCFullYear() > 2030) d.setUTCFullYear(2026, 0, 1);
+    sDate.value = d.toISOString().slice(0, 10);
+  }
+  sTime.value = Math.floor(simMinutes);
+  updateEnvironment();
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+  uTime.value = t;
+
+  advanceCalendar(dt);
+  stepAudio(dt, uWind.value);
+
+  lanternGroups.forEach((g, i) => {
+    g.rotation.z = Math.sin(t * 0.9 + i * 1.7) * 0.09 * (0.3 + uWind.value * 0.55);
+    g.rotation.x = Math.cos(t * 0.7 + i * 2.3) * 0.06 * (0.3 + uWind.value * 0.55);
+  });
+
+  const windPushX = uWindDir.value.x * uWind.value * 0.35;
+  const windPushZ = uWindDir.value.y * uWind.value * 0.35;
+  for (let i = 0; i < MAX_BFLY; i++) {
+    const b = butterflies[i];
+    b.grp.visible = i < bflyLimit;
+    if (!b.grp.visible) continue;
+    const a = t * b.spd + b.ph;
+    const nx = b.cx + Math.cos(a) * b.rx + Math.sin(a * 2.1) * 1.1 + windPushX;
+    const nz = b.cz + Math.sin(a * 0.85) * b.rz + Math.cos(a * 1.7) * 1.1 + windPushZ;
+    const ny = b.cy + Math.sin(t * 2.2 + b.ph * 1.7) * 0.55;
+    const dx = nx - b.grp.position.x, dz = nz - b.grp.position.z;
+    b.grp.position.set(nx, ny, nz);
+    b.grp.rotation.y = Math.atan2(dx, dz);
+    const flap = Math.sin(t * b.flapSpd + b.ph) * 0.95;
+    b.wingL.rotation.z = flap;
+    b.wingR.rotation.z = -flap;
+  }
+
+  dust.rotation.y = t * 0.006;
+
+  // Drift cherry blossom petals with the wind
+  const ppArr = petals.geometry.attributes.position.array;
+  const wSpdP = 1.6 + uWind.value * 3.8;
+  for (let i = 0; i < ppArr.length; i += 3) {
+    ppArr[i]     += (uWindDir.value.x * wSpdP + Math.sin(t * 1.4 + i) * 0.4) * dt;
+    ppArr[i + 1] -= (0.45 + 0.25 * Math.sin(t + i)) * dt;
+    ppArr[i + 2] += (uWindDir.value.y * wSpdP + Math.cos(t * 1.1 + i) * 0.4) * dt;
+    if (ppArr[i + 1] < 0.4) {
+      ppArr[i]     = -110 + ((i * 37) % 220);
+      ppArr[i + 1] = 8.0 + ((i * 13) % 8);
+      ppArr[i + 2] = -30 + ((i * 53) % 120);
+    }
+  }
+  petals.geometry.attributes.position.needsUpdate = true;
+
+  // Gentle bobbing for the traditional lake boats
+  lakeBoats.forEach(b => {
+    b.g.position.y = 0.22 + Math.sin(t * 1.4 + b.ph) * 0.14 * Math.min(1.6, uWind.value);
+    b.g.rotation.z = Math.sin(t * 1.1 + b.ph) * 0.045 * Math.min(1.8, uWind.value);
+    b.g.rotation.x = Math.cos(t * 0.9 + b.ph) * 0.03 * Math.min(1.8, uWind.value);
+  });
+
+  if (mode === 'cine') {
+    cineT = (cineT + dt * 0.0105) % 1;
+    const pos = camPath.getPointAt(cineT);
+    const tgt = lookPath.getPointAt(cineT);
+    // Subtle organic hover & banking on turns
+    camera.position.set(pos.x, pos.y + Math.sin(t * 0.55) * 0.25, pos.z);
+    _look.lerp(tgt, Math.min(1, dt * 3.5));
+    camera.lookAt(_look);
+  } else {
+    // True drone movement: WASD moves horizontally on XZ plane, E/Q changes altitude (strictly <= 400ft)
+    const fwdXZ = new THREE.Vector3(-Math.sin(droneYaw), 0, -Math.cos(droneYaw));
+    const rightXZ = new THREE.Vector3(Math.cos(droneYaw), 0, -Math.sin(droneYaw));
+    const move = new THREE.Vector3();
+    if (keys['KeyW'] || keys['ArrowUp'])    move.add(fwdXZ);
+    if (keys['KeyS'] || keys['ArrowDown'])  move.sub(fwdXZ);
+    if (keys['KeyD'] || keys['ArrowRight']) move.add(rightXZ);
+    if (keys['KeyA'] || keys['ArrowLeft'])  move.sub(rightXZ);
+    if (move.lengthSq() > 0) camera.position.addScaledVector(move.normalize(), 42 * dt);
+    if (keys['KeyE'] || keys['Space'])      camera.position.y += 28 * dt;
+    if (keys['KeyQ'] || keys['ShiftLeft'])  camera.position.y -= 28 * dt;
+    camera.position.y = Math.max(1.2, Math.min(MAX_ALT_METERS, camera.position.y));
+    applyDroneLook();
+  }
+
+  const altEl = document.getElementById('vAlt');
+  if (altEl) altEl.textContent = `${Math.round(Math.max(0, camera.position.y) * 3.28084)} ft`;
+
+  // Interactive hover tooltip for planets, bright stars, and local clusters
+  if (hoverTargets.length && mouseX > 0 && mouseY > 0) {
+    let best = null, bestDist = 26;
+    const proj = new THREE.Vector3();
+    for (let i = 0; i < hoverTargets.length; i++) {
+      proj.copy(hoverTargets[i].worldPos).project(camera);
+      if (proj.z > 1.0) continue;
+      const sx = (proj.x * 0.5 + 0.5) * innerWidth;
+      const sy = (-proj.y * 0.5 + 0.5) * innerHeight;
+      const d = Math.hypot(sx - mouseX, sy - mouseY);
+      if (d < bestDist) { bestDist = d; best = hoverTargets[i]; }
+    }
+    if (best) {
+      skyTip.style.display = 'block';
+      skyTip.style.left = Math.min(innerWidth - 265, mouseX + 16) + 'px';
+      skyTip.style.top = Math.min(innerHeight - 130, mouseY + 16) + 'px';
+      skyTip.innerHTML =
+        `<div class="t-title">${best.name}</div>` +
+        `<div class="t-sub">${best.type} · ${best.constel}</div>` +
+        `<div class="t-meta">Magnitude: ${best.mag} &nbsp;|&nbsp; Distance: ${best.dist}</div>` +
+        `<div class="t-desc">${best.desc}</div>`;
+    } else {
+      skyTip.style.display = 'none';
+    }
+  } else {
+    skyTip.style.display = 'none';
+  }
+
+  // Render pinned callout bubble with SVG leader line offset away from target
+  const pinned = pinnedBodyName ? hoverTargets.find(t => t.name === pinnedBodyName) : null;
+  if (pinned) {
+    const pProj = pinned.worldPos.clone().project(camera);
+    if (pProj.z <= 1.0) {
+      const tx = (pProj.x * 0.5 + 0.5) * innerWidth;
+      const ty = (-pProj.y * 0.5 + 0.5) * innerHeight;
+      const offX = tx > innerWidth * 0.55 ? -295 : 75;
+      const offY = ty > innerHeight * 0.55 ? -135 : 48;
+      const bx = Math.max(16, Math.min(innerWidth - 266, tx + offX));
+      const by = Math.max(16, Math.min(innerHeight - 145, ty + offY));
+      const anchorX = tx > bx + 120 ? bx + 240 : bx;
+      const anchorY = by + 26;
+
+      pinSvg.innerHTML =
+        `<circle cx="${tx}" cy="${ty}" r="11" fill="none" stroke="#ffd9a0" stroke-width="1.6" stroke-dasharray="4 3"/>` +
+        `<circle cx="${tx}" cy="${ty}" r="3" fill="#ffd9a0"/>` +
+        `<polyline points="${tx},${ty} ${(tx+anchorX)/2},${anchorY} ${anchorX},${anchorY}" fill="none" stroke="#ffd9a0" stroke-width="1.4" opacity="0.88"/>`;
+
+      if (pinBubble.dataset.name !== pinned.name) {
+        pinBubble.dataset.name = pinned.name;
+        pinBubble.innerHTML =
+          `<div class="p-head"><span class="p-title">${pinned.name}</span><button class="p-close" id="btnUnpin">×</button></div>` +
+          `<div class="p-sub">${pinned.type} · ${pinned.constel}</div>` +
+          `<div class="p-meta">Magnitude: ${pinned.mag} &nbsp;|&nbsp; Distance: ${pinned.dist}</div>` +
+          `<div class="p-desc">${pinned.desc}</div>`;
+        document.getElementById('btnUnpin').onclick = () => { pinnedBodyName = null; };
+      }
+      pinBubble.style.display = 'block';
+      pinBubble.style.left = bx + 'px';
+      pinBubble.style.top = by + 'px';
+      if (skyTip.style.display === 'block' && skyTip.innerHTML.includes(pinned.name)) {
+        skyTip.style.display = 'none';
+      }
+    } else {
+      pinSvg.innerHTML = '';
+      pinBubble.style.display = 'none';
+    }
+  } else {
+    pinSvg.innerHTML = '';
+    pinBubble.style.display = 'none';
+    pinBubble.dataset.name = '';
+  }
+
+  composer.render();
+}
+animate();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
