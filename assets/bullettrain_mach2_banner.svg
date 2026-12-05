@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#050b18"/>
+      <stop offset="55%" stop-color="#0d1e3a"/>
+      <stop offset="100%" stop-color="#1b395c"/>
+    </linearGradient>
+    <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0d2a47"/>
+      <stop offset="100%" stop-color="#061322"/>
+    </linearGradient>
+    <linearGradient id="trainBody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f0f5fa"/>
+      <stop offset="60%" stop-color="#c6d2e0"/>
+      <stop offset="100%" stop-color="#8b9bb0"/>
+    </linearGradient>
+    <linearGradient id="headGlow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#fff4cc" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#fff4cc" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="smoke" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#dcecff" stop-opacity="0.55"/>
+      <stop offset="55%" stop-color="#9ec5eb" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#9ec5eb" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="3" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <style>
+      .train-run { animation: streak 4.5s linear infinite; }
+      .shock1 { animation: ring 4.5s ease-out infinite; transform-origin: 0px 0px; }
+      .shock2 { animation: ring 4.5s ease-out 0.18s infinite; transform-origin: 0px 0px; }
+      .cloud-a { animation: driftA 22s linear infinite; }
+      .cloud-b { animation: driftB 30s linear infinite; }
+      .shimmer { animation: wave 3.2s ease-in-out infinite alternate; }
+      .pulse { animation: hudPulse 2.4s ease-in-out infinite; }
+      @keyframes streak {
+        0%   { transform: translateX(-420px); }
+        100% { transform: translateX(1320px); }
+      }
+      @keyframes ring {
+        0%   { opacity: 0.9; transform: scale(0.35, 0.7); }
+        40%  { opacity: 0.45; transform: scale(1.6, 1.5); }
+        100% { opacity: 0; transform: scale(2.8, 2.2); }
+      }
+      @keyframes driftA {
+        0%   { transform: translateX(-60px); }
+        100% { transform: translateX(140px); }
+      }
+      @keyframes driftB {
+        0%   { transform: translateX(80px); }
+        100% { transform: translateX(-120px); }
+      }
+      @keyframes wave {
+        0%   { opacity: 0.25; transform: translateX(-12px); }
+        100% { opacity: 0.7; transform: translateX(12px); }
+      }
+      @keyframes hudPulse {
+        0%,100% { opacity: 0.75; }
+        50%     { opacity: 1; }
+      }
+    </style>
+  </defs>
+
+  <!-- Sky -->
+  <rect width="1200" height="320" fill="url(#sky)"/>
+
+  <!-- Stars -->
+  <g fill="#dbeeff" opacity="0.7">
+    <circle cx="90" cy="38" r="1.2"/><circle cx="210" cy="24" r="1.5"/><circle cx="340" cy="52" r="1"/>
+    <circle cx="490" cy="30" r="1.4"/><circle cx="670" cy="44" r="1.1"/><circle cx="820" cy="22" r="1.6"/>
+    <circle cx="960" cy="48" r="1.2"/><circle cx="1110" cy="32" r="1.4"/><circle cx="1040" cy="68" r="1"/>
+  </g>
+
+  <!-- Distant Alpine Peaks -->
+  <polygon points="0,240 130,110 260,210 390,95 540,215 690,82 850,205 1010,105 1140,175 1200,130 1200,320 0,320" fill="#10223b"/>
+  <!-- Snow Caps -->
+  <polygon points="130,110 100,145 130,138 158,148" fill="#c7dcf2" opacity="0.55"/>
+  <polygon points="390,95 358,132 392,122 424,136" fill="#d8e9fa" opacity="0.6"/>
+  <polygon points="690,82 652,126 692,115 730,130" fill="#e2f0ff" opacity="0.65"/>
+  <polygon points="1010,105 978,142 1012,132 1044,144" fill="#cfe2f5" opacity="0.55"/>
+
+  <!-- Foreground Dark Ridge -->
+  <polygon points="0,260 190,175 360,245 580,170 790,250 990,180 1200,235 1200,320 0,320" fill="#091526"/>
+
+  <!-- Alpine Lake + Shimmer -->
+  <rect x="0" y="258" width="1200" height="62" fill="url(#lake)"/>
+  <g class="shimmer" stroke="#66b8ff" stroke-width="1.4" stroke-linecap="round">
+    <line x1="140" y1="274" x2="260" y2="274"/><line x1="420" y1="286" x2="570" y2="286"/>
+    <line x1="740" y1="276" x2="910" y2="276"/><line x1="960" y1="294" x2="1100" y2="294"/>
+  </g>
+
+  <!-- Smoky Mist Clouds (No Marshmallows) -->
+  <g class="cloud-a">
+    <ellipse cx="260" cy="140" rx="135" ry="34" fill="url(#smoke)"/>
+    <ellipse cx="320" cy="150" rx="100" ry="26" fill="url(#smoke)"/>
+    <ellipse cx="880" cy="130" rx="150" ry="36" fill="url(#smoke)"/>
+  </g>
+  <g class="cloud-b">
+    <ellipse cx="560" cy="160" rx="145" ry="30" fill="url(#smoke)"/>
+    <ellipse cx="640" cy="168" rx="110" ry="24" fill="url(#smoke)"/>
+  </g>
+
+  <!-- Elevated Viaduct Piers & Textured Deck -->
+  <g fill="#2b3748">
+    <rect x="110" y="218" width="14" height="102"/><rect x="310" y="218" width="14" height="102"/>
+    <rect x="510" y="218" width="14" height="102"/><rect x="710" y="218" width="14" height="102"/>
+    <rect x="910" y="218" width="14" height="102"/><rect x="1110" y="218" width="14" height="102"/>
+  </g>
+  <rect x="0" y="208" width="1200" height="12" fill="#465366"/>
+  <rect x="0" y="206" width="1200" height="2.2" fill="#5cc8ff" opacity="0.85" filter="url(#glow)"/>
+  <rect x="0" y="204" width="1200" height="2" fill="#b8c9dc"/>
+
+  <!-- Mach 2.0 Shinkansen + Crushed-Air Vapor Cushion + Shockwave Rings -->
+  <g class="train-run">
+    <!-- Headlight Volumetric Beam -->
+    <polygon points="318,197 460,182 460,210" fill="url(#headGlow)"/>
+
+    <!-- Prandtl-Glauert Vapor Cushion Envelope -->
+    <ellipse cx="308" cy="195" rx="34" ry="24" fill="url(#smoke)"/>
+    <ellipse cx="270" cy="192" rx="54" ry="20" fill="url(#smoke)"/>
+    <ellipse cx="215" cy="194" rx="68" ry="18" fill="url(#smoke)"/>
+
+    <!-- Expanding Shockwave Rings -->
+    <g transform="translate(302,196)">
+      <ellipse class="shock1" cx="0" cy="0" rx="12" ry="28" fill="none" stroke="#9fd8ff" stroke-width="2" filter="url(#glow)"/>
+      <ellipse class="shock2" cx="-18" cy="0" rx="14" ry="32" fill="none" stroke="#dcefff" stroke-width="1.4"/>
+    </g>
+
+    <!-- 4 Articulated Shinkansen Cars -->
+    <g>
+      <rect x="0" y="188" width="76" height="16" rx="2" fill="url(#trainBody)"/>
+      <rect x="80" y="188" width="76" height="16" rx="2" fill="url(#trainBody)"/>
+      <rect x="160" y="188" width="76" height="16" rx="2" fill="url(#trainBody)"/>
+      <!-- Lead Nose Car -->
+      <path d="M240,188 L296,188 Q318,191 324,202 L324,204 L240,204 Z" fill="url(#trainBody)"/>
+      <!-- Cobalt Livery Stripe -->
+      <rect x="0" y="198" width="318" height="3.2" fill="#1748b0"/>
+      <!-- Glowing Cabin Windows -->
+      <g fill="#7fd6ff" filter="url(#glow)">
+        <rect x="6" y="191" width="64" height="3.2" rx="1"/>
+        <rect x="86" y="191" width="64" height="3.2" rx="1"/>
+        <rect x="166" y="191" width="64" height="3.2" rx="1"/>
+        <rect x="246" y="191" width="44" height="3.2" rx="1"/>
+      </g>
+      <!-- Tail Light -->
+      <circle cx="1" cy="197" r="2.2" fill="#ff3b3b" filter="url(#glow)"/>
+    </g>
+  </g>
+
+  <!-- Telemetry Overlay Header -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+    <rect x="24" y="20" width="465" height="68" rx="8" fill="#06101f" fill-opacity="0.72" stroke="#38bdf8" stroke-opacity="0.45"/>
+    <text x="40" y="47" fill="#f0f6fc" font-size="18" font-weight="700" letter-spacing="1.2">PROMETHEUS // MACH 2.0 SHINKANSEN</text>
+    <text x="40" y="70" fill="#7dd3fc" font-size="12" letter-spacing="0.6">RTX 3070 8GB • QWEN4-35B SCAFFOLDING + HUMAN-IN-THE-LOOP WEBGL</text>
+
+    <g class="pulse">
+      <rect x="935" y="20" width="240" height="36" rx="6" fill="#06101f" fill-opacity="0.72" stroke="#ffd479" stroke-opacity="0.5"/>
+      <text x="952" y="43" fill="#ffd479" font-size="13" font-weight="700">M 2.00  |  2,470 KM/H  |  343 m/s</text>
+    </g>
+  </g>
+</svg>
