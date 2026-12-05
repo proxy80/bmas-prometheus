@@ -2,7 +2,7 @@
 set -e
 
 STAGE_DIR="/tmp/bmas_engines_stage_$(date +%s)"
-OUT_TAR="dist/bmas-prometheus-v1.2.0-cuda-engines-x86_64.tar.gz"
+OUT_TAR="dist/bmas-prometheus-v1.3.0-cuda-engines-x86_64.tar.gz"
 
 mkdir -p "$STAGE_DIR/bin" "$STAGE_DIR/lib" dist
 
