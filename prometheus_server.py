@@ -260,6 +260,8 @@ def _kv_engine_args(model_file=None):
         args.extend(["--rope-scaling", "yarn", "--rope-scale", str(max(2, ctx // 262144))])
     if kvq in ("q8_0", "q4_0"):
         args.extend(["-ctk", kvq, "-ctv", kvq])
+    elif "qwen4" in str(model_file).lower():
+        args.extend(["-ctk", "q8_0", "-ctv", "q8_0"])
     try:
         tst = _bmas_load_threads_state()
         if tst.get("enabled"):
@@ -577,7 +579,7 @@ def launch_engine():
     if not meta.get("ready_for_coli", True) and not _glob.glob(os.path.join(target_path, "*.gguf")):
         return jsonify({"error": f"Cannot boot {model_name} in Colibrì: {meta.get('hint')}"}), 400
 
-    ggufs_in_ram = sorted(_glob.glob(os.path.join(target_path, "*.gguf")))
+    ggufs_in_ram = sorted(f for f in _glob.glob(os.path.join(target_path, "*.gguf")) if "mmproj" not in os.path.basename(f).lower())
     if ggufs_in_ram:
         llama_bin = _find_prism_llama_server() if _is_ptq1_dir(target_path if "target_path" in locals() else model_dir) else _find_llama_server()
         if not llama_bin:
@@ -715,15 +717,55 @@ def _is_ptq1_dir(model_dir):
     return any("ptq1_0" in os.path.basename(f).lower() for f in _glob.glob(os.path.join(model_dir, "*.gguf")))
 
 def _auto_ngl_args(model_file):
-    """Return ['-ngl', '99'] if model fits in free GPU VRAM with KV headroom; otherwise hybrid GPU+RAM."""
+    """Return GPU offload & architecture-specific flags (including Auto-Qwen4 Engram + MTP)."""
+    is_qwen4 = "qwen4" in str(model_file).lower()
     try:
         free_mib = _get_free_vram_mib()
         model_mib = os.path.getsize(model_file) / (1024 * 1024)
-        if free_mib > 0 and (model_mib + 512 < free_mib):
-            return ["-ngl", "99"]
+    except Exception:
+        free_mib, model_mib = 0, 0
+
+    mmproj_args = []
+    try:
+        _mdir = os.path.dirname(os.path.abspath(str(model_file)))
+        _mmprojs = sorted(_glob.glob(os.path.join(_mdir, "*mmproj*.gguf")))
+        if _mmprojs:
+            mmproj_args = ["--mmproj", _mmprojs[0]]
     except Exception:
         pass
-    return []
+
+    if is_qwen4:
+        args = [
+            "--load-mode", "mmap",
+            "--lazy-mode", "on",
+            "--jinja",
+            "-ngl", "99",
+            "--spec-type", "draft-mtp",
+            "--spec-draft-n-max", "1",
+            "--temp", "1.0",
+            "--top-p", "0.95",
+            "--top-k", "20",
+            "--min-p", "0.0",
+        ]
+        # Lazy-load Engram from NVMe; offload routed MoE experts to RAM if GPU VRAM < model + headroom
+        if free_mib > 0 and (model_mib + 4096 < free_mib):
+            args.extend(["-ot", "per_layer_token_embd=CPU"])
+        else:
+            args.extend(["-ot", "per_layer_token_embd=CPU,.ffn_.*_exps.=CPU"])
+        return args + mmproj_args
+
+    if free_mib > 0 and (model_mib + 512 < free_mib):
+        return ["-ngl", "99"] + mmproj_args
+    return mmproj_args
+
+def _llama_server_build_num(bin_path):
+    """Parse build number from llama-server --version (returns int or 0)."""
+    try:
+        out = subprocess.check_output([bin_path, "--version"], stderr=subprocess.STDOUT, timeout=5).decode("utf-8", errors="ignore")
+        m = re.search(r"(?:build\s+|version:\s*b?)(\d{4,6})", out, re.I)
+        return int(m.group(1)) if m else 0
+    except Exception:
+        return 0
 
 def _find_llama_server():
     candidates = [
@@ -849,8 +891,9 @@ def api_model_autofix():
     if fix_type == "install_llama_cpp":
         if _AUTOFIX_STATE["running"]:
             return jsonify({"ok": True, "status": "running", "message": "llama-server build is already in progress."})
-        if _find_llama_server():
-            return jsonify({"ok": True, "status": "done", "message": "llama-server is already installed."})
+        _existing_bin = _find_llama_server()
+        if _existing_bin and _llama_server_build_num(_existing_bin) >= 12973 and not data.get("force_upgrade"):
+            return jsonify({"ok": True, "status": "done", "message": "llama-server is already up to date (b12973+)."})
 
         base_dir = os.path.dirname(os.path.abspath(__file__))
         bin_dir = os.path.join(base_dir, "bin")
@@ -1017,7 +1060,7 @@ def api_launch_gguf():
     llama_bin = _find_prism_llama_server() if _is_ptq1_dir(target_path if "target_path" in locals() else model_dir) else _find_llama_server()
     if not llama_bin:
         return jsonify({"error": "llama-server not installed. Click Fix & Rescan first."}), 400
-    ggufs = sorted(_glob.glob(os.path.join(model_dir, "*.gguf")))
+    ggufs = sorted(f for f in _glob.glob(os.path.join(model_dir, "*.gguf")) if "mmproj" not in os.path.basename(f).lower())
     if not ggufs:
         return jsonify({"error": f"No .gguf file found in {model_dir}"}), 400
     model_file = ggufs[0]
