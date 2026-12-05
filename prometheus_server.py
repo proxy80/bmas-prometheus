@@ -25,6 +25,51 @@ from prometheus_pkg.prometheus_core import (
 )
 
 app = Flask(__name__, static_folder=".", static_url_path="")
+from gpu_workers import gpu_bp
+app.register_blueprint(gpu_bp)
+
+def _bmas_partition_spawn(cmd, **kwargs):
+    """Wrap subprocess.Popen to pin CUDA_VISIBLE_DEVICES, partition port, split-mode, and Prism binary."""
+    env = dict(kwargs.pop("env", None) or os.environ)
+    cmd = list(cmd)
+    try:
+        data = request.get_json(silent=True) or {}
+    except RuntimeError:
+        data = {}
+
+    gpu_ids = str(data.get("cuda_visible_devices") or data.get("gpu_ids") or "").strip()
+    if gpu_ids:
+        env["CUDA_VISIBLE_DEVICES"] = gpu_ids
+
+    req_port = data.get("port")
+    if req_port and "--port" in cmd:
+        idx = cmd.index("--port")
+        if idx + 1 < len(cmd):
+            cmd[idx + 1] = str(req_port)
+
+    engine = str(data.get("engine") or "").strip()
+    if engine.startswith("prism") and "_find_prism_llama_server" in globals():
+        prism_bin = _find_prism_llama_server()
+        if prism_bin:
+            cmd[0] = prism_bin
+
+    split_mode = str(data.get("split_mode") or "").strip()
+    if "," in gpu_ids and split_mode in ("layer", "row") and "--split-mode" not in cmd:
+        cmd.extend(["--split-mode", split_mode])
+
+    api_key = str(data.get("api_key") or "").strip()
+    if api_key and "--api-key" not in cmd:
+        cmd.extend(["--api-key", api_key])
+
+    part_name = data.get("partition_name") or f"solo-gpu-{gpu_ids or '0'}"
+    try:
+        with open("/tmp/colibri.log", "a") as _lf:
+            _lf.write(f"[BMAS-PARTITION] {part_name} | CUDA_VISIBLE_DEVICES={env.get('CUDA_VISIBLE_DEVICES', 'all')} | CMD={' '.join(['***' if i > 0 and cmd[i-1] == '--api-key' else c for i, c in enumerate(cmd)])}\n")
+    except Exception:
+        pass
+
+    return subprocess.Popen(cmd, env=env, **kwargs)
+
 
 log = logging.getLogger("werkzeug")
 log.setLevel(logging.ERROR)
@@ -211,6 +256,8 @@ def _kv_engine_args(model_file=None):
                     kvq = "q8_0"
 
     args = ["-c", str(ctx), "-np", "1", "-fa", "on"]
+    if ctx > 262144:
+        args.extend(["--rope-scaling", "yarn", "--rope-scale", str(max(2, ctx // 262144))])
     if kvq in ("q8_0", "q4_0"):
         args.extend(["-ctk", kvq, "-ctv", kvq])
     try:
@@ -321,7 +368,7 @@ def api_kv_governor():
                     pass
                 _wait_port_free(CURRENT_ENGINE_PORT, timeout_s=3.0)
             time.sleep(0.4)
-            subprocess.Popen(
+            _bmas_partition_spawn(
                 [proc["binary"], "-m", proc["model_path"], "--host", "::", "--port", str(CURRENT_ENGINE_PORT), *_auto_ngl_args(proc["model_path"]), *_kv_engine_args(proc["model_path"])],
                 stdout=open("/tmp/colibri.log", "a"),
                 stderr=subprocess.STDOUT,
@@ -535,7 +582,7 @@ def launch_engine():
         llama_bin = _find_prism_llama_server() if _is_ptq1_dir(target_path if "target_path" in locals() else model_dir) else _find_llama_server()
         if not llama_bin:
             return jsonify({"error": "llama-server not installed."}), 400
-        subprocess.Popen(
+        _bmas_partition_spawn(
             [llama_bin, "--metrics", "-m", ggufs_in_ram[0], "--host", "::", "--port", str(CURRENT_ENGINE_PORT), *_auto_ngl_args(ggufs_in_ram[0]), *_kv_engine_args(ggufs_in_ram[0])],
             stdout=open("/tmp/colibri.log", "a"),
             stderr=subprocess.STDOUT,
@@ -548,7 +595,7 @@ def launch_engine():
             _lbin = _find_prism_llama_server() if _is_ptq else _find_llama_server()
             if not _lbin:
                 return jsonify({'error': 'GGUF runtime not installed. Click Fix & Rescan first.'}), 400
-            subprocess.Popen(
+            _bmas_partition_spawn(
                 [_lbin, '-m', _ggufs_ram[0], '--host', '::', '--port', str(CURRENT_ENGINE_PORT), *_auto_ngl_args(_ggufs_ram[0]), *_kv_engine_args(_ggufs_ram[0])],
                 stdout=open('/tmp/colibri.log', 'a'),
                 stderr=subprocess.STDOUT,
@@ -579,7 +626,7 @@ def launch_direct():
         _lbin = _find_prism_llama_server() if _is_ptq else _find_llama_server()
         if not _lbin:
             return jsonify({'error': 'GGUF runtime not installed. Click Fix & Rescan first.'}), 400
-        subprocess.Popen(
+        _bmas_partition_spawn(
             [_lbin, '-m', _ggufs_ram[0], '--host', '::', '--port', str(CURRENT_ENGINE_PORT), *_auto_ngl_args(_ggufs_ram[0]), *_kv_engine_args(_ggufs_ram[0])],
             stdout=open('/tmp/colibri.log', 'a'),
             stderr=subprocess.STDOUT,
@@ -975,7 +1022,7 @@ def api_launch_gguf():
         return jsonify({"error": f"No .gguf file found in {model_dir}"}), 400
     model_file = ggufs[0]
     port = str(CURRENT_ENGINE_PORT)
-    subprocess.Popen(
+    _bmas_partition_spawn(
         [llama_bin, "--metrics", "-m", model_file, "--host", "::", "--port", port, *_auto_ngl_args(model_file), *_kv_engine_args(model_file)],
         stdout=open("/tmp/colibri.log", "a"),
         stderr=subprocess.STDOUT,

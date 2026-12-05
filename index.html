@@ -430,31 +430,51 @@
 
     <div class="grid-3col">
         <div class="col-stack">
-            <div class="panel">
+            <div class="panel" id="bmas-gpu-orchestrator-panel">
+                <style>
+                    .bmas-cap-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 10px;}
+                    .bmas-cap{display:flex;flex-direction:column;align-items:flex-start;padding:6px 8px;border-radius:8px;background:#161b22;border:1px solid #30363d;color:#c9d1d9;cursor:pointer;font-family:monospace;transition:all .15s ease;}
+                    .bmas-cap:hover{border-color:#8b949e;}
+                    .bmas-cap.selected{background:#1c2430;border-color:var(--gpu-color);box-shadow:0 0 10px var(--gpu-glow);}
+                    .bmas-cap-top{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;}
+                    .bmas-cap-dot{width:7px;height:7px;border-radius:50%;background:var(--gpu-color);opacity:.35;}
+                    .bmas-cap.active .bmas-cap-dot,.bmas-cap.selected .bmas-cap-dot{opacity:1;}
+                    .bmas-cap-sub{font-size:10px;color:#8b949e;margin-top:2px;}
+                    .bmas-shm-legend{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:4px;font-size:10px;color:#8b949e;}
+                </style>
                 <h2>
-                    <span>Environment Status</span>
+                    <span style="display:flex;align-items:center;gap:8px;">
+                        <span>GPU Orchestrator (0–7)</span>
+                        <span id="envStatusPill" style="font-size:0.70rem;padding:2px 8px;border-radius:999px;background:rgba(34,197,94,.14);border:1px solid rgba(34,197,94,.45);color:#4ade80;">● 0 ACTIVE</span>
+                        <button type="button" id="bmas-partition-btn" onclick="openPartitionModal()" style="font-size:0.70rem;padding:2px 10px;border-radius:999px;background:rgba(251,191,36,.14);border:1px solid rgba(251,191,36,.55);color:#fbbf24;cursor:pointer;font-family:monospace;font-weight:700;letter-spacing:0.04em;" title="Configure Slurm-style GPU Partitions (gres.conf / slurm.conf)">⬡ Partition</button>
+                    </span>
                     <span style="font-size:0.76rem; font-weight:normal; color:#8b949e;">
-                        Engine Port:
-                        <input type="number" id="engine-port-input" value="8000" min="1024" max="65535" style="width:86px; padding:2px 6px; display:inline-block; font-family:monospace;" onchange="updateEnginePort()">
+                        <strong id="selectedGpuLabel" style="color:#22c55e;">GPU 0</strong> Port:
+                        <input type="number" id="engine-port-input" value="8000" min="1024" max="65535" style="width:76px; padding:2px 6px; display:inline-block; font-family:monospace;" onchange="onCapsulePortChange()">
                     </span>
                 </h2>
+
+                <div id="gpuCapsuleGrid" class="bmas-cap-grid"></div>
+
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
                     <div>
-                        <p style="margin: 6px 0;"><strong>Engine:</strong> <span class="status-badge offline" id="engine-status">PORT 8000 CLEAR</span></p>
-                        <p style="margin: 6px 0;"><strong>Processes:</strong> <span class="status-badge" id="zombie-status">0 DETECTED</span></p>
-                        <div style="margin-top: 12px; display: flex; gap: 6px; flex-wrap: wrap;">
-                            <button class="warning small" onclick="stopEngine()">Stop Engine</button>
-                            <button class="danger small" onclick="sterilizeEnvironment()">Force Sterilize</button>
-                            <button class="accent small bmas-colibri-disabled" id="top-open-web-btn" onclick="openColibriWeb()" disabled title="Boot Engine first to launch Colibrì Web">Open Colibrì Web (:8000)</button>
+                        <p style="margin: 4px 0; font-size:0.82rem;"><strong>Engine:</strong> <span class="status-badge offline" id="engine-status">PORT 8000 CLEAR</span> <strong style="margin-left:6px;">Procs:</strong> <span class="status-badge" id="zombie-status">0 DETECTED</span></p>
+                        <div style="margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap;">
+                            <button class="accent small" onclick="gpuSlotAction('detect')">Detect</button>
+                            <button class="warning small" onclick="gpuSlotAction('stop'); stopEngine();">Stop</button>
+                            <button class="danger small" onclick="gpuSlotAction('force'); sterilizeEnvironment();">Force Sterilize</button>
+                            <button class="accent small bmas-colibri-disabled" id="top-open-web-btn" onclick="openSelectedGpuPort()" disabled title="Boot Engine first to launch Colibrì Web">Open Port (:8000)</button>
                         </div>
                     </div>
                     <div style="text-align: center;">
-                        <svg viewBox="0 0 100 55" width="125" height="68">
-                            <path d="M 10 50 A 40 40 0 0 1 90 50" fill="none" stroke="#30363d" stroke-width="10" stroke-linecap="round"/>
-                            <path id="gauge-fill" d="M 10 50 A 40 40 0 0 1 90 50" fill="none" stroke="var(--bmas-success)" stroke-width="10" stroke-dasharray="125.6" stroke-dashoffset="125.6" stroke-linecap="round" style="transition: stroke-dashoffset 0.5s ease;"/>
+                        <svg viewBox="0 0 100 55" width="135" height="74">
+                            <path d="M 10 50 A 40 40 0 0 1 90 50" fill="none" stroke="#30363d" stroke-width="10" stroke-linecap="butt"/>
+                            <path id="gauge-fill" d="M 10 50 A 40 40 0 0 1 90 50" fill="none" stroke="var(--bmas-success)" stroke-width="10" stroke-dasharray="125.6" stroke-dashoffset="125.6" stroke-linecap="butt" style="transition: stroke-dashoffset 0.5s ease;"/>
+                            <g id="shmArcSegments"></g>
                             <text id="gauge-text" x="50" y="46" fill="#c9d1d9" font-size="14" font-weight="bold" text-anchor="middle">0%</text>
                         </svg>
-                        <div id="ram-status" style="font-size: 0.76rem; color: #8b949e;">/dev/shm: 0B / ---</div>
+                        <div id="ram-status" style="font-size: 0.74rem; color: #8b949e;">/dev/shm: 0B / ---</div>
+                        <div id="shmLegend" class="bmas-shm-legend"></div>
                     </div>
                 </div>
                 <div style="margin-top: 14px; border-top: 1px solid var(--bmas-border); padding-top: 10px;">
@@ -2541,7 +2561,7 @@
 
         <div>
           <strong style="color:#e6edf3;">Why does this window exist?</strong><br/>
-          Modern GGUF weights (such as 27B/35B models) often support 128K–262K tokens natively, but your inference server pre-allocates GPU VRAM for the <strong>KV-Cache</strong> at launch. If the cap is too low (e.g., 4K), long chats hit a token ceiling. If it is set higher than your available GPU VRAM, CUDA will crash with an <strong>Out-Of-Memory (OOM)</strong> error. This governor calculates your real-time VRAM headroom across 1–8 GPUs before you apply changes.
+          Modern GGUF weights (such as 27B/35B models) often support 128K–262K tokens natively (and 512K–1M+ via YaRN Streaming KV + q4_0), but your inference server pre-allocates GPU VRAM for the <strong>KV-Cache</strong> at launch. If the cap is too low (e.g., 4K), long chats hit a token ceiling. If it is set higher than your available GPU VRAM, CUDA will crash with an <strong>Out-Of-Memory (OOM)</strong> error. This governor calculates your real-time VRAM headroom across 1–8 GPUs before you apply changes.
         </div>
 
         <div>
@@ -2588,7 +2608,7 @@
 
 <script>
 (function(){
-  const TIERS = [4096, 8192, 16384, 32768, 65536, 131072, 262144];
+  const TIERS = [4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576];
   const QUANTS = [
     { id: "f16",  label: "FP16",  sub: "1.0x VRAM · Max Precision", mult: 1.0 },
     { id: "q8_0", label: "Q8_0",  sub: "0.5x VRAM · Sweet Spot",    mult: 0.5 },
@@ -2615,7 +2635,7 @@
     return Math.round(baseModel + cudaOverhead + (ctx / 1024) * kvPer1k);
   }
 
-  function fmtK(n) { return Math.round(n / 1024) + "K"; }
+  function fmtK(n) { if (n >= 1048576) return (n / 1048576).toFixed(n % 1048576 === 0 ? 0 : 1) + 'M'; return Math.round(n / 1024) + "K"; }
 
   function renderKvModal() {
     if (!kvData) return;
@@ -4085,5 +4105,812 @@ Are you sure you want to force ${fmtK(selCtx)} (${selQuant.toUpperCase()})?`
 })();
 </script>
 
+
+<script>
+(function() {
+  const GPU_COLORS = ['#22c55e','#f97316','#06b6d4','#3b82f6','#a855f7','#ec4899','#eab308','#ef4444'];
+  window.bmasSelectedGpu = 0;
+  window.bmasShmCapacityGb = 31.3;
+  window.bmasGpuSlots = Array.from({length: 8}, (_, i) => ({
+    gpu_id: i, port: 8000 + i, status: 'IDLE', model: null, shm_gb: 0.0, color: GPU_COLORS[i]
+  }));
+
+  window.selectGpuCapsule = function(id) {
+    window.bmasSelectedGpu = id;
+    const slot = window.bmasGpuSlots[id];
+    const lbl = document.getElementById('selectedGpuLabel');
+    const portEl = document.getElementById('engine-port-input');
+    const openBtn = document.getElementById('top-open-web-btn');
+    if (lbl) { lbl.textContent = `GPU ${id}`; lbl.style.color = slot.color; }
+    if (portEl) {
+      portEl.value = slot.port;
+      if (typeof updateEnginePort === 'function') updateEnginePort();
+    }
+    if (openBtn) {
+      openBtn.textContent = `Open Port (:${slot.port})`;
+      openBtn.disabled = false;
+      openBtn.classList.remove('bmas-colibri-disabled');
+    }
+    renderGpuCapsules();
+  };
+
+  window.onCapsulePortChange = function() {
+    const portEl = document.getElementById('engine-port-input');
+    const p = parseInt(portEl.value, 10) || (8000 + window.bmasSelectedGpu);
+    window.bmasGpuSlots[window.bmasSelectedGpu].port = p;
+    const openBtn = document.getElementById('top-open-web-btn');
+    if (openBtn) openBtn.textContent = `Open Port (:${p})`;
+    if (typeof updateEnginePort === 'function') updateEnginePort();
+    renderGpuCapsules();
+  };
+
+  window.openSelectedGpuPort = function() {
+    const p = window.bmasGpuSlots[window.bmasSelectedGpu].port;
+    window.open(`http://${window.location.hostname}:${p}`, '_blank');
+  };
+
+  function renderGpuCapsules() {
+    const grid = document.getElementById('gpuCapsuleGrid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    let activeCount = 0;
+    window.bmasGpuSlots.forEach(slot => {
+      if (slot.status === 'RUNNING') activeCount++;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `bmas-cap ${slot.gpu_id === window.bmasSelectedGpu ? 'selected' : ''} ${slot.status === 'RUNNING' ? 'active' : ''}`;
+      b.style.setProperty('--gpu-color', slot.color);
+      b.style.setProperty('--gpu-glow', `${slot.color}66`);
+      b.onclick = () => window.selectGpuCapsule(slot.gpu_id);
+      b.innerHTML = `<div class="bmas-cap-top"><span class="bmas-cap-dot"></span><span>GPU ${slot.gpu_id}</span></div><div class="bmas-cap-sub">:${slot.port} · ${slot.status === 'RUNNING' ? slot.shm_gb.toFixed(1)+'G' : 'IDLE'}</div>`;
+      grid.appendChild(b);
+    });
+    const pill = document.getElementById('envStatusPill');
+    if (pill) pill.textContent = `● ${activeCount} ACTIVE`;
+  }
+
+  window.renderStackedShmGauge = function() {
+    const g = document.getElementById('shmArcSegments');
+    const leg = document.getElementById('shmLegend');
+    if (!g || !leg) return;
+    g.innerHTML = '';
+    leg.innerHTML = '';
+    const halfCirc = Math.PI * 40; // radius 40 => ~125.66
+    let offset = 0, usedGb = 0;
+    window.bmasGpuSlots.forEach(slot => {
+      if (slot.shm_gb <= 0) return;
+      usedGb += slot.shm_gb;
+      const seg = Math.min(slot.shm_gb / window.bmasShmCapacityGb, 1) * halfCirc;
+      const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p.setAttribute('d', 'M 10 50 A 40 40 0 0 1 90 50');
+      p.setAttribute('fill', 'none');
+      p.setAttribute('stroke', slot.color);
+      p.setAttribute('stroke-width', '10');
+      p.setAttribute('stroke-dasharray', `${seg} ${halfCirc}`);
+      p.setAttribute('stroke-dashoffset', `${-offset}`);
+      g.appendChild(p);
+      offset += seg;
+      const span = document.createElement('span');
+      span.innerHTML = `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${slot.color};margin-right:3px;"></span>G${slot.gpu_id}`;
+      leg.appendChild(span);
+    });
+    const baseFill = document.getElementById('gauge-fill');
+    if (baseFill && usedGb > 0) baseFill.style.opacity = '0';
+  };
+
+  window.gpuSlotAction = async function(action) {
+    const slot = window.bmasGpuSlots[window.bmasSelectedGpu];
+    try {
+      const r = await fetch(`/api/gpu/${slot.gpu_id}/${action}`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ port: slot.port })
+      });
+      const data = await r.json();
+      if (data.slots) {
+        Object.values(data.slots).forEach(s => {
+          window.bmasGpuSlots[s.gpu_id] = { ...window.bmasGpuSlots[s.gpu_id], ...s, color: GPU_COLORS[s.gpu_id] };
+        });
+        renderGpuCapsules();
+        window.renderStackedShmGauge();
+      }
+    } catch (e) { console.error('[BMAS GPU]', e); }
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    window.selectGpuCapsule(0);
+    window.gpuSlotAction('detect');
+  });
+})();
+</script>
+
+<!-- === BMAS SLURM-STYLE GPU PARTITION MANAGER MODAL === -->
+<style>
+  #bmas-partition-modal {
+    display: none; position: fixed; inset: 0; z-index: 9999;
+    background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none;
+    pointer-events: none;
+  }
+  #bmas-partition-modal.open { display: block; }
+  #bmas-partition-modal.fullscreen { pointer-events: auto; }
+  .bmas-pm-box {
+    position: fixed; top: 1.5vh; left: 1.5vw;
+    width: 97vw; height: 97vh; min-width: 520px; min-height: 360px;
+    max-width: 100vw; max-height: 100vh;
+    overflow: auto; resize: both; box-sizing: border-box;
+    pointer-events: auto;
+    background: #0d1117; border: 1px solid #30363d; border-radius: 14px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.75); color: #e6edf3;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; padding: 20px 24px;
+  }
+  .bmas-pm-box.shrunk {
+    width: 980px; height: 680px; top: 8vh; left: calc(50vw - 490px);
+    border-color: #fbbf24;
+  }
+  .bmas-pm-head {
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid #21262d; padding-bottom: 12px; margin-bottom: 14px;
+    cursor: move; user-select: none; -webkit-user-select: none;
+  }
+  .bmas-pm-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; }
+  .bmas-pm-card {
+    background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 14px;
+  }
+  .bmas-pm-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .bmas-pm-tab {
+    padding: 6px 12px; border-radius: 8px; background: #0d1117;
+    border: 1px solid #30363d; color: #c9d1d9; cursor: pointer; font-size: 12px; font-weight: 700;
+  }
+  .bmas-pm-tab.active { border-color: var(--p-col); color: var(--p-col); box-shadow: 0 0 10px var(--p-glow); }
+  .bmas-pm-gpu-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 14px; }
+  .bmas-pm-gpu {
+    padding: 8px; border-radius: 8px; background: #0d1117; border: 1px solid #30363d;
+    color: #8b949e; cursor: pointer; text-align: center; font-size: 12px; font-weight: 700;
+  }
+  .bmas-pm-gpu.assigned { color: #f0f6fc; border-color: var(--p-col); background: rgba(255,255,255,0.04); }
+  .bmas-pm-field { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .bmas-pm-field label { display: block; font-size: 11px; color: #8b949e; margin-bottom: 4px; }
+  .bmas-pm-field input, .bmas-pm-field select {
+    width: 100%; box-sizing: border-box; background: #0d1117; border: 1px solid #30363d;
+    color: #f0f6fc; border-radius: 6px; padding: 6px 8px; font-family: inherit; font-size: 12px;
+  }
+  .bmas-pm-pre {
+    background: #090c10; border: 1px solid #21262d; border-radius: 8px; padding: 12px;
+    font-size: 11px; line-height: 1.5; color: #a5d6ff; overflow-x: auto; white-space: pre;
+  }
+  .bmas-pm-edu { font-size: 11.5px; line-height: 1.55; color: #c9d1d9; }
+  .bmas-pm-edu h4 { margin: 10px 0 4px; color: #fbbf24; font-size: 12px; }
+  .bmas-pm-edu ul { margin: 4px 0 8px 18px; padding: 0; }
+</style>
+
+<div id="bmas-partition-modal">
+  <div class="bmas-pm-box">
+    <div class="bmas-pm-head">
+      <div>
+        <div style="font-size:15px;font-weight:700;color:#fbbf24;">⬡ BMAS GPU Partition Manager (Slurm GRES / slurm.conf Model)</div>
+        <div style="font-size:11px;color:#8b949e;margin-top:2px;">Group bare-metal GPUs into combined-memory partitions with dedicated API ports &amp; color-coded /dev/shm pooling</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button type="button" id="pmResizeToggleBtn" class="accent small" onclick="togglePartitionWindowSize()" title="Toggle between Full Screen and Draggable Window">🗗 Shrink</button>
+        <button type="button" class="danger small" onclick="closePartitionModal()">✕ Close</button>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center;">
+      <span style="font-size:11px;color:#8b949e;">Quick Chassis Presets:</span>
+      <button type="button" class="accent small" onclick="applyPartitionPreset('2x4')">2×4 Apollo Dual-Pool (0–3 | 4–7)</button>
+      <button type="button" class="accent small" onclick="applyPartitionPreset('4x2')">4×2 Quad-Pair (0–1 | 2–3 | 4–5 | 6–7)</button>
+      <button type="button" class="accent small" onclick="applyPartitionPreset('1x8')">1×8 Full-Node Pool (0–7)</button>
+      <button type="button" class="warning small" onclick="applyPartitionPreset('clear')">Reset to 8×1 Solo GPUs</button>
+    </div>
+
+    <div class="bmas-pm-grid">
+      <!-- LEFT: Interactive Partition Builder -->
+      <div class="bmas-pm-card">
+        <div style="font-size:11px;color:#8b949e;margin-bottom:8px;text-transform:uppercase;">1. Select Partition Pool &amp; Assign GPUs</div>
+        <div id="pmTabs" class="bmas-pm-tabs"></div>
+
+        <div class="bmas-pm-field">
+          <div>
+            <label>PartitionName (slurm.conf)</label>
+            <input type="text" id="pmName" onchange="updateActivePartitionMeta()" />
+          </div>
+          <div>
+            <label>API Endpoint Port</label>
+            <input type="number" id="pmPort" min="1024" max="65535" onchange="updateActivePartitionMeta()" />
+          </div>
+        </div>
+
+        <div class="bmas-pm-field">
+          <div>
+            <label>Execution Engine &amp; Sharding</label>
+            <select id="pmEngine" onchange="updateActivePartitionMeta()">
+              <option value="llama-layer">llama.cpp (--split-mode layer | Zero-NCCL Combined VRAM)</option>
+              <option value="llama-row">llama.cpp (--split-mode row | Zero-NCCL Tensor-Style)</option>
+              <option value="prism-layer">Llama Prism (--split-mode layer | Zero-NCCL Combined VRAM)</option>
+              <option value="prism-row">Llama Prism (--split-mode row | Zero-NCCL Tensor-Style)</option>
+              <option value="vllm-tp">vLLM (--tensor-parallel-size N | NVIDIA NCCL)</option>
+            </select>
+          </div>
+          <div>
+            <label>Partition State</label>
+            <select id="pmState" onchange="updateActivePartitionMeta()">
+              <option value="UP">UP (Active / Accepting Jobs)</option>
+              <option value="DRAIN">DRAIN (Finish Current / Hold)</option>
+              <option value="DOWN">DOWN (Offline)</option>
+            </select>
+          </div>
+        </div>
+
+                <div style="margin-bottom:10px;">
+          <label style="display:block;font-size:11px;color:#8b949e;margin-bottom:4px;">Partition API Key (--api-key | Leave blank for Open)</label>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <input type="text" id="pmApiKey" placeholder="Open (no key required) — or click Generate" onchange="updateActivePartitionMeta()" style="flex:1;background:#0d1117;border:1px solid #30363d;color:#f0f6fc;border-radius:6px;padding:6px 8px;font-family:inherit;font-size:12px;" />
+            <button type="button" class="accent small" onclick="generatePartitionApiKey()" title="Generate a random BMAS partition API key">🎲 Generate</button>
+            <button type="button" class="small" onclick="copyPartitionApiKey()" title="Copy API key to clipboard">📋 Copy</button>
+            <button type="button" class="warning small" onclick="clearPartitionApiKey()" title="Remove key (Open access)">✕</button>
+          </div>
+        </div>
+
+        <div style="font-size:11px;color:#8b949e;margin-top:8px;">Click GPUs to add/remove from <strong id="pmActiveLabel" style="color:#fbbf24;">Partition 1</strong>:</div>
+        <div id="pmGpuPicker" class="bmas-pm-gpu-row"></div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid #21262d;">
+          <span id="pmApiPreview" style="font-size:11px;color:#79c0ff;">API: http://rtx3070:8000/v1</span>
+          <button type="button" class="accent" onclick="saveAndApplyPartitions()" style="font-weight:700;">Apply Partitions to Orchestrator</button>
+        </div>
+      </div>
+
+      <!-- RIGHT: Live slurm.conf / gres.conf Preview + Customer Architecture Guide -->
+      <div class="bmas-pm-card">
+        <div style="font-size:11px;color:#8b949e;margin-bottom:6px;text-transform:uppercase;">2. Live slurm.conf / gres.conf Equivalent</div>
+        <div id="pmSlurmPreview" class="bmas-pm-pre"></div>
+
+        <div class="bmas-pm-edu">
+          <h4>How BMAS Partitioning Works (HPC Slurm Model)</h4>
+          <ul>
+            <li><strong>Combined Memory Pools:</strong> Grouping GPUs (e.g., <code>0–3</code>) pins <code>CUDA_VISIBLE_DEVICES=0,1,2,3</code> to one logical pool, combining VRAM across cards for massive models or 262K-token KV contexts.</li>
+            <li><strong>Zero-NCCL Native Sharding (llama.cpp &amp; Llama Prism) + Optional vLLM:</strong> Run native <code>llama.cpp</code> or <code>Llama Prism</code> (<code>--split-mode layer/row</code>) with zero NCCL dependency, or switch any partition to <code>vLLM</code> (<code>--tensor-parallel-size N</code>) when NVIDIA NCCL tensor parallelism is required.</li>
+            <li><strong>Color-Coded /dev/shm Gauge:</strong> Active partitions use dedicated pool colors (Gold, Teal, Rose, Indigo)—distinct from solo GPU 0–7 colors—so the half-circle gauge shows exact RAM-disk share per partition.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  // Distinct Partition Pool Palette (separate from solo GPU 0-7 colors)
+  const PART_COLORS = ['#fbbf24', '#14b8a6', '#f43f5e', '#818cf8'];
+  let activePartIdx = 0;
+
+  window.bmasPartitions = JSON.parse(localStorage.getItem('bmas_prometheus_partitions') || 'null') || [
+    { id: 1, name: 'part-alpha', gpus: [], port: 8000, engine: 'llama-layer', state: 'UP', color: PART_COLORS[0] },
+    { id: 2, name: 'part-beta',  gpus: [], port: 8001, engine: 'llama-layer', state: 'UP', color: PART_COLORS[1] },
+    { id: 3, name: 'part-gamma', gpus: [], port: 8002, engine: 'llama-layer', state: 'UP', color: PART_COLORS[2] },
+    { id: 4, name: 'part-delta', gpus: [], port: 8003, engine: 'llama-layer', state: 'UP', color: PART_COLORS[3] }
+  ];
+
+  window.openPartitionModal = function() {
+    document.getElementById('bmas-partition-modal').classList.add('open');
+    renderPartitionModal();
+  };
+  window.closePartitionModal = function() {
+    document.getElementById('bmas-partition-modal').classList.remove('open');
+  };
+
+  window.applyPartitionPreset = function(preset) {
+    window.bmasPartitions.forEach(p => p.gpus = []);
+    if (preset === '2x4') {
+      window.bmasPartitions[0].gpus = [0,1,2,3]; window.bmasPartitions[0].port = 8000;
+      window.bmasPartitions[1].gpus = [4,5,6,7]; window.bmasPartitions[1].port = 8001;
+    } else if (preset === '4x2') {
+      window.bmasPartitions[0].gpus = [0,1]; window.bmasPartitions[0].port = 8000;
+      window.bmasPartitions[1].gpus = [2,3]; window.bmasPartitions[1].port = 8001;
+      window.bmasPartitions[2].gpus = [4,5]; window.bmasPartitions[2].port = 8002;
+      window.bmasPartitions[3].gpus = [6,7]; window.bmasPartitions[3].port = 8003;
+    } else if (preset === '1x8') {
+      window.bmasPartitions[0].gpus = [0,1,2,3,4,5,6,7]; window.bmasPartitions[0].port = 8000;
+    }
+    renderPartitionModal();
+  };
+
+  window.updateActivePartitionMeta = function() {
+    const p = window.bmasPartitions[activePartIdx];
+    p.name = document.getElementById('pmName').value.trim() || `part-${p.id}`;
+    p.port = parseInt(document.getElementById('pmPort').value, 10) || (8000 + activePartIdx);
+    p.engine = document.getElementById('pmEngine').value;
+    p.state = document.getElementById('pmState').value;
+    const keyEl = document.getElementById('pmApiKey');
+    if (keyEl) p.api_key = keyEl.value.trim();
+    renderPartitionModal();
+  };
+
+  function toggleGpuInPartition(gpuId) {
+    const target = window.bmasPartitions[activePartIdx];
+    const alreadyIn = target.gpus.includes(gpuId);
+    // Remove from all partitions first (exclusive GRES ownership)
+    window.bmasPartitions.forEach(p => { p.gpus = p.gpus.filter(g => g !== gpuId); });
+    if (!alreadyIn) {
+      target.gpus.push(gpuId);
+      target.gpus.sort((a,b) => a - b);
+    }
+    renderPartitionModal();
+  }
+
+  function renderPartitionModal() {
+    const tabs = document.getElementById('pmTabs');
+    tabs.innerHTML = '';
+    window.bmasPartitions.forEach((p, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `bmas-pm-tab ${i === activePartIdx ? 'active' : ''}`;
+      btn.style.setProperty('--p-col', p.color);
+      btn.style.setProperty('--p-glow', p.color + '55');
+      btn.textContent = `P${p.id}: ${p.name} (${p.gpus.length})`;
+      btn.onclick = () => { activePartIdx = i; renderPartitionModal(); };
+      tabs.appendChild(btn);
+    });
+
+    const cur = window.bmasPartitions[activePartIdx];
+    document.getElementById('pmName').value = cur.name;
+    document.getElementById('pmPort').value = cur.port;
+    document.getElementById('pmEngine').value = cur.engine;
+    document.getElementById('pmState').value = cur.state;
+    const keyEl = document.getElementById('pmApiKey');
+    if (keyEl) keyEl.value = cur.api_key || '';
+    const lbl = document.getElementById('pmActiveLabel');
+    lbl.textContent = `P${cur.id} (${cur.name})`;
+    lbl.style.color = cur.color;
+    document.getElementById('pmApiPreview').textContent = `API Endpoint: http://${window.location.hostname}:${cur.port}/v1`;
+
+    const picker = document.getElementById('pmGpuPicker');
+    picker.innerHTML = '';
+    for (let g = 0; g < 8; g++) {
+      const owner = window.bmasPartitions.find(p => p.gpus.includes(g));
+      const div = document.createElement('div');
+      div.className = `bmas-pm-gpu ${owner ? 'assigned' : ''}`;
+      if (owner) div.style.setProperty('--p-col', owner.color);
+      div.innerHTML = `GPU ${g}<div style="font-size:10px;margin-top:2px;color:${owner ? owner.color : '#6e7681'};">${owner ? 'P'+owner.id+' :'+owner.port : 'UNASSIGNED'}</div>`;
+      div.onclick = () => toggleGpuInPartition(g);
+      picker.appendChild(div);
+    }
+
+    // Generate live slurm.conf / gres.conf preview
+    const activeParts = window.bmasPartitions.filter(p => p.gpus.length > 0);
+    let conf = `# /etc/slurm/gres.conf (Auto-Generated Topology)
+`;
+    if (activeParts.length === 0) {
+      conf += `NodeName=${window.location.hostname} Name=gpu File=/dev/nvidia[0-7]  # Solo 8x1 Mode
+`;
+    } else {
+      activeParts.forEach(p => {
+        const list = p.gpus.join(',');
+        conf += `NodeName=${window.location.hostname} Name=gpu Type=${p.name} File=/dev/nvidia[${list}]
+`;
+      });
+      conf += `
+# /etc/slurm/slurm.conf (Logical Partitions)
+`;
+      activeParts.forEach((p, idx) => {
+        const engName = p.engine.startsWith('prism') ? 'llama-prism' : (p.engine === 'vllm-tp' ? 'vLLM (NCCL)' : 'llama.cpp');
+        const tp = p.engine === 'vllm-tp' ? `--tensor-parallel-size ${p.gpus.length}` : (p.engine.endsWith('-row') ? '--split-mode row' : '--split-mode layer');
+        conf += `PartitionName=${p.name} Nodes=${window.location.hostname} Gres=gpu:${p.gpus.length} State=${p.state} Default=${idx===0?'YES':'NO'}\n`;
+        const authTag = p.api_key ? `Auth=API-Key (${p.api_key.slice(0,10)}...)` : 'Auth=OPEN';
+        conf += `  # Engine=${engName} | CUDA_VISIBLE_DEVICES=${p.gpus.join(',')} | Port :${p.port} | ${tp} | ${authTag}\n`;
+      });
+    }
+    document.getElementById('pmSlurmPreview').textContent = conf;
+  }
+
+  window.saveAndApplyPartitions = function() {
+    localStorage.setItem('bmas_prometheus_partitions', JSON.stringify(window.bmasPartitions));
+    applyPartitionsToOrchestrator();
+    closePartitionModal();
+  };
+
+  function applyPartitionsToOrchestrator() {
+    const activeParts = window.bmasPartitions.filter(p => p.gpus.length > 0);
+    const btn = document.getElementById('bmas-partition-btn');
+    if (btn) {
+      btn.textContent = activeParts.length > 0 ? `⬡ Partitions (${activeParts.length})` : '⬡ Partition';
+    }
+
+    // Update capsule colors & ports to reflect partition membership
+    if (window.bmasGpuSlots) {
+      const SOLO_COLORS = ['#22c55e','#f97316','#06b6d4','#3b82f6','#a855f7','#ec4899','#eab308','#ef4444'];
+      window.bmasGpuSlots.forEach(slot => {
+        const owner = activeParts.find(p => p.gpus.includes(slot.gpu_id));
+        if (owner) {
+          slot.color = owner.color;
+          slot.port = owner.port;
+          slot.partition_id = owner.id;
+          slot.partition_name = owner.name;
+        } else {
+          slot.color = SOLO_COLORS[slot.gpu_id];
+          slot.partition_id = null;
+          slot.partition_name = null;
+        }
+      });
+    }
+
+    // Override stacked /dev/shm gauge to aggregate by Partition Pool when partitions exist
+    const origRenderGauge = window.renderStackedShmGauge;
+    window.renderStackedShmGauge = function() {
+      const active = window.bmasPartitions.filter(p => p.gpus.length > 0);
+      if (active.length === 0) {
+        if (origRenderGauge) origRenderGauge();
+        return;
+      }
+      const g = document.getElementById('shmArcSegments');
+      const leg = document.getElementById('shmLegend');
+      if (!g || !leg) return;
+      g.innerHTML = ''; leg.innerHTML = '';
+      const halfCirc = Math.PI * 40;
+      let offset = 0, usedGb = 0;
+
+      active.forEach(p => {
+        const poolShm = p.gpus.reduce((sum, gid) => sum + ((window.bmasGpuSlots[gid] && window.bmasGpuSlots[gid].shm_gb) || 0), 0);
+        if (poolShm > 0) {
+          usedGb += poolShm;
+          const seg = Math.min(poolShm / (window.bmasShmCapacityGb || 31.3), 1) * halfCirc;
+          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          path.setAttribute('d', 'M 10 50 A 40 40 0 0 1 90 50');
+          path.setAttribute('fill', 'none');
+          path.setAttribute('stroke', p.color);
+          path.setAttribute('stroke-width', '10');
+          path.setAttribute('stroke-dasharray', `${seg} ${halfCirc}`);
+          path.setAttribute('stroke-dashoffset', `${-offset}`);
+          g.appendChild(path);
+          offset += seg;
+        }
+        const span = document.createElement('span');
+        span.innerHTML = `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${p.color};margin-right:3px;"></span>P${p.id} (${p.gpus.join(',')})`;
+        leg.appendChild(span);
+      });
+      const baseFill = document.getElementById('gauge-fill');
+      if (baseFill && usedGb > 0) baseFill.style.opacity = '0';
+    };
+
+    if (typeof window.selectGpuCapsule === 'function') window.selectGpuCapsule(window.bmasSelectedGpu || 0);
+    if (typeof window.renderStackedShmGauge === 'function') window.renderStackedShmGauge();
+  }
+
+  document.addEventListener('DOMContentLoaded', applyPartitionsToOrchestrator);
+})();
+</script>
+
+<script>
+(function() {
+  const modal = document.getElementById('bmas-partition-modal');
+  const box = modal ? modal.querySelector('.bmas-pm-box') : null;
+  const head = modal ? modal.querySelector('.bmas-pm-head') : null;
+  const toggleBtn = document.getElementById('pmResizeToggleBtn');
+  if (!modal || !box || !head) return;
+
+  let isFull = true;
+  let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+  window.togglePartitionWindowSize = function() {
+    isFull = !isFull;
+    if (isFull) {
+      box.classList.remove('shrunk');
+      modal.classList.add('fullscreen');
+      box.style.left = '1.5vw';
+      box.style.top = '1.5vh';
+      box.style.width = '97vw';
+      box.style.height = '97vh';
+      if (toggleBtn) toggleBtn.textContent = '🗗 Shrink';
+    } else {
+      box.classList.add('shrunk');
+      modal.classList.remove('fullscreen');
+      const w = Math.min(980, window.innerWidth - 40);
+      const h = Math.min(680, window.innerHeight - 60);
+      box.style.width = w + 'px';
+      box.style.height = h + 'px';
+      box.style.left = Math.max(20, window.innerWidth - w - 24) + 'px';
+      box.style.top = Math.max(20, (window.innerHeight - h) / 2) + 'px';
+      if (toggleBtn) toggleBtn.textContent = '🗖 Full Screen';
+    }
+  };
+
+  // Start full screen every time it opens
+  const origOpen = window.openPartitionModal;
+  window.openPartitionModal = function() {
+    if (origOpen) origOpen();
+    isFull = false;
+    window.togglePartitionWindowSize();
+  };
+
+  head.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button')) return;
+    // Auto-shrink slightly if user starts dragging from full screen
+    if (isFull) {
+      isFull = false;
+      box.classList.add('shrunk');
+      modal.classList.remove('fullscreen');
+      if (toggleBtn) toggleBtn.textContent = '🗖 Full Screen';
+    }
+    dragging = true;
+    const rect = box.getBoundingClientRect();
+    origLeft = rect.left;
+    origTop = rect.top;
+    startX = e.clientX;
+    startY = e.clientY;
+    head.setPointerCapture(e.pointerId);
+  });
+
+  head.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    const nextLeft = Math.max(-box.offsetWidth + 120, Math.min(window.innerWidth - 120, origLeft + dx));
+    const nextTop = Math.max(0, Math.min(window.innerHeight - 50, origTop + dy));
+    box.style.left = nextLeft + 'px';
+    box.style.top = nextTop + 'px';
+  });
+
+  head.addEventListener('pointerup', (e) => {
+    if (!dragging) return;
+    dragging = false;
+    try { head.releasePointerCapture(e.pointerId); } catch (_) {}
+  });
+})();
+</script>
+
+<script>
+(function() {
+  window.bmasGetLaunchTarget = function() {
+    const sel = window.bmasSelectedGpu || 0;
+    const activeParts = (window.bmasPartitions || []).filter(p => p.gpus && p.gpus.length > 0);
+    const owner = activeParts.find(p => p.gpus.includes(sel));
+    if (owner) {
+      return {
+        gpu_ids: owner.gpus.join(','),
+        port: owner.port,
+        engine: owner.engine,
+        split_mode: owner.engine.endsWith('-row') ? 'row' : 'layer',
+        partition_name: owner.name,
+        api_key: owner.api_key || ''
+      };
+    }
+    const slot = (window.bmasGpuSlots && window.bmasGpuSlots[sel]) || { gpu_id: sel, port: 8000 + sel };
+    return {
+      gpu_ids: String(slot.gpu_id),
+      port: slot.port,
+      engine: 'llama-layer',
+      split_mode: 'layer',
+      partition_name: null,
+      api_key: ''
+    };
+  };
+
+  const _origFetch = window.fetch;
+  window.fetch = function(url, opts) {
+    if (typeof url === 'string' && /^\/api\/(launch|launch_direct|launch_gguf)(\?|$)/.test(url)) {
+      opts = opts ? { ...opts } : { method: 'POST', headers: { 'Content-Type': 'application/json' } };
+      let body = {};
+      try { body = opts.body ? JSON.parse(opts.body) : {}; } catch (_) {}
+      const target = window.bmasGetLaunchTarget();
+      Object.assign(body, {
+        gpu_ids: target.gpu_ids,
+        cuda_visible_devices: target.gpu_ids,
+        port: target.port,
+        engine: target.engine,
+        split_mode: target.split_mode,
+        partition_name: target.partition_name,
+        api_key: target.api_key || ''
+      });
+      opts.body = JSON.stringify(body);
+      if (typeof logToConsole === 'function') {
+        const scope = target.partition_name ? `PARTITION ${target.partition_name}` : `SOLO GPU ${target.gpu_ids}`;
+        logToConsole(`[ORCHESTRATOR] Pinning ${scope} -> CUDA_VISIBLE_DEVICES=${target.gpu_ids} | Port :${target.port} | ${target.engine}`);
+      }
+    }
+    return _origFetch.call(this, url, opts);
+  };
+})();
+</script>
+
+<script>
+(function() {
+  // === 1. COLLAPSIBLE LEFT-COLUMN PANELS ===
+  function initCollapsiblePanels() {
+    const col = document.querySelector('.grid-3col .col-stack');
+    if (!col) return;
+    col.querySelectorAll(':scope > .panel').forEach((panel, idx) => {
+      const h2 = panel.querySelector(':scope > h2');
+      if (!h2 || h2.querySelector('.bmas-collapse-btn')) return;
+
+      // Wrap all siblings after h2 into a collapsible body container
+      const bodyWrap = document.createElement('div');
+      bodyWrap.className = 'bmas-panel-body';
+      while (h2.nextSibling) {
+        bodyWrap.appendChild(h2.nextSibling);
+      }
+      panel.appendChild(bodyWrap);
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'bmas-collapse-btn';
+      btn.title = 'Collapse / Expand Panel';
+      btn.textContent = '▾';
+      btn.style.cssText = 'margin-left:8px;padding:1px 7px;border-radius:6px;border:1px solid #30363d;background:#21262d;color:#c9d1d9;cursor:pointer;font-size:12px;line-height:1.2;vertical-align:middle;';
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const collapsed = bodyWrap.style.display === 'none';
+        bodyWrap.style.display = collapsed ? '' : 'none';
+        btn.textContent = collapsed ? '▾' : '▸';
+      };
+
+      const firstSpan = h2.querySelector('span');
+      if (firstSpan) firstSpan.appendChild(btn);
+      else h2.appendChild(btn);
+    });
+  }
+
+  // === 2. MODEL vs. ENGINE COMPATIBILITY GUARD ===
+  window.bmasCheckModelEngineCompat = function(modelName, engine) {
+    const m = String(modelName || '').toLowerCase();
+    const e = String(engine || 'llama-layer').toLowerCase();
+    const isTernary = /ternary|bonsai|q1_0|ptq1|1\.58|bitnet/.test(m);
+    const isGguf = /\.gguf$|q4_k|q5_k|q6_k|q8_0|iq4|olmoe|qwen|llama|mistral|gemma/.test(m);
+
+    if (isTernary && !e.startsWith('prism')) {
+      return {
+        ok: false,
+        reason: `MODEL/ENGINE MISMATCH: "${modelName}" is a 1-bit/Ternary (PTQ1) model and requires Llama Prism — cannot run on ${e}. Open ⬡ Partition and switch Engine to Llama Prism.`
+      };
+    }
+    if (!isTernary && isGguf && e === 'vllm-tp') {
+      return {
+        ok: false,
+        reason: `MODEL/ENGINE MISMATCH: "${modelName}" is a GGUF weight. Switch Partition Engine to llama.cpp or Llama Prism (vLLM expects Safetensors/HF weights).`
+      };
+    }
+    return { ok: true };
+  };
+
+  // === 3. LOCK PARTITION APPLY WHEN AN ENGINE IS ALREADY RUNNING ===
+  const origSave = window.saveAndApplyPartitions;
+  window.saveAndApplyPartitions = function() {
+    const engStatus = document.getElementById('engine-status');
+    const isRunning = engStatus && /ONLINE|RUNNING|ACTIVE/i.test(engStatus.textContent || '') && !/CLEAR|OFFLINE/i.test(engStatus.textContent || '');
+    if (isRunning) {
+      const msg = '[GUARD] Cannot modify GPU Partition topology/engine while an engine is actively running. Click "Stop" or "Force Sterilize" first, then apply your new Partition.';
+      if (typeof logToConsole === 'function') logToConsole(msg);
+      alert(msg);
+      return;
+    }
+    if (origSave) origSave();
+  };
+
+  // === 4. INTERCEPT LAUNCHES TO ENFORCE MODEL/ENGINE GUARD ===
+  const _prevFetch = window.fetch;
+  window.fetch = function(url, opts) {
+    if (typeof url === 'string' && /^\/api\/(launch|launch_direct|launch_gguf)(\?|$)/.test(url) && opts && opts.body) {
+      try {
+        const body = JSON.parse(opts.body);
+        const modelName = body.model_name || body.model_path || body.path || '';
+        const target = typeof window.bmasGetLaunchTarget === 'function' ? window.bmasGetLaunchTarget() : { engine: 'llama-layer' };
+        const check = window.bmasCheckModelEngineCompat(modelName, target.engine);
+        if (!check.ok) {
+          if (typeof logToConsole === 'function') logToConsole(`[GUARD] ${check.reason}`);
+          alert(check.reason);
+          return Promise.resolve(new Response(JSON.stringify({ error: check.reason }), {
+            status: 400, headers: { 'Content-Type': 'application/json' }
+          }));
+        }
+      } catch (_) {}
+    }
+    return _prevFetch.call(this, url, opts);
+  };
+
+  document.addEventListener('DOMContentLoaded', initCollapsiblePanels);
+})();
+</script>
+
+<script>
+(function() {
+  window.generatePartitionApiKey = function() {
+    const el = document.getElementById('pmApiKey');
+    if (!el) return;
+    const bytes = new Uint8Array(18);
+    crypto.getRandomValues(bytes);
+    const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+    el.value = 'bmas_sk_' + hex;
+    if (typeof updateActivePartitionMeta === 'function') updateActivePartitionMeta();
+  };
+  window.copyPartitionApiKey = function() {
+    const el = document.getElementById('pmApiKey');
+    if (!el || !el.value) return;
+    navigator.clipboard.writeText(el.value).then(() => {
+      if (typeof logToConsole === 'function') logToConsole('[AUTH] Copied Partition API key to clipboard.');
+    });
+  };
+  window.clearPartitionApiKey = function() {
+    const el = document.getElementById('pmApiKey');
+    if (!el) return;
+    el.value = '';
+    if (typeof updateActivePartitionMeta === 'function') updateActivePartitionMeta();
+  };
+})();
+</script>
+
+<script>
+(function() {
+  window._bmasCopyAndRotatePatched = true;
+
+  // 1. HTTP-safe Copy (works on http://rtx3070:5000 without HTTPS)
+  window.copyPartitionApiKey = function() {
+    const el = document.getElementById('pmApiKey');
+    if (!el || !el.value) return;
+    const text = el.value;
+
+    function flashBtn() {
+      const btn = document.querySelector('button[onclick="copyPartitionApiKey()"]');
+      if (btn) {
+        const orig = btn.textContent;
+        btn.textContent = '✓ Copied!';
+        setTimeout(() => { btn.textContent = orig; }, 1400);
+      }
+      if (typeof logToConsole === 'function') logToConsole('[AUTH] Partition API key copied to clipboard.');
+    }
+
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(flashBtn).catch(() => fallbackCopy(text, flashBtn));
+    } else {
+      fallbackCopy(text, flashBtn);
+    }
+  };
+
+  function fallbackCopy(text, onDone) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try {
+      document.execCommand('copy');
+      if (onDone) onDone();
+    } catch (err) {
+      alert('Copy failed — select the key field and press Ctrl+C.');
+    }
+    document.body.removeChild(ta);
+  }
+
+  // 2. Auto-stop active engine when Partition / API Key is changed & applied
+  const _prevSave = window.saveAndApplyPartitions;
+  window.saveAndApplyPartitions = async function() {
+    const prevSaved = localStorage.getItem('bmas_prometheus_partitions') || '';
+    const nextSaved = JSON.stringify(window.bmasPartitions || []);
+    const keyOrTopologyChanged = prevSaved !== nextSaved;
+
+    const procBadge = document.getElementById('zombie-status');
+    const hasProcs = procBadge && !/^0/.test((procBadge.textContent || '').trim());
+
+    if (keyOrTopologyChanged && hasProcs) {
+      if (typeof logToConsole === 'function') {
+        logToConsole('[AUTH] Partition/API key changed — stopping running engine so old key is immediately invalidated...');
+      }
+      try {
+        if (typeof stopEngine === 'function') stopEngine();
+        if (typeof gpuSlotAction === 'function') await gpuSlotAction('stop');
+      } catch (_) {}
+      // Save directly so the old running-lock alert does not block rotation
+      localStorage.setItem('bmas_prometheus_partitions', nextSaved);
+      if (typeof closePartitionModal === 'function') closePartitionModal();
+      alert('Partition & API key updated. The previous engine was stopped so the old key is revoked. Click "Boot Engine" to launch with the new key.');
+      return;
+    }
+
+    if (_prevSave) _prevSave();
+  };
+})();
+</script>
 </body>
 </html>
