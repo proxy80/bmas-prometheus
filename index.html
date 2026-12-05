@@ -4912,5 +4912,201 @@ Are you sure you want to force ${fmtK(selCtx)} (${selQuant.toUpperCase()})?`
   };
 })();
 </script>
+
+<style>
+  /* === BMAS Partition Manager: Gen-X Readable Typography (~11pt / 14.5px) === */
+  #bmas-partition-modal {
+    font-size: 14px !important;
+  }
+  #bmas-partition-modal label,
+  #bmas-partition-modal p,
+  #bmas-partition-modal li {
+    font-size: 14px !important;
+    line-height: 1.55 !important;
+  }
+  #bmas-partition-modal input,
+  #bmas-partition-modal select {
+    font-size: 14px !important;
+    padding: 8px 10px !important;
+  }
+  #bmas-partition-modal button {
+    font-size: 13.5px !important;
+    padding: 7px 12px !important;
+  }
+  #bmas-partition-modal pre,
+  #bmas-partition-modal code {
+    font-size: 13.5px !important;
+    line-height: 1.5 !important;
+  }
+  #bmas-pm-live-help {
+    background: #161b22;
+    border: 1.5px solid #388bfd;
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+    color: #e6edf3;
+    font-size: 14px;
+    line-height: 1.55;
+    box-shadow: 0 0 14px rgba(56, 139, 253, 0.16);
+  }
+  #bmas-pm-live-help .lh-title {
+    color: #58a6ff;
+    font-weight: 700;
+    font-size: 15px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid #21262d;
+    padding-bottom: 6px;
+  }
+  #bmas-pm-live-help .lh-row {
+    margin-bottom: 8px;
+  }
+  #bmas-pm-live-help .lh-row:last-child {
+    margin-bottom: 0;
+  }
+  #bmas-pm-live-help .lh-tag {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+</style>
+
+<script>
+(function() {
+  const ENGINE_HELP = {
+    "llama-layer": {
+      label: "llama.cpp — Layer Split (--split-mode layer)",
+      badge: "#238636",
+      desc: "Distributes consecutive transformer layers across every GPU in this partition to pool VRAM with ZERO NCCL overhead. Best default for multi-GPU GGUF models (Qwen, Mixtral, OLMoE, Llama)."
+    },
+    "llama-row": {
+      label: "llama.cpp — Row Split (--split-mode row)",
+      badge: "#1f6feb",
+      desc: "Splits matrix rows across GPUs (tensor-parallel style) without NCCL. Can boost prompt-processing speed on fast PCIe/NVLink topologies; uses slightly more host/PCIe sync than layer split."
+    },
+    "prism-layer": {
+      label: "Llama Prism — Layer Split (--split-mode layer)",
+      badge: "#8957e5",
+      desc: "Dedicated PrismML runtime for 1-bit / 1.75-bpw Ternary (PTQ1_0) weights like Ternary-Bonsai-2.5-27B. Pools VRAM across assigned GPUs with zero NCCL dependency."
+    },
+    "prism-row": {
+      label: "Llama Prism — Row Split (--split-mode row)",
+      badge: "#a371f7",
+      desc: "PrismML ternary runtime with row-wise tensor sharding across assigned GPUs. Ideal for spreading ultra-compressed PTQ1_0 models across multi-GPU PCIe/NVLink nodes."
+    },
+    "vllm-tp": {
+      label: "vLLM — Tensor Parallel (--tensor-parallel-size N)",
+      badge: "#d29922",
+      desc: "High-concurrency NVIDIA NCCL tensor-parallel engine for Safetensors/HuggingFace weights. Best when serving dozens of simultaneous API users on matching GPUs."
+    }
+  };
+
+  const STATE_HELP = {
+    "UP": {
+      badge: "#238636",
+      desc: "Partition is ONLINE and accepting inference launches and API traffic on its assigned port."
+    },
+    "DRAIN": {
+      badge: "#d29922",
+      desc: "Slurm-style graceful maintenance mode: existing in-flight requests finish cleanly, while new launches/jobs are blocked until returned to UP."
+    },
+    "DOWN": {
+      badge: "#da3633",
+      desc: "Partition is OFFLINE / administratively disabled. GPUs in this partition will not accept new inference workloads."
+    }
+  };
+
+  function ensureLiveHelpBox() {
+    let box = document.getElementById("bmas-pm-live-help");
+    if (box) return box;
+
+    const modal = document.getElementById("bmas-partition-modal");
+    if (!modal) return null;
+
+    // Find the right-hand column (the container holding the slurm.conf preview <pre>)
+    const pre = modal.querySelector("pre");
+    if (!pre || !pre.parentElement) return null;
+
+    box = document.createElement("div");
+    box.id = "bmas-pm-live-help";
+    pre.parentElement.insertBefore(box, pre.parentElement.firstChild);
+    return box;
+  }
+
+  window.bmasUpdatePartitionLiveHelp = function() {
+    const box = ensureLiveHelpBox();
+    if (!box) return;
+
+    const engEl = document.getElementById("pmEngine");
+    const stEl = document.getElementById("pmState");
+    const nameEl = document.getElementById("pmName");
+    const portEl = document.getElementById("pmPort");
+    const keyEl = document.getElementById("pmApiKey");
+
+    const engVal = engEl ? engEl.value : "llama-layer";
+    const stVal = (stEl ? stEl.value : "UP").toUpperCase();
+    const pName = nameEl && nameEl.value ? nameEl.value : "part-alpha";
+    const pPort = portEl && portEl.value ? portEl.value : "8000";
+    const hasKey = !!(keyEl && keyEl.value.trim());
+
+    const eng = ENGINE_HELP[engVal] || ENGINE_HELP["llama-layer"];
+    const st = STATE_HELP[stVal] || STATE_HELP["UP"];
+
+    box.innerHTML = `
+      <div class="lh-title">Live Context Inspector — ${pName} (:${pPort})</div>
+      <div class="lh-row">
+        <span class="lh-tag" style="background:${eng.badge};color:#fff;">ENGINE</span>
+        <strong>${eng.label}</strong><br/>
+        <span style="color:#c9d1d9;">${eng.desc}</span>
+      </div>
+      <div class="lh-row">
+        <span class="lh-tag" style="background:${st.badge};color:#fff;">STATE: ${stVal}</span>
+        <span style="color:#c9d1d9;">${st.desc}</span>
+      </div>
+      <div class="lh-row">
+        <span class="lh-tag" style="background:${hasKey ? '#1f6feb' : '#30363d'};color:#fff;">AUTH: ${hasKey ? 'API KEY LOCKED' : 'OPEN'}</span>
+        <span style="color:#c9d1d9;">${hasKey ? 'Requires <code>Authorization: Bearer &lt;key&gt;</code> on Port :' + pPort + '. Unauthenticated requests return HTTP 401.' : 'No API key assigned — Port :' + pPort + ' accepts open LAN/localhost requests.'}</span>
+      </div>
+    `;
+  };
+
+  function hookLiveHelpEvents() {
+    const origRender = window.renderPartitionModal;
+    if (typeof origRender === "function" && !origRender._bmasHelpWrapped) {
+      window.renderPartitionModal = function() {
+        const res = origRender.apply(this, arguments);
+        window.bmasUpdatePartitionLiveHelp();
+        return res;
+      };
+      window.renderPartitionModal._bmasHelpWrapped = true;
+    }
+
+    const origMeta = window.updateActivePartitionMeta;
+    if (typeof origMeta === "function" && !origMeta._bmasHelpWrapped) {
+      window.updateActivePartitionMeta = function() {
+        const res = origMeta.apply(this, arguments);
+        window.bmasUpdatePartitionLiveHelp();
+        return res;
+      };
+      window.updateActivePartitionMeta._bmasHelpWrapped = true;
+    }
+
+    ["pmEngine", "pmState", "pmName", "pmPort", "pmApiKey"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener("change", window.bmasUpdatePartitionLiveHelp);
+        el.addEventListener("input", window.bmasUpdatePartitionLiveHelp);
+      }
+    });
+
+    window.bmasUpdatePartitionLiveHelp();
+  }
+
+  document.addEventListener("DOMContentLoaded", hookLiveHelpEvents);
+})();
+</script>
 </body>
 </html>
