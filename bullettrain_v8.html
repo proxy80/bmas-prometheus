@@ -93,9 +93,9 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0x9db8d6, 600, 42000);
+scene.fog = new THREE.Fog(0x9db8d6, 600, 44000);
 
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.5, 75000);
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth/window.innerHeight, 0.5, 75000);
 camera.up.set(0, 1, 0);
 camera.position.set(0, 800, 2000);
 
@@ -126,11 +126,11 @@ for(let i=0;i<CN;i++){
   const r=13200+Math.sin(a*2)*720+Math.cos(a-0.8)*520;
   let elev = 180 + 260 * smoothstep(-0.25, 0.85, Math.cos(a));
 
-  if (uFrac >= 0.77 && uFrac < 0.82) {
-    const tDip = smoothstep(0.77, 0.82, uFrac);
+  if (uFrac >= 0.755 && uFrac < 0.835) {
+    const tDip = smoothstep(0.755, 0.835, uFrac);
     elev = elev * (1 - tDip) + 110 * tDip;
-  } else if (uFrac >= 0.82 && uFrac < 0.905) {
-    const tClimb = smoothstep(0.82, 0.905, uFrac);
+  } else if (uFrac >= 0.835 && uFrac < 0.905) {
+    const tClimb = smoothstep(0.835, 0.905, uFrac);
     const sClimb = tClimb * tClimb * (3 - 2 * tClimb);
     elev = 110 * (1 - sClimb) + 3320 * sClimb;
   } else if (uFrac >= 0.905 && uFrac < 0.942) {
@@ -150,12 +150,10 @@ const curveLen = curve.getLength();
 const trackPts = curve.getSpacedPoints(800);
 const UP = new THREE.Vector3(0,1,0);
 
-const c0 = curve.getPointAt(0);
-const inDir = new THREE.Vector3(-c0.x,0,-c0.z).normalize();
 const sideEdge = new THREE.Vector3().crossVectors(curve.getTangentAt(0.015).clone().normalize(), UP).normalize();
 const CASTLE = curve.getPointAt(0.015).clone().addScaledVector(sideEdge, 760);
 const LAKE = new THREE.Vector3(150,-2,650);
-const CHASM_PT = curve.getPointAt(0.815);
+const CHASM_PT = curve.getPointAt(0.805);
 
 function terrainH(x,z){
   const d=Math.sqrt(x*x+z*z);
@@ -189,12 +187,12 @@ function terrainH(x,z){
     h = lerp(h, 42 + dune + mesa, desertMask * 0.75);
   }
 
-  // Deep sheer-walled chasm at u = 0.815 (dry canyon floor below ocean level)
+  // Long, deep chasm spanning the tunnel/gorge crossing
   const dChasm = Math.hypot(x - CHASM_PT.x, z - CHASM_PT.z);
-  const chasmMask = 1.0 - smoothstep(550, 2100, dChasm);
+  const chasmMask = 1.0 - smoothstep(850, 3400, dChasm);
   if (chasmMask > 0.004) {
-    const cliffRibs = Math.sin(dChasm * 0.018) * 90 + Math.cos(dChasm * 0.042) * 30;
-    h = lerp(h, -2600 + cliffRibs, Math.pow(chasmMask, 0.75));
+    const cliffRibs = Math.sin(dChasm * 0.015) * 110 + Math.cos(dChasm * 0.035) * 35;
+    h = lerp(h, -3200 + cliffRibs, Math.pow(chasmMask, 0.72));
   }
 
   // Solid physical Mount Everest massif hugging the climb & downhill curvature (u = 0.85..0.955)
@@ -230,7 +228,6 @@ function terrainH(x,z){
   const ld = Math.sqrt((x-LAKE.x)*(x-LAKE.x)+(z-LAKE.z)*(z-LAKE.z));
   h = lerp(h, -14, 1-smoothstep(330,660,ld));
 
-  // Wide track & train visibility shelf so mountain ridges never swallow or hide the train
   let minD2 = 1e12, trackY = 9999;
   for(let i=0;i<trackPts.length;i++){
     const dx=x-trackPts[i].x, dz=z-trackPts[i].z;
@@ -361,7 +358,6 @@ scene.add(new THREE.Points(starGeo, starMat));
     const nv=vn(x*0.01,z*0.01);
 
     if(h < -35) {
-      // Deep canyon rock walls & abyss floor (not blue ocean)
       tmp.copy(cRock).lerp(cGravel, nv * 0.5);
     } else if(h < -5) {
       tmp.copy(cSeabed).lerp(cSand, smoothstep(-24, -5, h) * 0.5);
@@ -397,7 +393,7 @@ scene.add(new THREE.Points(starGeo, starMat));
   terrainTex.repeat.set(110,110);
   scene.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({vertexColors:true, map:terrainTex})));
 
-  // Ocean sheet with chasm cutout so the deep abyss stays dry & steep
+  // Ocean sheet with wide chasm cutout so the long abyss stays dry & deep
   const oceanGeo = new THREE.PlaneGeometry(54000, 54000, 1, 1);
   oceanGeo.rotateX(-Math.PI / 2);
   const oceanMat = new THREE.MeshStandardMaterial({
@@ -413,7 +409,7 @@ scene.add(new THREE.Points(starGeo, starMat));
     );
     shader.fragmentShader = 'uniform vec2 uChasmXZ;\nvarying vec3 vWPos;\n' + shader.fragmentShader.replace(
       'void main() {',
-      'void main() {\n  if (distance(vWPos.xz, uChasmXZ) < 2600.0) discard;'
+      'void main() {\n  if (distance(vWPos.xz, uChasmXZ) < 3600.0) discard;'
     );
   };
   const oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
@@ -657,7 +653,7 @@ let castleFlag = null;
   scene.add(trunk); scene.add(leaf);
 }
 
-/* ============================== TWIN CITIES + UPRIGHT CHASM/BAY BRIDGES + RIM WATERFALLS ============================== */
+/* ============================== TWIN CITIES + HIGH-TECH BRIDGES + RIM WATERFALLS ============================== */
 const CITY_BUILDINGS = [];
 {
   const wc=document.createElement('canvas'); wc.width=128; wc.height=256;
@@ -724,16 +720,17 @@ const CITY_BUILDINGS = [];
   beaconInst.instanceMatrix.needsUpdate=true;
   scene.add(beaconInst);
 
-  // Upright towers & cables fanning DOWNWARD from tower tops to deck anchors
-  const pMat = new THREE.MeshStandardMaterial({color:0xf1f5f9, metalness:0.65, roughness:0.25});
+  // High-tech towers, luminous cyan guide ribs & downward cable stays across chasm & bay
+  const pMat = new THREE.MeshStandardMaterial({color:0xf8fafc, metalness:0.75, roughness:0.2});
   const cMat = new THREE.MeshBasicMaterial({color:0x38bdf8});
+  const neonRibMat = new THREE.MeshBasicMaterial({color:0x7dd3fc});
 
-  [0.462, 0.488, 0.512, 0.538].forEach((bu) => {
+  [0.462, 0.488, 0.512, 0.538, 0.785, 0.805, 0.825].forEach((bu) => {
     const bp = curve.getPointAt(bu), bt = curve.getTangentAt(bu).clone().normalize();
     const side = new THREE.Vector3().crossVectors(bt, UP).normalize();
     const deckY = bp.y - 2.0;
     const baseY = terrainH(bp.x, bp.z) - 24;
-    const towerH = Math.max(420, (deckY - baseY) + 340);
+    const towerH = Math.max(460, (deckY - baseY) + 380);
 
     const tower = new THREE.Group();
     const legL = new THREE.Mesh(new THREE.BoxGeometry(14, towerH, 18), pMat);
@@ -742,25 +739,25 @@ const CITY_BUILDINGS = [];
     legR.position.set(34, towerH * 0.5, 0);
 
     const deckLevelLocal = deckY - baseY;
-    const crossDeck = new THREE.Mesh(new THREE.BoxGeometry(84, 14, 20), pMat);
+    const crossDeck = new THREE.Mesh(new THREE.BoxGeometry(86, 14, 22), pMat);
     crossDeck.position.set(0, deckLevelLocal, 0);
-    const crossTop = new THREE.Mesh(new THREE.BoxGeometry(86, 16, 20), pMat);
+    const crossTop = new THREE.Mesh(new THREE.BoxGeometry(88, 16, 22), pMat);
     crossTop.position.set(0, towerH - 36, 0);
-    const crown = new THREE.Mesh(new THREE.BoxGeometry(90, 7, 22), cMat);
-    crown.position.set(0, towerH + 4, 0);
+    const crown = new THREE.Mesh(new THREE.BoxGeometry(94, 8, 24), neonRibMat);
+    crown.position.set(0, towerH + 5, 0);
     tower.add(legL, legR, crossDeck, crossTop, crown);
 
     const topY = towerH - 30;
-    for(let k=-6;k<=6;k++){
+    for(let k=-7;k<=7;k++){
       if(k===0) continue;
-      const zDeck = k * 58;
+      const zDeck = k * 56;
       const dy = topY - deckLevelLocal;
       const len = Math.hypot(zDeck, dy);
-      const cabL = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, len, 6), cMat);
+      const cabL = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, len, 6), cMat);
       cabL.position.set(-34, (topY + deckLevelLocal)*0.5, zDeck*0.5);
       cabL.rotation.x = -Math.atan2(zDeck, dy);
 
-      const cabR = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, len, 6), cMat);
+      const cabR = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, len, 6), cMat);
       cabR.position.set(34, (topY + deckLevelLocal)*0.5, zDeck*0.5);
       cabR.rotation.x = -Math.atan2(zDeck, dy);
       tower.add(cabL, cabR);
@@ -771,14 +768,14 @@ const CITY_BUILDINGS = [];
     scene.add(tower);
   });
 
-  // Varied PCH-style bridge arches & grounded posts across valleys
-  const archMat = new THREE.MeshStandardMaterial({color:0x38bdf8, metalness:0.35, roughness:0.35});
+  // High-tech arched trusses & luminous deck strips across valley/chasm crossings
+  const archMat = new THREE.MeshStandardMaterial({color:0x38bdf8, metalness:0.45, roughness:0.25});
   [
-    { s: 0.16, e: 0.27, h: 150 },
-    { s: 0.44, e: 0.56, h: 240 },
-    { s: 0.75, e: 0.87, h: 340 }
+    { s: 0.16, e: 0.27, h: 160 },
+    { s: 0.44, e: 0.56, h: 250 },
+    { s: 0.75, e: 0.86, h: 360 }
   ].forEach((sec) => {
-    const steps = 16;
+    const steps = 18;
     for(let i=0;i<=steps;i++){
       const uP = sec.s + (i/steps)*(sec.e - sec.s);
       const pt = curve.getPointAt(uP);
@@ -788,37 +785,40 @@ const CITY_BUILDINGS = [];
         const px = pt.x + side.x*lat, pz = pt.z + side.z*lat;
         const gY = terrainH(px, pz) - 30;
         const pH = Math.max(24, (pt.y - 4) - gY);
-        const post = new THREE.Mesh(new THREE.BoxGeometry(7, pH, 7), pMat);
+        const post = new THREE.Mesh(new THREE.BoxGeometry(7.5, pH, 7.5), pMat);
         post.position.set(px, gY + pH*0.5, pz);
         post.lookAt(px + tan.x, gY + pH*0.5, pz + tan.z);
         scene.add(post);
       });
       const ribY = pt.y + Math.sin((i/steps)*Math.PI)*sec.h;
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(48, 6, 12), archMat);
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(52, 6.5, 13), archMat);
       rib.position.set(pt.x, ribY, pt.z);
       rib.lookAt(pt.x + tan.x, ribY, pt.z + tan.z);
       scene.add(rib);
+
+      const deckGlow = new THREE.Mesh(new THREE.BoxGeometry(20, 1.5, 24), neonRibMat);
+      deckGlow.position.set(pt.x, pt.y - 1.5, pt.z);
+      deckGlow.lookAt(pt.x + tan.x, pt.y - 1.5, pt.z + tan.z);
+      scene.add(deckGlow);
     }
   });
 
-  // Cliff-rim waterfalls pouring DOWNWARD along the canyon walls into the chasm
+  // Cliff-rim waterfalls pouring DOWNWARD along the wide canyon walls
   const wfMat = new THREE.MeshBasicMaterial({
     map: streakTex, color: 0xe0f7ff, transparent: true, opacity: 0.65,
     side: THREE.DoubleSide, depthWrite: false
   });
-  for(let i=0;i<8;i++){
-    const ang = (i/8)*Math.PI*2 + 0.25;
-    const rimR = 2050 + (i%2)*140;
+  for(let i=0;i<10;i++){
+    const ang = (i/10)*Math.PI*2 + 0.25;
+    const rimR = 3250 + (i%2)*160;
     const rx = CHASM_PT.x + Math.cos(ang)*rimR;
     const rz = CHASM_PT.z + Math.sin(ang)*rimR;
     const rimY = Math.max(80, terrainH(rx, rz));
-    const botY = -1700;
-    const fallH = Math.max(800, rimY - botY);
+    const botY = -2200;
+    const fallH = Math.max(900, rimY - botY);
 
-    // Narrower vertical cascade ribbon hugging the rim cliff wall & pouring downward
-    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(36, fallH, 1, 8), wfMat);
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(42, fallH, 1, 8), wfMat);
     sheet.position.set(rx, rimY - fallH * 0.5, rz);
-    // Face inward toward chasm center while staying strictly vertical (no tilt upward like a pylon)
     const inwardAngle = Math.atan2(CHASM_PT.x - rx, CHASM_PT.z - rz);
     sheet.rotation.set(0, inwardAngle, 0);
     scene.add(sheet);
@@ -919,7 +919,6 @@ const cloudPts=new THREE.Points(cloudGeo,new THREE.ShaderMaterial({
 cloudPts.frustumCulled=false;
 scene.add(cloudPts);
 
-// Plush 3D Cumulus Cloud Clusters (soft sunlit towers with blue-tinted undersides)
 const cumulusGroup = new THREE.Group();
 {
   const puffGeo = new THREE.DodecahedronGeometry(1, 3);
@@ -1152,7 +1151,6 @@ function updateSparks(dt){
   sparkGeo.attributes.position.needsUpdate=true;
 }
 
-// Keep vapor compact & off to the sides so FPV chase view stays crystal clear (no windshield-wiper mist wall)
 const VAP_N=120;
 const vapor=[];
 for(let i=0;i<VAP_N;i++){
@@ -1390,7 +1388,7 @@ function updateSky(dt){
   windZ=lerp(windZ,Math.sin(time*0.23)*gust*0.4,dt*0.5);
 }
 
-/* ============================== CAMERAS (PULLBACK & DOWNWARD FRAMING, ZERO BOUNCE) ============================== */
+/* ============================== CAMERAS (TRAIN ALWAYS IN FRAME + SCENIC LOOKBACK) ============================== */
 let camMode=0;
 const camDesired=new THREE.Vector3();
 const lookTarget=new THREE.Vector3();
@@ -1418,64 +1416,62 @@ function updateCamera(dt){
     const isEverestDescent = (uHead > 0.942 || uHead < 0.04);
 
     if (isChasm) {
-      // Back out wide & high over the chasm, looking down into the abyss & rim waterfalls
+      // Wide high view over the full chasm & waterfalls while keeping the train anchored in frame
       camDesired.set(
-        trainPos.x - trainTan.x * 260 + sideV.x * 160,
-        trainPos.y + 260,
-        trainPos.z - trainTan.z * 260 + sideV.z * 160
+        trainPos.x - trainTan.x * 210 + sideV.x * 135,
+        trainPos.y + 190,
+        trainPos.z - trainTan.z * 210 + sideV.z * 135
       );
       lookTarget.set(
-        trainPos.x * 0.55 + CHASM_PT.x * 0.45,
-        trainPos.y - 240,
-        trainPos.z * 0.55 + CHASM_PT.z * 0.45
+        trainPos.x * 0.78 + CHASM_PT.x * 0.22,
+        trainPos.y - 115,
+        trainPos.z * 0.78 + CHASM_PT.z * 0.22
       );
     } else if (isEverestClimb) {
-      // Back away up/out from the mountain climb so the train & steep slope below stay in full view
+      // Backed-out mountain lookback that keeps the climbing train & terrain clearly visible
       camDesired.set(
-        trainPos.x - trainTan.x * 220 + sideV.x * 95,
-        trainPos.y + 115,
-        trainPos.z - trainTan.z * 220 + sideV.z * 95
+        trainPos.x - trainTan.x * 165 + sideV.x * 78,
+        trainPos.y + 82,
+        trainPos.z - trainTan.z * 165 + sideV.z * 78
       );
       lookTarget.set(
-        trainPos.x + trainTan.x * 75,
-        trainPos.y - 55,
-        trainPos.z + trainTan.z * 75
+        trainPos.x + trainTan.x * 42,
+        trainPos.y - 22,
+        trainPos.z + trainTan.z * 42
       );
     } else if (isEverestDescent) {
-      // Sweeping downhill chase view looking down the mountain grade toward the valley & castle
+      // Downhill lookback keeping the descending train & mountain grade framed together
       camDesired.set(
-        trainPos.x - trainTan.x * 195 + sideV.x * 75,
-        trainPos.y + 95,
-        trainPos.z - trainTan.z * 195 + sideV.z * 75
+        trainPos.x - trainTan.x * 155 + sideV.x * 65,
+        trainPos.y + 72,
+        trainPos.z - trainTan.z * 155 + sideV.z * 65
       );
       lookTarget.set(
-        trainPos.x + trainTan.x * 90,
-        trainPos.y - 65,
-        trainPos.z + trainTan.z * 90
+        trainPos.x + trainTan.x * 55,
+        trainPos.y - 35,
+        trainPos.z + trainTan.z * 55
       );
     } else if ((uHead >= 0.25 && uHead <= 0.44) || (uHead >= 0.56 && uHead <= 0.74)) {
-      // City sector: pulled back slightly above the 3rd car back with clean building clearance
       camDesired.set(
         trainPos.x - trainTan.x * 105 + sideV.x * 14,
         trainPos.y + 24,
         trainPos.z - trainTan.z * 105 + sideV.z * 14
       );
       lookTarget.set(
-        trainPos.x + trainTan.x * 85,
+        trainPos.x + trainTan.x * 75,
         trainPos.y - 4,
-        trainPos.z + trainTan.z * 85
+        trainPos.z + trainTan.z * 75
       );
     } else {
-      // Default scenic chase: backed out and angled downward over the terrain below
       camDesired.set(
-        trainPos.x - trainTan.x * 155 + sideV.x * 42,
-        trainPos.y + 62,
-        trainPos.z - trainTan.z * 155 + sideV.z * 42
+        trainPos.x - trainTan.x * 145 + sideV.x * 38,
+        trainPos.y + 56,
+        trainPos.z - trainTan.z * 145 + sideV.z * 38
       );
       lookTarget.set(
-        trainPos.x + trainTan.x * 95,
-        trainPos.y - 28,
-        trainPos.z + trainTan.z * 95
+        trainPos.x + trainTan.x * 80,
+        trainPos.y - 20,
+        trainPos.z + trainTan.z * 80
       );
     }
 
