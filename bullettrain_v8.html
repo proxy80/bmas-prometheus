@@ -1458,35 +1458,33 @@ const valleyCamPos=(function(){
   return p.clone().addScaledVector(side,55).setY(p.y+4);
 })();
 /* v8-molded-camera-physics */
-let camVel = new THREE.Vector3();
-let smoothAltY = null;
-function moldCameraStep(dt, targetPos, lookPos, stiffness, _bankAmount){
-  const alpha = 1 - Math.exp(-stiffness * dt);
+let fpvSmoothPos = null;
+let fpvSmoothLook = null;
 
-  // Smooth horizontal tracking
-  camera.position.x += (targetPos.x - camera.position.x) * alpha;
-  camera.position.z += (targetPos.z - camera.position.z) * alpha;
+function moldCameraStep(dt, targetPos, lookPos, _stiffness, _bankAmount){
+  const safeDt = Math.min(dt || 0.016, 0.05);
+  camera.up.set(0, 1, 0);
+  if (!fpvSmoothPos) fpvSmoothPos = camera.position.clone();
+  if (!fpvSmoothLook) fpvSmoothLook = lookPos.clone();
 
-  // Low-pass filter vertical altitude so drone glides smoothly up/down mountains without bouncing
-  if (smoothAltY === null) smoothAltY = targetPos.y;
-  const altAlpha = 1 - Math.exp(-Math.min(stiffness * 0.65, 4.2) * dt);
-  smoothAltY += (targetPos.y - smoothAltY) * altAlpha;
+  const xzAlpha = 1 - Math.exp(-4.5 * safeDt);
+  const yAlpha  = 1 - Math.exp(-1.65 * safeDt);
+  const lookAlpha = 1 - Math.exp(-5.0 * safeDt);
 
-  let minSafeY = smoothAltY;
-  if (typeof terrainH === 'function') {
-    const gHere = terrainH(camera.position.x, camera.position.z) + 36;
-    if (gHere > minSafeY) minSafeY = gHere;
-  }
-  camera.position.y += (minSafeY - camera.position.y) * Math.min(1, dt * 5.0);
+  fpvSmoothPos.x += (targetPos.x - fpvSmoothPos.x) * xzAlpha;
+  fpvSmoothPos.z += (targetPos.z - fpvSmoothPos.z) * xzAlpha;
+  fpvSmoothPos.y += (targetPos.y - fpvSmoothPos.y) * yAlpha;
 
-  // Keep sky dome centered smoothly if present
-  if (typeof skyDome !== 'undefined' && skyDome) {
-    skyDome.position.copy(camera.position);
-  }
+  fpvSmoothLook.x += (lookPos.x - fpvSmoothLook.x) * lookAlpha;
+  fpvSmoothLook.y += (lookPos.y - fpvSmoothLook.y) * lookAlpha;
+  fpvSmoothLook.z += (lookPos.z - fpvSmoothLook.z) * lookAlpha;
 
-  camera.lookAt(lookPos.x, lookPos.y, lookPos.z);
+  camera.position.copy(fpvSmoothPos);
+  camera.lookAt(fpvSmoothLook.x, fpvSmoothLook.y, fpvSmoothLook.z);
 }
 function updateCamera(dt){
+  if (typeof camera !== 'undefined') camera.up.set(0, 1, 0);
+  if (typeof camera !== 'undefined') camera.up.set(0, 1, 0);
   const fovTarget = camMode===2 ? (function(){ const d=camera.position.distanceTo(trainPos); return d>4000?11:(d>1500?26:45); })() : 60;
   camera.fov+=(fovTarget-camera.fov)*Math.min(1,dt*2.5);
   camera.updateProjectionMatrix();
@@ -2024,7 +2022,7 @@ animate();
         }
       }
     });
-    if (skyDome) skyDome.visible = state;
+    if (animeSkyDome) animeSkyDome.visible = state;
     if (btn) btn.textContent = 'Anime Cel Look: ' + (state ? 'ON' : 'OFF') + ' [V]';
   }
 
@@ -2084,9 +2082,9 @@ animate();
       }
     `
   });
-  const skyDome = new THREE.Mesh(skyGeo, skyMat);
-  skyDome.userData = { isAnimeSky: true };
-  scene.add(skyDome);
+  const animeSkyDome = new THREE.Mesh(skyGeo, skyMat);
+  animeSkyDome.userData = { isAnimeSky: true };
+  scene.add(animeSkyDome);
 
   const btn = document.createElement('button');
   btn.textContent = 'Anime Cel Look: ON [V]';
