@@ -324,49 +324,40 @@
 
   // Deterministic terrain heightfield for any world (x, z) + local milepost context
   function getTerrainHeight(wx, wz, refMile, refTrackPos) {
-    const m = ((refMile % 100) + 100) % 100;
+    // O(1) analytical projection onto the 100-mile closed loop so the ENTIRE corridor is carved
+    let theta = Math.atan2(wz / RZ, wx / RX);
+    if (theta < 0) theta += Math.PI * 2;
+    const nearestMile = (theta / (Math.PI * 2)) * 100.0;
+    const nearestPos = getTrackWorldPos(nearestMile, new THREE.Vector3());
+    const dTrack = Math.hypot(wx - nearestPos.x, wz - nearestPos.z);
+
+    const m = nearestMile;
     const n1 = Math.sin(wx * 0.0009 + wz * 0.0007) * 55;
     const n2 = Math.cos(wx * 0.0021 - wz * 0.0018) * 28;
     const n3 = Math.sin(wx * 0.0045 + wz * 0.0042) * 12;
-
     let h = 24 + n1 + n2 + n3;
 
-    // Biome-specific relief
     if (m < 18) {
-      // Pacific Coast & Split-River City: flat urban basin + river channel at Mile 4-5
       h = 18 + n3 * 0.5;
-      if (m >= BRIDGE_START_MI - 0.3 && m <= BRIDGE_END_MI + 0.3) {
-        h = -18; // Deep river channel under the 1-mile bridge
-      }
+      if (m >= BRIDGE_START_MI - 0.35 && m <= BRIDGE_END_MI + 0.35) h = -18;
     } else if (m < 42) {
-      // Desert mesas (stepped plateaus)
       const mesa = Math.max(0, Math.sin(wx * 0.0013) * Math.cos(wz * 0.0011));
       h = 38 + (mesa > 0.45 ? 110 : mesa * 45) + n3;
     } else if (m < 74) {
-      // High-Cap Alpine Mountains
       const ridge = Math.abs(Math.sin(wx * 0.0012) * Math.cos(wz * 0.0012)) * 390;
       h = 120 + ridge + n1 + n2;
     } else {
-      // Emerald Valley & Lake
       h = 28 + Math.abs(n1) * 1.4 + n2;
     }
 
-    // Carve clean viaduct corridor EXCEPT inside the mountain tunnel (where mountain rises overhead!)
-    const dx = wx - refTrackPos.x;
-    const dz = wz - refTrackPos.z;
-    const dTrack = Math.hypot(dx, dz);
-    const inTunnel = (m >= TUNNEL_START_MI && m <= TUNNEL_END_MI);
-
-    if (inTunnel) {
-      // Mountain peak rises solidly over the tunnel bore
-      if (dTrack < 280) {
-        h = Math.max(h, refTrackPos.y + 85 + Math.cos(dTrack / 280 * Math.PI * 0.5) * 95);
-      }
-    } else if (dTrack < 120 && !(m >= BRIDGE_START_MI && m <= BRIDGE_END_MI)) {
-      const clearY = refTrackPos.y - 22;
+    // Permanently carve a wide, clean corridor along the entire 100-mile track
+    // (Tunnel has its own dedicated rock shell & inner bore so portals are NEVER blocked by terrain)
+    if (dTrack < 240 && !(m >= BRIDGE_START_MI - 0.2 && m <= BRIDGE_END_MI + 0.2)) {
+      const clearY = nearestPos.y - 24;
       if (h > clearY) {
-        const blend = Math.max(0, Math.min(1, (120 - dTrack) / 70));
-        h = h * (1 - blend) + clearY * blend;
+        const blend = Math.max(0, Math.min(1, (240 - dTrack) / 140));
+        const smooth = blend * blend * (3 - 2 * blend);
+        h = h * (1 - smooth) + clearY * smooth;
       }
     }
     return h;
@@ -518,8 +509,9 @@
   scene.add(trackInst, railLInst, railRInst);
 
   // Tunnel Bore Arches (Instanced, shown during Mile 52.0 - 54.5)
-  const tunnelArchGeo = new THREE.TorusGeometry(13.5, 2.2, 8, 20, Math.PI);
-  const tunnelArchMat = new THREE.MeshStandardMaterial({ color: 0x262c36, roughness: 0.9 });
+  const tunnelArchGeo = new THREE.CylinderGeometry(14.5, 16.5, TRACK_STEP_MI * MILE_M + 4.0, 18, 1, true, 0, Math.PI);
+  tunnelArchGeo.rotateZ(Math.PI / 2); tunnelArchGeo.rotateY(Math.PI / 2);
+  const tunnelArchMat = new THREE.MeshStandardMaterial({ color: 0x1e242e, roughness: 0.92, side: THREE.DoubleSide });
   const tunnelInst = new THREE.InstancedMesh(tunnelArchGeo, tunnelArchMat, TRACK_SEGS);
   const tunnelGlowGeo = new THREE.BoxGeometry(0.5, 0.5, 14);
   const tunnelGlowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
@@ -1208,10 +1200,30 @@
       camera.lookAt(trainLocal);
     }
 
-    // Hard terrain clearance (outside tunnel)
-    if (!inTunnel) {
-      const camGround = getTerrainHeight(originX + camera.position.x, originZ + camera.position.z, currentMile, leadFrame.pos);
-      if (camera.position.y < camGround + 12) camera.position.y = camGround + 12;
+    // Bulletproof Mountain & Viaduct Camera Collision Avoidance
+    if (inTunnel) {
+      // Lock camera safely inside the tunnel bore so it never clips through tunnel walls/ceiling
+      const tunnelSafe = trainLocal.clone()
+        .addScaledVector(leadFrame.tan, -28)
+        .addScaledVector(leadFrame.right, 2.4);
+      tunnelSafe.y = trainLocal.y + 5.2;
+      camera.position.lerp(tunnelSafe, Math.min(1, rawDt * 8.0));
+      camera.lookAt(trainLocal.clone().addScaledVector(leadFrame.tan, 20));
+    } else {
+      let maxGround = -Infinity;
+      const offsets = [[0,0], [35,0], [-35,0], [0,35], [0,-35]];
+      for (const frac of [1.0, 0.7, 0.4]) {
+        const bx = originX + camera.position.x * frac;
+        const bz = originZ + camera.position.z * frac;
+        for (const [ox, oz] of offsets) {
+          const gh = getTerrainHeight(bx + ox, bz + oz, currentMile, leadFrame.pos);
+          if (gh > maxGround) maxGround = gh;
+        }
+      }
+      const minSafeY = Math.max(maxGround + 18.0, 16.0);
+      if (camera.position.y < minSafeY) {
+        camera.position.y = minSafeY;
+      }
     }
 
     // 8. Supersonic Mach Cone Acoustics
