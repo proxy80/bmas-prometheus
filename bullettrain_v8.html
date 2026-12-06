@@ -1038,7 +1038,7 @@ softRamp.needsUpdate = true;
 function setAnimeLook(on){
   animeOn = on;
   scene.traverse((obj) => {
-    if (!obj.isMesh || !obj.material) return;
+    if (!obj.isMesh || !obj.material || obj.isInstancedMesh) return;
     if (obj.material.name === 'oceanMat' || obj.material.name === 'cityBuildingMat') return;
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
     const next = mats.map((m) => {
@@ -1047,9 +1047,9 @@ function setAnimeLook(on){
       if (m.userData && m.userData.animeMat) return m.userData.animeMat;
 
       const c = m.color ? m.color.clone() : new THREE.Color(0xdbeafe);
-      c.offsetHSL(0, 0.05, -0.04);
+      c.offsetHSL(0, 0.04, -0.02);
       const em = m.emissive ? m.emissive.clone() : new THREE.Color(0x000000);
-      const emInt = Math.min(m.emissiveIntensity || 0, 0.35);
+      const emInt = Math.min(m.emissiveIntensity || 0, 0.3);
 
       const toon = new THREE.MeshToonMaterial({
         color: c, map: m.map || null, gradientMap: softRamp,
@@ -1760,34 +1760,47 @@ const karstMistGroup = new THREE.Group();
 /* ============================== MAIN LOOP ============================== */
 setTimeout(() => setAnimeLook(true), 120);
 curve.getPointAt(0,trainPos);
+let v8ErrShown = false;
+function showV8Err(err){
+  if (v8ErrShown) return;
+  v8ErrShown = true;
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;inset:16px;z-index:99999;background:rgba(127,29,29,0.92);color:#fff;padding:16px;border-radius:10px;font-family:monospace;font-size:12px;white-space:pre-wrap;overflow:auto;';
+  box.textContent = 'V8 Runtime Error (prevents silent black screen):\n' + (err && (err.stack || err.message) || String(err));
+  document.body.appendChild(box);
+}
 function animate(){
   requestAnimationFrame(animate);
-  const dt=clamp(clock.getDelta(),0.0001,0.05);
-  time+=dt;
-  if (castleFlag) castleFlag.rotation.y = Math.sin(time * 4.5) * 0.22;
-  if (typeof karstMistGroup !== 'undefined') {
-    for (let i = 0; i < karstMistGroup.children.length; i++) {
-      const sp = karstMistGroup.children[i];
-      const ud = sp.userData;
-      if (ud) {
-        sp.position.x = ud.baseX + Math.sin(time * 0.25 + ud.phase) * 45;
-        sp.position.z = ud.baseZ + Math.cos(time * 0.22 + ud.phase) * 45;
+  try {
+    const dt=clamp(clock.getDelta(),0.0001,0.05);
+    time+=dt;
+    if (castleFlag) castleFlag.rotation.y = Math.sin(time * 4.5) * 0.22;
+    if (typeof karstMistGroup !== 'undefined') {
+      for (let i = 0; i < karstMistGroup.children.length; i++) {
+        const sp = karstMistGroup.children[i];
+        const ud = sp.userData;
+        if (ud) {
+          sp.position.x = ud.baseX + Math.sin(time * 0.25 + ud.phase) * 45;
+          sp.position.z = ud.baseZ + Math.cos(time * 0.22 + ud.phase) * 45;
+        }
       }
     }
+    if (typeof streakTex !== 'undefined') streakTex.offset.y = (streakTex.offset.y - dt * 0.85) % 1;
+    updateTrain(dt);
+    updateSparks(dt);
+    updateVapor(dt);
+    updateRings(dt);
+    updateClouds(dt);
+    updateBirds();
+    updateRain(dt);
+    updateLightning(dt);
+    updateSky(dt);
+    updateCamera(dt);
+    updateHUD(dt);
+    renderer.render(scene,camera);
+  } catch (err) {
+    showV8Err(err);
   }
-  if (typeof streakTex !== 'undefined') streakTex.offset.y = (streakTex.offset.y - dt * 0.85) % 1;
-  updateTrain(dt);
-  updateSparks(dt);
-  updateVapor(dt);
-  updateRings(dt);
-  updateClouds(dt);
-  updateBirds();
-  updateRain(dt);
-  updateLightning(dt);
-  updateSky(dt);
-  updateCamera(dt);
-  updateHUD(dt);
-  renderer.render(scene,camera);
 }
 animate();
 })();
