@@ -255,3 +255,7 @@ Built on a bare-metal **NVIDIA RTX 3070 (8 GB VRAM)** using **Prometheus** runni
 - **Live Single-File WebGL Simulation:** [`bullettrain_v7.html` (Launch Live Demo)](https://proxy80.github.io/bmas-prometheus/bullettrain_v7.html)
 - **What Qwen4-35B + Smart Proxy Generated:** Full 20-mile closed-loop spline viaduct, procedural smoke/mist billboards, Web Audio API speed-of-sound acoustic delay (`343 m/s`) for sonic booms and lightning, Fresnel lake shader, and 4 dynamic cameras—verified through the Smart Proxy static syntax gate.
 - **What Human Engineering Refined:** Fixed runtime WebGL `InstancedMesh` binding, flipped forward train kinematics, built the continuous Mach 1–2 crushed-air bow cushion, added night forward spotlights, carved a clean mountain-pass corridor, and upgraded the viaduct to a 3D textured concrete deck with ballast, sleepers, and wheel-aligned steel rails.
+
+---
+
+**Estimated Capacity (Single 8-GPU License):** On a reference bare-metal node equipped with 8× NVIDIA RTX 5090 GPUs (256 GB aggregate VRAM) running a 35B-class hybrid-attention model, a single Prometheus license is estimated to support up to 1M-token context windows and roughly 50–100 concurrent active API connections (typically serving 500–1,000 organizational seats under standard staggered workloads). Actual throughput and concurrency depend on quantization, active context length, and prefix caching. For high-availability (N+1) or larger seat counts, multiple 8-GPU nodes can be scaled horizontally behind a standard load balancer.
