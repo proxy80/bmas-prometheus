@@ -178,6 +178,32 @@ function terrainH(x,z){
   const ld = Math.sqrt((x-LAKE.x)*(x-LAKE.x)+(z-LAKE.z)*(z-LAKE.z));
   h = lerp(h, -14, 1-smoothstep(330,660,ld));
 
+  /* v8-avatar-chasm-terrain */
+  if (typeof curve !== 'undefined') {
+    const cMid = curve.getPointAt(0.50);
+    const cd = Math.hypot(x - cMid.x, z - cMid.z);
+    // Deep carved gorge trough beneath the bridge span, wide enough to read in High Orbit
+    const gorgeMask = 1.0 - smoothstep(420, 2900, cd);
+    const gorgeWall = smoothstep(260, 1450, cd);
+    if (gorgeMask > 0.005) {
+      const terrace = Math.sin(cd * 0.018) * 38 * gorgeWall;
+      const chasmFloor = -680 + terrace;
+      h = lerp(h, chasmFloor, gorgeMask * 0.96);
+    }
+  }
+  /* v8-tunnel-chasm-carve */
+  if (typeof curve !== 'undefined') {
+    const tunCenter = curve.getPointAt(0.825);
+    const tdChasm = Math.hypot(x - tunCenter.x, z - tunCenter.z);
+    // Wide, mile-scale deep chasm centered at the tunnel crossing
+    const chasmMask = 1.0 - smoothstep(650, 4400, tdChasm);
+    const wallStep = smoothstep(420, 2400, tdChasm);
+    if (chasmMask > 0.004) {
+      const ledge = Math.sin(tdChasm * 0.011) * 95 * wallStep + Math.cos(tdChasm * 0.027) * 35;
+      const deepFloor = -1760 + ledge;
+      h = lerp(h, deepFloor, chasmMask * 0.97);
+    }
+  }
   // Strict corridor clearance so hills & ridges never poke through or clip the viaduct
   let minD2 = 1e12, trackY = 9999;
   for(let i=0;i<trackPts.length;i++){
@@ -1625,5 +1651,105 @@ animate();
   requestAnimationFrame(tick);
 })();
 </script>
+
+/* v8-avatar-chasm-setpiece */
+(function(){
+  if (typeof scene === 'undefined' || typeof curve === 'undefined' || typeof terrainH !== 'function') return;
+
+  const gorgeCenter = curve.getPointAt(0.50);
+  const gorgeTan = curve.getTangentAt(0.50).clone().normalize();
+  const gorgeSide = new THREE.Vector3().crossVectors(gorgeTan, new THREE.Vector3(0,1,0)).normalize();
+
+  // Lush chasm floor & ledge foliage (Avatar-inspired canyon canopy)
+  const canopyGeo = new THREE.ConeGeometry(28, 85, 7);
+  canopyGeo.translate(0, 42, 0);
+  const canopyMat = new THREE.MeshStandardMaterial({color:0x1f6f43, roughness:0.82, flatShading:true});
+  const bushGeo = new THREE.DodecahedronGeometry(22, 1);
+  const bushMat = new THREE.MeshStandardMaterial({color:0x2d8a56, roughness:0.85, flatShading:true});
+
+  const treeCount = 260;
+  const treeInst = new THREE.InstancedMesh(canopyGeo, canopyMat, treeCount);
+  const bushInst = new THREE.InstancedMesh(bushGeo, bushMat, treeCount);
+  const dummy = new THREE.Object3D();
+  let placed = 0;
+
+  for (let i = 0; i < treeCount * 3 && placed < treeCount; i++) {
+    const ang = (i * 2.3999632) % (Math.PI * 2); // golden-angle distribution across chasm
+    const rad = 140 + ((i * 97) % 1850);
+    const wx = gorgeCenter.x + Math.cos(ang) * rad;
+    const wz = gorgeCenter.z + Math.sin(ang) * rad;
+    const wy = terrainH(wx, wz);
+    if (wy > -120) continue; // keep foliage anchored inside the deep chasm & lower benches
+
+    const sc = 0.8 + (i % 7) * 0.45;
+    dummy.position.set(wx, wy - 4, wz);
+    dummy.scale.set(sc, sc * (0.9 + (i % 4) * 0.25), sc);
+    dummy.rotation.set(0, ang, 0);
+    dummy.updateMatrix();
+    treeInst.setMatrixAt(placed, dummy.matrix);
+
+    dummy.position.set(wx + gorgeSide.x * 24 * sc, wy + 4, wz + gorgeSide.z * 24 * sc);
+    dummy.scale.set(sc * 1.2, sc * 0.75, sc * 1.2);
+    dummy.updateMatrix();
+    bushInst.setMatrixAt(placed, dummy.matrix);
+    placed++;
+  }
+  treeInst.count = bushInst.count = placed;
+  treeInst.instanceMatrix.needsUpdate = bushInst.instanceMatrix.needsUpdate = true;
+  scene.add(treeInst, bushInst);
+
+  // Cascading Waterfalls plunging down the sheer canyon walls into the chasm
+  const wfMat = new THREE.MeshBasicMaterial({
+    color: 0xbfe9ff,
+    transparent: true,
+    opacity: 0.58,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const foamMat = new THREE.MeshBasicMaterial({
+    color: 0xe0f7ff,
+    transparent: true,
+    opacity: 0.42,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+
+  const waterfalls = [];
+  const wallAngles = [-2.35, -1.85, -0.75, 0.75, 1.85, 2.35];
+  wallAngles.forEach((a, idx) => {
+    const rWall = 1250 + (idx % 3) * 320;
+    const wx = gorgeCenter.x + Math.cos(a) * rWall;
+    const wz = gorgeCenter.z + Math.sin(a) * rWall;
+    const rimY = Math.max(80, gorgeCenter.y + 120 - (idx % 2) * 45);
+    const botY = terrainH(wx, wz);
+    const dropH = Math.max(260, rimY - botY);
+
+    const wGeo = new THREE.PlaneGeometry(46 + (idx % 3) * 18, dropH, 1, 8);
+    const wMesh = new THREE.Mesh(wGeo, wfMat);
+    wMesh.position.set(wx, botY + dropH * 0.5, wz);
+    wMesh.lookAt(gorgeCenter.x, botY + dropH * 0.5, gorgeCenter.z);
+    scene.add(wMesh);
+
+    const mistGeo = new THREE.PlaneGeometry(95, 70);
+    mistGeo.rotateX(-Math.PI / 2);
+    const mistMesh = new THREE.Mesh(mistGeo, foamMat);
+    mistMesh.position.set(wx, botY + 8, wz);
+    scene.add(mistMesh);
+
+    waterfalls.push({ wMesh, mistMesh, phase: idx * 1.15, baseH: dropH });
+  });
+
+  // Gentle waterfall shimmer & mist pulse
+  setInterval(() => {
+    const tNow = (typeof time === 'number') ? time : performance.now() * 0.001;
+    for (let i = 0; i < waterfalls.length; i++) {
+      const wf = waterfalls[i];
+      const pulse = 0.88 + 0.16 * Math.sin(tNow * 3.2 + wf.phase);
+      wf.wMesh.scale.x = pulse;
+      wf.mistMesh.scale.set(1 + 0.12 * Math.cos(tNow * 2.5 + wf.phase), 1, 1 + 0.12 * Math.sin(tNow * 2.5 + wf.phase));
+    }
+  }, 60);
+})();
+
 </body>
 </html>
