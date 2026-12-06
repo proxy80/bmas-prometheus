@@ -191,6 +191,17 @@ function terrainH(x,z){
     h = lerp(h, desertH, desertMask * 0.75);
   }
 
+  /* v8-castle-no-overlap-guard */
+  if (typeof CASTLE !== 'undefined') {
+    const cDist = Math.hypot(x - CASTLE.x, z - CASTLE.z);
+    const castleKeepout = 1.0 - smoothstep(420, 1450, cDist);
+    if (castleKeepout > 0.004) {
+      const naturalBase = fbm(x * 0.00055, z * 0.00055) * 110 - 10;
+      const plateauBlend = 1.0 - smoothstep(260, 620, cDist);
+      const targetCastleH = lerp(naturalBase, 540, plateauBlend);
+      h = lerp(h, targetCastleH, castleKeepout);
+    }
+  }
   // Preserve Alpine Castle plateau and Lake
   const pd = Math.sqrt((x-CASTLE.x)*(x-CASTLE.x)+(z-CASTLE.z)*(z-CASTLE.z));
   h = lerp(h, 540, 1-smoothstep(300,680,pd));
@@ -227,17 +238,18 @@ function terrainH(x,z){
   if (typeof curve !== 'undefined') {
     const tunStart = curve.getPointAt(0.805);
     const dTun = Math.hypot(x - tunStart.x, z - tunStart.z);
-    const chasmFactor = 1.0 - smoothstep(550, 4200, dTun);
+    // Steep canyon drop: sheer cliff falloff between 700 and 2100 units, deep floor at -5400
+    const chasmFactor = 1.0 - smoothstep(700, 2150, dTun);
     if (chasmFactor > 0.004) {
-      const wallTerrace = Math.sin(dTun * 0.012) * 85 + Math.cos(dTun * 0.025) * 32;
-      h = lerp(h, -4300 + wallTerrace, chasmFactor * 0.97);
+      const cliffRibs = Math.sin(dTun * 0.022) * 140 + Math.cos(dTun * 0.05) * 48;
+      h = lerp(h, -5400 + cliffRibs, Math.pow(chasmFactor, 0.72));
     }
 
     // Solid physical mountain body directly beneath and flanking the climb & descent (u = 0.83..0.995)
     let nearClimbY = null, bestClimbD2 = 1e14;
     for (let i = 0; i < trackPts.length; i += 2) {
       const frac = i / trackPts.length;
-      if (frac >= 0.83 && frac <= 0.995) {
+      if (frac >= 0.83 && frac <= 0.962) {
         const dx = x - trackPts[i].x, dz = z - trackPts[i].z;
         const d2 = dx * dx + dz * dz;
         if (d2 < bestClimbD2) { bestClimbD2 = d2; nearClimbY = trackPts[i].y; }
