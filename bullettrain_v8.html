@@ -194,7 +194,7 @@ function terrainH(x,z){
   /* v8-castle-no-overlap-guard */
   if (typeof CASTLE !== 'undefined') {
     const cDist = Math.hypot(x - CASTLE.x, z - CASTLE.z);
-    const castleKeepout = 1.0 - smoothstep(420, 1450, cDist);
+    const castleKeepout = 1.0 - smoothstep(950, 2200, cDist);
     if (castleKeepout > 0.004) {
       const naturalBase = fbm(x * 0.00055, z * 0.00055) * 110 - 10;
       const plateauBlend = 1.0 - smoothstep(260, 620, cDist);
@@ -865,23 +865,7 @@ const CITY_BUILDINGS = [];
     scene.add(tower);
   });
 
-  // Enclosed Mountain Tunnel Bore with Cyan Guide Strips (u = 0.80..0.85)
-  const tSegs = 60;
-  const tArchGeo = new THREE.CylinderGeometry(16, 17, 90, 16, 1, true, 0, Math.PI);
-  tArchGeo.rotateZ(Math.PI / 2); tArchGeo.rotateY(Math.PI / 2);
-  const tArchMat = new THREE.MeshStandardMaterial({color:0x1b2029, roughness:0.95, side:THREE.DoubleSide});
-  const tInst = new THREE.InstancedMesh(tArchGeo, tArchMat, tSegs);
-  const td = new THREE.Object3D();
-  for (let i = 0; i < tSegs; i++) {
-    const tu = 0.80 + (i / tSegs) * 0.05;
-    const tp = curve.getPointAt(tu), tt = curve.getTangentAt(tu);
-    td.position.set(tp.x, tp.y - 1.5, tp.z);
-    td.lookAt(tp.x + tt.x * 20, tp.y - 1.5 + tt.y * 20, tp.z + tt.z * 20);
-    td.scale.set(1, 1, 1); td.updateMatrix();
-    tInst.setMatrixAt(i, td.matrix);
-  }
-  tInst.instanceMatrix.needsUpdate = true;
-  scene.add(tInst);
+  // Tunnel bore removed: open chasm spanned by long high-tech bridge
 }
 
 /* ============================== BIRDS ============================== */
@@ -1475,30 +1459,32 @@ const valleyCamPos=(function(){
 })();
 /* v8-molded-camera-physics */
 let camVel = new THREE.Vector3();
-let camRoll = 0;
-function moldCameraStep(dt, targetPos, lookPos, stiffness, bankAmount){
-  const k = 1 - Math.exp(-stiffness * dt);
-  const dispX = targetPos.x - camera.position.x;
-  const dispY = targetPos.y - camera.position.y;
-  const dispZ = targetPos.z - camera.position.z;
-  camVel.x = camVel.x * Math.exp(-dt * 5.5) + dispX * stiffness * 0.45;
-  camVel.y = camVel.y * Math.exp(-dt * 5.5) + dispY * stiffness * 0.45;
-  camVel.z = camVel.z * Math.exp(-dt * 5.5) + dispZ * stiffness * 0.45;
+let smoothAltY = null;
+function moldCameraStep(dt, targetPos, lookPos, stiffness, _bankAmount){
+  const alpha = 1 - Math.exp(-stiffness * dt);
 
-  camera.position.x += dispX * k + camVel.x * dt * 0.35;
-  camera.position.y += dispY * k + camVel.y * dt * 0.35;
-  camera.position.z += dispZ * k + camVel.z * dt * 0.35;
+  // Smooth horizontal tracking
+  camera.position.x += (targetPos.x - camera.position.x) * alpha;
+  camera.position.z += (targetPos.z - camera.position.z) * alpha;
 
+  // Low-pass filter vertical altitude so drone glides smoothly up/down mountains without bouncing
+  if (smoothAltY === null) smoothAltY = targetPos.y;
+  const altAlpha = 1 - Math.exp(-Math.min(stiffness * 0.65, 4.2) * dt);
+  smoothAltY += (targetPos.y - smoothAltY) * altAlpha;
+
+  let minSafeY = smoothAltY;
   if (typeof terrainH === 'function') {
-    const minY = terrainH(camera.position.x, camera.position.z) + 18;
-    if (camera.position.y < minY) camera.position.y = minY;
+    const gHere = terrainH(camera.position.x, camera.position.z) + 36;
+    if (gHere > minSafeY) minSafeY = gHere;
+  }
+  camera.position.y += (minSafeY - camera.position.y) * Math.min(1, dt * 5.0);
+
+  // Keep sky dome centered smoothly if present
+  if (typeof skyDome !== 'undefined' && skyDome) {
+    skyDome.position.copy(camera.position);
   }
 
-  // Subtle physical roll/bank into lateral motion
-  const desiredRoll = clamp(-camVel.x * 0.00022 * (bankAmount || 1.0), -0.14, 0.14);
-  camRoll += (desiredRoll - camRoll) * Math.min(1, dt * 6.0);
   camera.lookAt(lookPos.x, lookPos.y, lookPos.z);
-  camera.rotation.z += camRoll;
 }
 function updateCamera(dt){
   const fovTarget = camMode===2 ? (function(){ const d=camera.position.distanceTo(trainPos); return d>4000?11:(d>1500?26:45); })() : 60;
@@ -1598,50 +1584,40 @@ function updateCamera(dt){
   if (camMode === 0 && typeof u !== 'undefined' && typeof curve !== 'undefined' && typeof trainPos !== 'undefined' && typeof trainTan !== 'undefined') {
     const tNow = (typeof time === 'number') ? time : performance.now() * 0.001;
     const spd = (typeof mach === 'number') ? mach : 1.0;
-    const leadDist = 65 + spd * 42;
-    const lookAhead = new THREE.Vector3(
-      trainPos.x + trainTan.x * leadDist,
-      trainPos.y + 4,
-      trainPos.z + trainTan.z * leadDist
-    );
 
-    if (u >= 0.745 && u <= 0.905) {
-      // Chasm sweep: pull back, arc around canyon, and look down into chasm & bridge
-      const tunMid = curve.getPointAt(0.825);
-      const prog = clamp((u - 0.745) / 0.16, 0, 1);
-      const ang = (prog - 0.5) * Math.PI * 1.25 + Math.sin(tNow * 0.5) * 0.2;
-      const rad = 1150 + Math.sin(prog * Math.PI) * 850;
+    if (u >= 0.745 && u <= 0.895) {
+      // Wide, steady high-angle framing over the long chasm bridge & deep gorge
+      const spanMid = curve.getPointAt(0.82);
+      const prog = clamp((u - 0.745) / 0.15, 0, 1);
+      const sweepAng = -0.85 + prog * 1.7;
+      const rad = 1150;
       const desired = new THREE.Vector3(
-        tunMid.x + Math.cos(ang) * rad,
-        Math.max(trainPos.y + 380, 660 + Math.sin(prog * Math.PI) * 420),
-        tunMid.z + Math.sin(ang) * rad
+        spanMid.x + Math.cos(sweepAng) * rad,
+        Math.max(trainPos.y + 420, 620),
+        spanMid.z + Math.sin(sweepAng) * rad
       );
-      const lookChasm = new THREE.Vector3(
-        trainPos.x * 0.6 + tunMid.x * 0.4,
-        trainPos.y - 140,
-        trainPos.z * 0.6 + tunMid.z * 0.4
+      const lookDown = new THREE.Vector3(
+        trainPos.x * 0.7 + spanMid.x * 0.3,
+        trainPos.y - 190,
+        trainPos.z * 0.7 + spanMid.z * 0.3
       );
-      moldCameraStep(dt, desired, lookChasm, 4.2, 0.7);
-    } else if (u > 0.925 && u <= 0.972) {
-      // Mount Everest high crest panorama
-      const panA = Math.sin(tNow * 0.45) * 0.55 + 0.35;
-      const desired = new THREE.Vector3(
-        trainPos.x + Math.cos(panA) * 480,
-        trainPos.y + 135,
-        trainPos.z + Math.sin(panA) * 480
-      );
-      moldCameraStep(dt, desired, lookAhead, 4.5, 0.85);
+      moldCameraStep(dt, desired, lookDown, 3.2, 0.0);
     } else {
-      // Standard dynamic chase drone with velocity lead & smooth spring lag
-      const chaseDist = 92 + spd * 24;
-      const sideLat = Math.sin(tNow * 0.32) * 34;
+      // Smooth chase drone behind & slightly above train, angled downward to showcase track & terrain below
+      const chaseDist = 96 + spd * 18;
+      const sideLat = Math.sin(tNow * 0.25) * 24;
       const sideVec = new THREE.Vector3().crossVectors(trainTan, new THREE.Vector3(0,1,0)).normalize();
       const desired = new THREE.Vector3(
         trainPos.x - trainTan.x * chaseDist + sideVec.x * sideLat,
-        trainPos.y + 26 + Math.sin(tNow * 0.45) * 8,
+        trainPos.y + 42,
         trainPos.z - trainTan.z * chaseDist + sideVec.z * sideLat
       );
-      moldCameraStep(dt, desired, lookAhead, 6.2, 1.15);
+      const lookDownward = new THREE.Vector3(
+        trainPos.x + trainTan.x * 75,
+        trainPos.y - 18,
+        trainPos.z + trainTan.z * 75
+      );
+      moldCameraStep(dt, desired, lookDownward, 4.0, 0.0);
     }
   }
 
@@ -1902,16 +1878,7 @@ animate();
     waterfalls.push({ wMesh, mistMesh, phase: idx * 1.15, baseH: dropH });
   });
 
-  // Gentle waterfall shimmer & mist pulse
-  setInterval(() => {
-    const tNow = (typeof time === 'number') ? time : performance.now() * 0.001;
-    for (let i = 0; i < waterfalls.length; i++) {
-      const wf = waterfalls[i];
-      const pulse = 0.88 + 0.16 * Math.sin(tNow * 3.2 + wf.phase);
-      wf.wMesh.scale.x = pulse;
-      wf.mistMesh.scale.set(1 + 0.12 * Math.cos(tNow * 2.5 + wf.phase), 1, 1 + 0.12 * Math.sin(tNow * 2.5 + wf.phase));
-    }
-  }, 60);
+  // Static/smooth waterfall & mist meshes (no timer jitter)
 })();
 
 
@@ -1923,7 +1890,7 @@ animate();
   const crestSide = new THREE.Vector3().crossVectors(crestTan, new THREE.Vector3(0,1,0)).normalize();
 
   // Position Mount Everest beside the high ridge so passengers get a sweeping summit panorama
-  const mtnPos = crestPt.clone().addScaledVector(crestSide, 2600).addScaledVector(crestTan, 600);
+  const mtnPos = crestPt.clone().addScaledVector(crestSide, 3400).addScaledVector(crestTan, 600);
   const everestGroup = new THREE.Group();
 
   const rockBaseMat = new THREE.MeshStandardMaterial({color:0x475569, roughness:0.88, flatShading:true});
@@ -2036,24 +2003,6 @@ animate();
   });
   document.body.appendChild(btn);
 
-  // Enhance downhill camera tilt/roll & keep sky dome centered on camera
-  let prevY = null;
-  setInterval(() => {
-    const tNow = (typeof time === 'number') ? time : performance.now() * 0.001;
-    skyMat.uniforms.uTime.value = tNow;
-    skyDome.position.copy(camera.position);
-
-    if (animeMode && typeof trainPos !== 'undefined') {
-      if (prevY !== null) {
-        const dy = trainPos.y - prevY;
-        const slopeTilt = Math.max(-0.18, Math.min(0.18, dy * 0.015));
-        const carveRoll = Math.sin(tNow * 0.65) * 0.08;
-        camera.rotation.z += (carveRoll - camera.rotation.z) * 0.12;
-        camera.rotation.x += (slopeTilt * 0.25);
-      }
-      prevY = trainPos.y;
-    }
-  }, 40);
 })();
 
 
