@@ -1170,7 +1170,7 @@ function updateLightning(dt){
 /* ============================== DAY / NIGHT + WEATHER LOOK ============================== */
 let cycleT=0.06; // 0 = noon, 0.5 = midnight
 let nightFactor=0, sunsetAmt=0;
-const fogClearFar=9000, fogNear=200;
+const fogClearFar=48000, fogNear=400;
 function updateSky(dt){
   cycleT=(cycleT+dt/240)%1;
   const phase=cycleT*Math.PI*2;
@@ -1200,7 +1200,7 @@ function updateSky(dt){
   const fogC=bot.clone().lerp(new THREE.Color(0x8899aa), weather==='fog'?0.5:(weather==='storm'?0.45:0.12));
   if(weather==='storm') fogC.multiplyScalar(0.55);
   scene.fog.color.copy(fogC);
-  if(weather==='clear'){ scene.fog.near=200; scene.fog.far=fogClearFar; fogBoost+= (0-fogBoost)*dt; }
+  if(weather==='clear'){ scene.fog.near=fogNear; scene.fog.far=(camMode===3 ? 68000 : fogClearFar); fogBoost+= (0-fogBoost)*dt; }
   else if(weather==='fog'){ scene.fog.near=30; scene.fog.far=1500; fogBoost+=(1-fogBoost)*dt*0.7; }
   else { scene.fog.near=60; scene.fog.far=3600; fogBoost+=(0.25-fogBoost)*dt; }
 
@@ -1259,7 +1259,7 @@ function updateCamera(dt){
     camera.lookAt(trainPos.x,trainPos.y+4,trainPos.z);
   } else { // High Orbit
     const a=time*0.045;
-    camDesired.set(Math.cos(a)*18500,6500,Math.sin(a)*18500);
+    camDesired.set(Math.cos(a)*21500,11500,Math.sin(a)*21500);
     camera.position.lerp(camDesired,1-Math.exp(-dt*1.6));
     camera.lookAt(0,350,0);
   }
