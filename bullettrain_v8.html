@@ -117,19 +117,21 @@ for(let i=0;i<CN;i++){
   const r=12800+Math.sin(a*3)*950+Math.cos(a*2+1.3)*680;
   let baseElev = 150 + 450 * smoothstep(-0.25, 0.9, Math.cos(a));
 
-  // Post-chasm climb (0.87..0.93), Mount Everest crest (0.93..0.965), gradual roller-coaster descent to castle (0.965..1.0)
-  if (uFrac >= 0.87 && uFrac < 0.93) {
-    const tClimb = smoothstep(0.87, 0.93, uFrac);
-    baseElev = baseElev * (1 - tClimb) + (1520 + 80 * Math.sin(tClimb * Math.PI * 2)) * tClimb;
-  } else if (uFrac >= 0.93 && uFrac < 0.965) {
-    const tCrest = (uFrac - 0.93) / 0.035;
-    baseElev = 1560 + Math.sin(tCrest * Math.PI) * 140 + Math.sin(tCrest * Math.PI * 4) * 28;
-  } else if (uFrac >= 0.965) {
-    const tDesc = smoothstep(0.965, 1.0, uFrac);
-    // Smooth coaster wave with gradual drop into the castle plateau (~540)
-    const coasterWave = Math.sin(tDesc * Math.PI * 3) * (1 - tDesc) * 45;
+  // 2x higher post-chasm climb (0.86..0.925), high Everest crest run (0.925..0.972),
+  // and extended gradual roller-coaster descent into castle (0.972..1.0)
+  if (uFrac >= 0.86 && uFrac < 0.925) {
+    const tClimb = smoothstep(0.86, 0.925, uFrac);
+    const easedClimb = tClimb * tClimb * (3 - 2 * tClimb);
+    baseElev = baseElev * (1 - easedClimb) + (3080 + 140 * Math.sin(tClimb * Math.PI * 2)) * easedClimb;
+  } else if (uFrac >= 0.925 && uFrac < 0.972) {
+    const tCrest = (uFrac - 0.925) / 0.047;
+    baseElev = 3160 + Math.sin(tCrest * Math.PI) * 260 + Math.sin(tCrest * Math.PI * 4) * 45;
+  } else if (uFrac >= 0.972) {
+    const tDesc = smoothstep(0.972, 1.0, uFrac);
+    const smoothDrop = Math.pow(tDesc, 1.25);
+    const coasterWave = Math.sin(tDesc * Math.PI * 4) * (1 - tDesc) * 65;
     const castleTarget = 540;
-    baseElev = (1520 * (1 - tDesc) + castleTarget * tDesc) + coasterWave;
+    baseElev = (3140 * (1 - smoothDrop) + castleTarget * smoothDrop) + coasterWave;
   }
 
   CP.push(new THREE.Vector3(Math.cos(a)*r, baseElev, Math.sin(a)*r));
@@ -217,7 +219,7 @@ function terrainH(x,z){
     const wallStep = smoothstep(420, 2400, tdChasm);
     if (chasmMask > 0.004) {
       const ledge = Math.sin(tdChasm * 0.011) * 95 * wallStep + Math.cos(tdChasm * 0.027) * 35;
-      const deepFloor = -1760 + ledge;
+      const deepFloor = -4200 + ledge * 2.1;
       h = lerp(h, deepFloor, chasmMask * 0.97);
     }
   }
@@ -1575,7 +1577,7 @@ function updateCamera(dt){
         trainPos.z * 0.6 + tunMid.z * 0.4
       );
       moldCameraStep(dt, desired, lookChasm, 4.2, 0.7);
-    } else if (u > 0.925 && u <= 0.968) {
+    } else if (u > 0.925 && u <= 0.972) {
       // Mount Everest high crest panorama
       const panA = Math.sin(tNow * 0.45) * 0.55 + 0.35;
       const desired = new THREE.Vector3(
@@ -1884,9 +1886,9 @@ animate();
   const snowPeakMat = new THREE.MeshStandardMaterial({color:0xf8fafc, roughness:0.65, flatShading:true});
 
   // Main Everest pyramid & snow cap
-  const mainCone = new THREE.Mesh(new THREE.ConeGeometry(3400, 2650, 11), rockBaseMat);
+  const mainCone = new THREE.Mesh(new THREE.ConeGeometry(5400, 5200, 11), rockBaseMat);
   mainCone.position.set(0, 720, 0);
-  const snowCap = new THREE.Mesh(new THREE.ConeGeometry(1650, 1380, 11), snowPeakMat);
+  const snowCap = new THREE.Mesh(new THREE.ConeGeometry(2750, 2700, 11), snowPeakMat);
   snowCap.position.set(0, 1420, 0);
 
   // Flanking Lhotse / Nuptse alpine ridges
