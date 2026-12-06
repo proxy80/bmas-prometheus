@@ -129,20 +129,56 @@ const LAKE = new THREE.Vector3(150,-2,650);
 
 function terrainH(x,z){
   const d=Math.sqrt(x*x+z*z);
-  let h = fbm(x*0.0008,z*0.0008)*95-15;
-  // Outer ring of towering jagged alpine peaks
-  const m = smoothstep(12200,20500,d);
-  const ridge = Math.pow(fbm(x*0.00085+7,z*0.00085+3), 1.25);
-  h += m*(ridge*1850 + 260);
-  // Inner alpine spires flanking the mountain pass (keeps center lake open)
-  const passZone = smoothstep(9500,12000,d) * (1 - smoothstep(14000,16500,d));
-  const peakNoise = Math.max(0, fbm(x*0.0014-4,z*0.0014+9) - 0.38);
+  // Map angular sector around world center so the 100-mile loop traverses distinct biomes:
+  // ~0.00-0.25: Alpine Castle & Highlands | ~0.25-0.44: East Metropolis & Bay Shore
+  // ~0.44-0.56: Open Bay & Ocean Channel | ~0.56-0.78: West Metropolis & Coastal Beach
+  // ~0.78-1.00: Arid Desert & Canyon Mesas
+  let ang = Math.atan2(z, x);
+  if (ang < 0) ang += Math.PI * 2;
+  const sector = ang / (Math.PI * 2);
+
+  let h = fbm(x*0.00055, z*0.00055)*110 - 10;
+
+  // Outer ring of towering jagged alpine peaks (kept lower along the bay/ocean & desert sectors)
+  const bayOpen = 1.0 - smoothstep(0.38, 0.50, sector) * (1.0 - smoothstep(0.54, 0.66, sector));
+  const m = smoothstep(12400, 21500, d) * (0.22 + 0.78 * bayOpen);
+  const ridge = Math.pow(fbm(x*0.00065+7, z*0.00065+3), 1.25);
+  h += m * (ridge * 2100 + 280);
+
+  // Inner alpine spires flanking the mountain pass (away from bay)
+  const passZone = smoothstep(9800, 12200, d) * (1 - smoothstep(14500, 16800, d)) * bayOpen;
+  const peakNoise = Math.max(0, fbm(x*0.0011-4, z*0.0011+9) - 0.36);
   h += passZone * peakNoise * 1650;
+
+  // Carve a wide coastal bay & open ocean channel across the southern/bay arc (sector ~0.42..0.60)
+  const bayMask = smoothstep(0.41, 0.47, sector) * (1.0 - smoothstep(0.55, 0.61, sector));
+  const bayRadial = smoothstep(6500, 10800, d) * (1.0 - smoothstep(16500, 24000, d));
+  if (bayMask * bayRadial > 0.01) {
+    h = lerp(h, -18, bayMask * bayRadial * 0.92);
+  }
+  // Open ocean shelf beyond the outer perimeter on the seaward side
+  const seaMask = smoothstep(0.36, 0.48, sector) * (1.0 - smoothstep(0.58, 0.70, sector));
+  const outerSea = smoothstep(15200, 21000, d);
+  if (seaMask * outerSea > 0.01) {
+    h = lerp(h, -24, seaMask * outerSea * 0.95);
+  }
+
+  // Desert & sculpted mesas along the western/desert arc (sector ~0.74..0.95)
+  const desertMask = smoothstep(0.72, 0.79, sector) * (1.0 - smoothstep(0.92, 0.98, sector));
+  if (desertMask > 0.01) {
+    const dune = Math.sin(x*0.0018 + z*0.0011)*26 + Math.cos(x*0.0009 - z*0.0015)*34;
+    const mesa = Math.max(0, fbm(x*0.0007+19, z*0.0007-11) - 0.52) * 520;
+    const desertH = 42 + dune + mesa;
+    h = lerp(h, desertH, desertMask * 0.75);
+  }
+
+  // Preserve Alpine Castle plateau and Lake
   const pd = Math.sqrt((x-CASTLE.x)*(x-CASTLE.x)+(z-CASTLE.z)*(z-CASTLE.z));
   h = lerp(h, 540, 1-smoothstep(300,680,pd));
   const ld = Math.sqrt((x-LAKE.x)*(x-LAKE.x)+(z-LAKE.z)*(z-LAKE.z));
   h = lerp(h, -14, 1-smoothstep(330,660,ld));
-  // Keep a clean alpine pass corridor under the viaduct (peaks flank the track, never clip it)
+
+  // Keep a clean alpine/coastal pass corridor under the viaduct (peaks flank the track, never clip it)
   let minD2 = 1e12, trackY = 9999;
   for(let i=0;i<trackPts.length;i+=2){
     const dx=x-trackPts[i].x, dz=z-trackPts[i].z;
@@ -150,9 +186,9 @@ function terrainH(x,z){
     if(d2<minD2){ minD2=d2; trackY=trackPts[i].y; }
   }
   const td = Math.sqrt(minD2);
-  if(td < 260){
+  if(td < 320){
     const maxH = trackY - 22;
-    if(h > maxH) h = lerp(maxH, h, smoothstep(95, 260, td));
+    if(h > maxH) h = lerp(maxH, h, smoothstep(115, 320, td));
   }
   return h;
 }
@@ -247,25 +283,47 @@ const starGeo = new THREE.BufferGeometry();
 const starMat = new THREE.PointsMaterial({color:0xffffff,size:1.6,sizeAttenuation:false,transparent:true,opacity:0,depthWrite:false});
 scene.add(new THREE.Points(starGeo, starMat));
 
-/* ============================== TERRAIN ============================== */
+/* ============================== TERRAIN (Multi-Biome: Ocean, Beach, Desert, Grass, Alpine) ============================== */
 {
-  const seg=240, size=46000;
+  const seg=260, size=52000;
   const geo=new THREE.PlaneGeometry(size,size,seg,seg);
   geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position;
   const colors=new Float32Array(pos.count*3);
-  const cSnow=new THREE.Color(0xf2f6fb), cRock=new THREE.Color(0x6e6a63),
-        cGrass=new THREE.Color(0x4a7a3a), cDry=new THREE.Color(0x77924d), cGravel=new THREE.Color(0x5a6058);
+  const cSnow=new THREE.Color(0xf4f8fc),
+        cRock=new THREE.Color(0x6e6a63),
+        cGrass=new THREE.Color(0x3f7a38),
+        cDry=new THREE.Color(0x7c9448),
+        cSand=new THREE.Color(0xe6cf98),
+        cDesert=new THREE.Color(0xd99b52),
+        cSeabed=new THREE.Color(0x1f4e68),
+        cGravel=new THREE.Color(0x5a6058);
   const tmp=new THREE.Color();
   for(let i=0;i<pos.count;i++){
     const x=pos.getX(i), z=pos.getZ(i);
     const h=terrainH(x,z);
     pos.setY(i,h);
+    let ang = Math.atan2(z, x); if (ang < 0) ang += Math.PI * 2;
+    const sector = ang / (Math.PI * 2);
+    const desertMask = smoothstep(0.72, 0.79, sector) * (1.0 - smoothstep(0.92, 0.98, sector));
     const nv=vn(x*0.01,z*0.01);
-    if(h>640) tmp.copy(cSnow);
-    else if(h>380) tmp.copy(cRock).lerp(cSnow, smoothstep(380,640,h)*(0.4+0.6*nv));
-    else if(h>120) tmp.copy(cGrass).lerp(cRock, smoothstep(120,380,h));
-    else tmp.copy(cGrass).lerp(cDry, nv*0.7);
+
+    if(h < -5) {
+      tmp.copy(cSeabed).lerp(cSand, smoothstep(-24, -5, h) * 0.5);
+    } else if(h < 10) {
+      tmp.copy(cSand).lerp(cGrass, smoothstep(-5, 10, h));
+    } else if(h > 640) {
+      tmp.copy(cSnow);
+    } else if(h > 380) {
+      tmp.copy(cRock).lerp(cSnow, smoothstep(380,640,h)*(0.4+0.6*nv));
+    } else if(h > 140) {
+      tmp.copy(cGrass).lerp(cRock, smoothstep(140,380,h));
+    } else {
+      tmp.copy(cGrass).lerp(cDry, nv*0.65);
+      if (desertMask > 0.05) {
+        tmp.lerp(cDesert, desertMask * (0.65 + 0.35 * nv));
+      }
+    }
     const ld=Math.sqrt((x-LAKE.x)*(x-LAKE.x)+(z-LAKE.z)*(z-LAKE.z));
     if(ld<720) tmp.lerp(cGravel, (1-smoothstep(560,720,ld))*0.8);
     colors[i*3]=tmp.r; colors[i*3+1]=tmp.g; colors[i*3+2]=tmp.b;
@@ -283,9 +341,20 @@ scene.add(new THREE.Points(starGeo, starMat));
   tCtx.putImageData(tImg,0,0);
   const terrainTex=new THREE.CanvasTexture(tCv);
   terrainTex.wrapS=terrainTex.wrapT=THREE.RepeatWrapping;
-  terrainTex.repeat.set(95,95);
+  terrainTex.repeat.set(110,110);
   const mat=new THREE.MeshLambertMaterial({vertexColors:true, map:terrainTex});
   scene.add(new THREE.Mesh(geo,mat));
+
+  // Vast Ocean & Bay Water Sheet (visible at ground level and from 4 High Orbit)
+  const oceanGeo = new THREE.PlaneGeometry(54000, 54000, 1, 1);
+  oceanGeo.rotateX(-Math.PI / 2);
+  const oceanMat = new THREE.MeshStandardMaterial({
+    color: 0x0e5a8a, emissive: 0x06243b, roughness: 0.22, metalness: 0.65,
+    transparent: true, opacity: 0.86
+  });
+  const oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
+  oceanMesh.position.y = -4.5;
+  scene.add(oceanMesh);
 }
 
 /* ============================== WATER (shimmering alpine lake) ============================== */
@@ -548,87 +617,118 @@ const windowMat = new THREE.MeshStandardMaterial({color:0x2a1e08, emissive:0xffb
   scene.add(trunk); scene.add(leaf);
 }
 
-/* ============================== METROPOLIS SKYLINE + 1-MILE BRIDGE + TUNNEL ============================== */
+/* ============================== TWIN CITIES + MASSIVE HIGH-TECH BAY BRIDGE ============================== */
 const CITY_BUILDINGS = [];
 {
   const wc=document.createElement('canvas'); wc.width=128; wc.height=256;
   const wctx=wc.getContext('2d');
-  wctx.fillStyle='#1b2738'; wctx.fillRect(0,0,128,256);
+  wctx.fillStyle='#162233'; wctx.fillRect(0,0,128,256);
   for(let y=8;y<248;y+=12){
     for(let x=6;x<122;x+=10){
       const r=Math.random();
-      wctx.fillStyle = r>0.55 ? (r>0.84 ? '#8be9fd' : '#ffe8a3') : '#2a3c54';
+      wctx.fillStyle = r>0.52 ? (r>0.82 ? '#67e8f9' : '#fde68a') : '#24364d';
       wctx.fillRect(x,y,6,8);
     }
   }
   const winTex=new THREE.CanvasTexture(wc);
   winTex.wrapS=winTex.wrapT=THREE.RepeatWrapping;
   const bMat=new THREE.MeshStandardMaterial({
-    map:winTex, roughness:0.32, metalness:0.45,
-    emissive:new THREE.Color(0x1b2e4a), emissiveMap:winTex, emissiveIntensity:0.55
+    map:winTex, roughness:0.25, metalness:0.55,
+    emissive:new THREE.Color(0x234169), emissiveMap:winTex, emissiveIntensity:0.75
   });
-  const CN_B=160;
+  const CN_B=360;
   const bGeo=new THREE.BoxGeometry(1,1,1); bGeo.translate(0,0.5,0);
   const bMesh=new THREE.InstancedMesh(bGeo, bMat, CN_B);
   const bd=new THREE.Object3D();
   let bPlaced=0, bTries=0;
-  while(bPlaced<CN_B && bTries<4000){
+  while(bPlaced<CN_B && bTries<9000){
     bTries++;
-    const u=0.38+Math.random()*0.24; // Valley straightaway opposite the castle
+    // Two distinct coastal cities flanking the bay crossing (East City: u=0.36..0.44, West City: u=0.56..0.64)
+    const isEast = (bPlaced % 2 === 0);
+    const u = isEast ? (0.36 + Math.random()*0.08) : (0.56 + Math.random()*0.08);
     const tp=curve.getPointAt(u);
     const tt=curve.getTangentAt(u);
     const side=new THREE.Vector3().crossVectors(tt,UP).normalize();
     const sgn=(Math.random()<0.5?-1:1);
-    const dist=70+Math.random()*520;
+    const dist=110+Math.random()*950;
     const x=tp.x+side.x*sgn*dist, z=tp.z+side.z*sgn*dist;
     const h=terrainH(x,z);
-    if(h<0||h>260) continue;
+    if(h<6 || h>320) continue;
     let clip=false;
-    for(let i=0;i<trackPts.length;i+=2){
+    for(let i=0;i<trackPts.length;i+=3){
       const dx=trackPts[i].x-x, dz=trackPts[i].z-z;
-      if(dx*dx+dz*dz<62*62){ clip=true; break; }
+      if(dx*dx+dz*dz<85*85){ clip=true; break; }
     }
     if(clip) continue;
-    const w=26+Math.random()*42, d=26+Math.random()*42;
-    const bh=85+Math.pow(Math.random(),1.4)*320;
-    bd.position.set(x, h-4, z);
+    const w=48+Math.random()*85, d=48+Math.random()*85;
+    const bh=160+Math.pow(Math.random(),1.25)*680;
+    bd.position.set(x, h-6, z);
     bd.scale.set(w, bh, d);
     bd.rotation.set(0, Math.atan2(tt.x, tt.z), 0);
     bd.updateMatrix();
     bMesh.setMatrixAt(bPlaced, bd.matrix);
-    CITY_BUILDINGS.push({x, z, h: h + bh, r: Math.max(w, d) * 0.65});
+    CITY_BUILDINGS.push({x, z, h: h + bh, r: Math.max(w, d) * 0.7});
     bPlaced++;
   }
   bMesh.count=bPlaced;
   bMesh.instanceMatrix.needsUpdate=true;
   scene.add(bMesh);
 
-  // Futuristic 1-Mile Suspension Bridge Towers splitting the Metropolis (u = 0.48..0.52)
-  const pMat = new THREE.MeshStandardMaterial({color:0xe2e8f0, metalness:0.55, roughness:0.25});
+  // Massive High-Tech Cable-Stayed / Suspension Bridge spanning the Bay between the Twin Cities (u = 0.44..0.56)
+  const pMat = new THREE.MeshStandardMaterial({color:0xf1f5f9, metalness:0.72, roughness:0.22});
   const cMat = new THREE.MeshBasicMaterial({color:0x38bdf8});
-  [0.492, 0.508].forEach((bu) => {
+  const deckGlowMat = new THREE.MeshBasicMaterial({color:0x7dd3fc});
+
+  // Glowing high-tech deck ribbons along the bay crossing
+  const spanSegs = 64;
+  for(let s=0; s<spanSegs; s++){
+    const u0 = 0.44 + (s/spanSegs)*0.12;
+    const u1 = 0.44 + ((s+1)/spanSegs)*0.12;
+    const p0 = curve.getPointAt(u0), p1 = curve.getPointAt(u1);
+    const mid = p0.clone().add(p1).multiplyScalar(0.5);
+    const segLen = p0.distanceTo(p1) * 1.03;
+    const truss = new THREE.Mesh(new THREE.BoxGeometry(24, 5.5, segLen), pMat);
+    truss.position.set(mid.x, mid.y - 3.5, mid.z);
+    truss.lookAt(p1.x, p1.y - 3.5, p1.z);
+    scene.add(truss);
+
+    const lightBar = new THREE.Mesh(new THREE.BoxGeometry(25.5, 1.4, segLen * 0.9), deckGlowMat);
+    lightBar.position.set(mid.x, mid.y - 1.2, mid.z);
+    lightBar.lookAt(p1.x, p1.y - 1.2, p1.z);
+    scene.add(lightBar);
+  }
+
+  // 4 Monumental High-Tech Twin-Pylon Towers + Swept Cable Stays across the Bay
+  [0.462, 0.488, 0.512, 0.538].forEach((bu) => {
     const bp = curve.getPointAt(bu), bt = curve.getTangentAt(bu);
     const tower = new THREE.Group();
-    const legL = new THREE.Mesh(new THREE.BoxGeometry(5, 220, 8), pMat); legL.position.set(-12, 85, 0);
-    const legR = new THREE.Mesh(new THREE.BoxGeometry(5, 220, 8), pMat); legR.position.set(12, 85, 0);
-    const cross = new THREE.Mesh(new THREE.BoxGeometry(30, 7, 8), pMat); cross.position.set(0, 170, 0);
-    const glow = new THREE.Mesh(new THREE.BoxGeometry(28, 2.5, 9), cMat); glow.position.set(0, 180, 0);
-    tower.add(legL, legR, cross, glow);
-    for (let k = -4; k <= 4; k++) {
+    const legL = new THREE.Mesh(new THREE.BoxGeometry(14, 620, 20), pMat); legL.position.set(-34, 240, 0);
+    const legR = new THREE.Mesh(new THREE.BoxGeometry(14, 620, 20), pMat); legR.position.set(34, 240, 0);
+    const crossHi = new THREE.Mesh(new THREE.BoxGeometry(84, 18, 22), pMat); crossHi.position.set(0, 470, 0);
+    const crossMid = new THREE.Mesh(new THREE.BoxGeometry(80, 14, 20), pMat); crossMid.position.set(0, 290, 0);
+    const crown = new THREE.Mesh(new THREE.BoxGeometry(88, 7, 24), cMat); crown.position.set(0, 535, 0);
+    tower.add(legL, legR, crossHi, crossMid, crown);
+    for (let k = -7; k <= 7; k++) {
       if (k === 0) continue;
-      const len = Math.hypot(k * 42, 160);
-      const cab = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, len, 5), cMat);
-      cab.position.set(0, 84, k * 21); cab.rotation.x = Math.atan2(k * 42, 160);
-      tower.add(cab);
+      const zOff = k * 68;
+      const hSpan = 450;
+      const len = Math.hypot(zOff, hSpan);
+      const cabL = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, len, 6), cMat);
+      cabL.position.set(-34, 225, zOff * 0.5);
+      cabL.rotation.x = Math.atan2(zOff, hSpan);
+      const cabR = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, len, 6), cMat);
+      cabR.position.set(34, 225, zOff * 0.5);
+      cabR.rotation.x = Math.atan2(zOff, hSpan);
+      tower.add(cabL, cabR);
     }
-    tower.position.copy(bp);
-    tower.lookAt(bp.x + bt.x * 20, bp.y, bp.z + bt.z * 20);
+    tower.position.set(bp.x, -6, bp.z);
+    tower.lookAt(bp.x + bt.x * 20, -6, bp.z + bt.z * 20);
     scene.add(tower);
   });
 
   // Enclosed Mountain Tunnel Bore with Cyan Guide Strips (u = 0.80..0.85)
   const tSegs = 60;
-  const tArchGeo = new THREE.CylinderGeometry(16, 17, 72, 16, 1, true, 0, Math.PI);
+  const tArchGeo = new THREE.CylinderGeometry(16, 17, 90, 16, 1, true, 0, Math.PI);
   tArchGeo.rotateZ(Math.PI / 2); tArchGeo.rotateY(Math.PI / 2);
   const tArchMat = new THREE.MeshStandardMaterial({color:0x1b2029, roughness:0.95, side:THREE.DoubleSide});
   const tInst = new THREE.InstancedMesh(tArchGeo, tArchMat, tSegs);
