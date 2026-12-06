@@ -112,10 +112,27 @@ function fbm(x,y){
 /* ============================== TRACK CURVE (20-mile loop) ============================== */
 const CP=[]; const CN=80;
 for(let i=0;i<CN;i++){
-  const a=i/CN*Math.PI*2;
+  const uFrac=i/CN;
+  const a=uFrac*Math.PI*2;
   const r=12800+Math.sin(a*3)*950+Math.cos(a*2+1.3)*680;
-  const e=smoothstep(-0.25,0.9,Math.cos(a));
-  CP.push(new THREE.Vector3(Math.cos(a)*r, 150+450*e, Math.sin(a)*r));
+  let baseElev = 150 + 450 * smoothstep(-0.25, 0.9, Math.cos(a));
+
+  // Post-chasm climb (0.87..0.93), Mount Everest crest (0.93..0.965), gradual roller-coaster descent to castle (0.965..1.0)
+  if (uFrac >= 0.87 && uFrac < 0.93) {
+    const tClimb = smoothstep(0.87, 0.93, uFrac);
+    baseElev = baseElev * (1 - tClimb) + (1520 + 80 * Math.sin(tClimb * Math.PI * 2)) * tClimb;
+  } else if (uFrac >= 0.93 && uFrac < 0.965) {
+    const tCrest = (uFrac - 0.93) / 0.035;
+    baseElev = 1560 + Math.sin(tCrest * Math.PI) * 140 + Math.sin(tCrest * Math.PI * 4) * 28;
+  } else if (uFrac >= 0.965) {
+    const tDesc = smoothstep(0.965, 1.0, uFrac);
+    // Smooth coaster wave with gradual drop into the castle plateau (~540)
+    const coasterWave = Math.sin(tDesc * Math.PI * 3) * (1 - tDesc) * 45;
+    const castleTarget = 540;
+    baseElev = (1520 * (1 - tDesc) + castleTarget * tDesc) + coasterWave;
+  }
+
+  CP.push(new THREE.Vector3(Math.cos(a)*r, baseElev, Math.sin(a)*r));
 }
 const curve = new THREE.CatmullRomCurve3(CP, true, 'catmullrom', 0.5);
 const curveLen = curve.getLength(); // ~16,000 units  (1u = 2m => ~32km loop)
@@ -1749,6 +1766,80 @@ animate();
       wf.mistMesh.scale.set(1 + 0.12 * Math.cos(tNow * 2.5 + wf.phase), 1, 1 + 0.12 * Math.sin(tNow * 2.5 + wf.phase));
     }
   }, 60);
+})();
+
+
+/* v8-everest-summit-massif */
+(function(){
+  if (typeof scene === 'undefined' || typeof curve === 'undefined') return;
+  const crestPt = curve.getPointAt(0.948);
+  const crestTan = curve.getTangentAt(0.948).clone().normalize();
+  const crestSide = new THREE.Vector3().crossVectors(crestTan, new THREE.Vector3(0,1,0)).normalize();
+
+  // Position Mount Everest beside the high ridge so passengers get a sweeping summit panorama
+  const mtnPos = crestPt.clone().addScaledVector(crestSide, 2600).addScaledVector(crestTan, 600);
+  const everestGroup = new THREE.Group();
+
+  const rockBaseMat = new THREE.MeshStandardMaterial({color:0x475569, roughness:0.88, flatShading:true});
+  const ridgeMat = new THREE.MeshStandardMaterial({color:0x64748b, roughness:0.85, flatShading:true});
+  const snowPeakMat = new THREE.MeshStandardMaterial({color:0xf8fafc, roughness:0.65, flatShading:true});
+
+  // Main Everest pyramid & snow cap
+  const mainCone = new THREE.Mesh(new THREE.ConeGeometry(3400, 2650, 11), rockBaseMat);
+  mainCone.position.set(0, 720, 0);
+  const snowCap = new THREE.Mesh(new THREE.ConeGeometry(1650, 1380, 11), snowPeakMat);
+  snowCap.position.set(0, 1420, 0);
+
+  // Flanking Lhotse / Nuptse alpine ridges
+  const flankA = new THREE.Mesh(new THREE.ConeGeometry(2350, 1950, 9), ridgeMat);
+  flankA.position.set(-1850, 420, 950);
+  const flankASnow = new THREE.Mesh(new THREE.ConeGeometry(980, 820, 9), snowPeakMat);
+  flankASnow.position.set(-1850, 960, 950);
+
+  const flankB = new THREE.Mesh(new THREE.ConeGeometry(2100, 1720, 9), ridgeMat);
+  flankB.position.set(1750, 320, -1100);
+  const flankBSnow = new THREE.Mesh(new THREE.ConeGeometry(840, 710, 9), snowPeakMat);
+  flankBSnow.position.set(1750, 790, -1100);
+
+  everestGroup.add(mainCone, snowCap, flankA, flankASnow, flankB, flankBSnow);
+  everestGroup.position.set(mtnPos.x, -40, mtnPos.z);
+  scene.add(everestGroup);
+
+  // Panoramic Everest camera sweep + roller-coaster descent framing in FPV Chase Drone (camMode === 0)
+  setInterval(() => {
+    if (typeof camMode === 'undefined' || camMode !== 0 || typeof u === 'undefined' || typeof camera === 'undefined' || typeof trainPos === 'undefined') return;
+    const tNow = (typeof time === 'number') ? time : performance.now() * 0.001;
+
+    // During Mount Everest high run (u = 0.925..0.968), pan wide so viewers take in the summit
+    if (u >= 0.925 && u <= 0.968) {
+      const panAngle = Math.sin(tNow * 0.45) * 0.55 + 0.35;
+      const dist = 520;
+      const targetX = trainPos.x + Math.cos(panAngle) * dist;
+      const targetZ = trainPos.z + Math.sin(panAngle) * dist;
+      const minFloor = (typeof terrainH === 'function') ? terrainH(targetX, targetZ) + 95 : trainPos.y + 120;
+      const targetY = Math.max(trainPos.y + 135, minFloor);
+
+      camera.position.x += (targetX - camera.position.x) * 0.07;
+      camera.position.y += (targetY - camera.position.y) * 0.07;
+      camera.position.z += (targetZ - camera.position.z) * 0.07;
+
+      // Blend look target between train and Mount Everest summit
+      const lookX = trainPos.x * 0.55 + mtnPos.x * 0.45;
+      const lookY = trainPos.y + 140;
+      const lookZ = trainPos.z * 0.55 + mtnPos.z * 0.45;
+      camera.lookAt(lookX, lookY, lookZ);
+    } else if (u > 0.968 || u < 0.02) {
+      // Roller-coaster descent glide toward castle: slightly tight, dynamic behind-and-above chase view
+      const backX = trainPos.x - trainTan.x * 115;
+      const backZ = trainPos.z - trainTan.z * 115;
+      const minFloor = (typeof terrainH === 'function') ? terrainH(backX, backZ) + 28 : trainPos.y + 34;
+      const targetY = Math.max(trainPos.y + 36, minFloor);
+      camera.position.x += (backX - camera.position.x) * 0.10;
+      camera.position.y += (targetY - camera.position.y) * 0.10;
+      camera.position.z += (backZ - camera.position.z) * 0.10;
+      camera.lookAt(trainPos.x + trainTan.x * 90, trainPos.y + 6, trainPos.z + trainTan.z * 90);
+    }
+  }, 50);
 })();
 
 </body>
