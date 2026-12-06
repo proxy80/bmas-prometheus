@@ -30,7 +30,6 @@
   #bar button.on{background:rgba(40,110,200,0.9);color:#fff;border-color:#7fd0ff;box-shadow:0 0 10px rgba(90,180,255,0.5);}
   #hint{position:absolute;top:58px;left:50%;transform:translateX(-50%);color:rgba(190,220,255,0.55);font-size:11px;}
 
-/* v8 Subtle GPU Class & Cinema HUD Toggle */
 body.v8-hud-hidden > *:not(canvas):not(#v8-hud-restore) { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.3s ease; }
 #v8-gpu-pill {
   position: fixed; top: 12px; right: 14px; z-index: 999;
@@ -62,7 +61,7 @@ body.v8-hud-hidden #v8-hud-restore { opacity: 0.8; pointer-events: auto; }
     <span><b>WX</b> <span id="tWx">CLEAR</span></span>
     <span><b>LAST ACOUSTIC DELAY</b> <span id="tDel">—</span></span>
   </div>
-  <div id="hint">Keys: [1-4] cameras &nbsp; [B] boom &nbsp; [M] audio &nbsp; [N] day/night &nbsp; [W] weather</div>
+  <div id="hint">Keys: [1-4] cameras &nbsp; [B] boom &nbsp; [M] audio &nbsp; [N] day/night &nbsp; [W] weather &nbsp; [V] plush anime</div>
   <div id="bar">
     <button data-cam="0" class="on">1 FPV Chase Drone</button>
     <button data-cam="1">2 Castle Overlook</button>
@@ -72,12 +71,21 @@ body.v8-hud-hidden #v8-hud-restore { opacity: 0.8; pointer-events: auto; }
     <button id="btnWeather">Weather: Clear</button>
     <button id="btnBoom">Trigger Sonic Boom [B]</button>
     <button id="btnAudio">Enable Audio [M]</button>
+    <button id="btnAnime" class="on">Plush Anime [V]</button>
   </div>
 </div>
+
+<div id="v8-gpu-pill" title="Click to cycle 3000 / 4000 / 5000-Series Class | Press [H] to hide HUD">
+  <div><b id="v8-gpu-class">Running at 4000-Series Class</b></div>
+  <div><span id="v8-fps">--</span> FPS • <span id="v8-ms">--</span> ms • [H] Hide HUD</div>
+</div>
+<button id="v8-hud-restore" onclick="document.body.classList.toggle('v8-hud-hidden')">Show HUD [H]</button>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (function(){
 'use strict';
+
 /* ============================== CORE ============================== */
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
@@ -85,10 +93,11 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0x9db8d6, 400, 34000);
+scene.fog = new THREE.Fog(0x9db8d6, 400, 38000);
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.5, 75000);
-camera.position.set(0,800,2000);
+camera.up.set(0, 1, 0);
+camera.position.set(0, 800, 2000);
 
 const clock = new THREE.Clock();
 let time = 0;
@@ -109,181 +118,119 @@ function fbm(x,y){
   return a;
 }
 
-/* ============================== TRACK CURVE (20-mile loop) ============================== */
-const CP=[]; const CN=80;
+/* ============================== TRACK CURVE ============================== */
+const CP=[]; const CN=96;
 for(let i=0;i<CN;i++){
   const uFrac=i/CN;
   const a=uFrac*Math.PI*2;
-  const r=12800+Math.sin(a*3)*950+Math.cos(a*2+1.3)*680;
-  let baseElev = 150 + 450 * smoothstep(-0.25, 0.9, Math.cos(a));
+  const r=13200+Math.sin(a*2)*720+Math.cos(a-0.8)*520;
+  let elev = 180 + 260 * smoothstep(-0.25, 0.85, Math.cos(a));
 
-  // 2x higher post-chasm climb (0.86..0.925), high Everest crest run (0.925..0.972),
-  // and extended gradual roller-coaster descent into castle (0.972..1.0)
-  if (uFrac >= 0.86 && uFrac < 0.925) {
-    const tClimb = smoothstep(0.86, 0.925, uFrac);
-    const easedClimb = tClimb * tClimb * (3 - 2 * tClimb);
-    baseElev = baseElev * (1 - easedClimb) + (3080 + 140 * Math.sin(tClimb * Math.PI * 2)) * easedClimb;
-  } else if (uFrac >= 0.925 && uFrac < 0.972) {
-    const tCrest = (uFrac - 0.925) / 0.047;
-    baseElev = 3160 + Math.sin(tCrest * Math.PI) * 260 + Math.sin(tCrest * Math.PI * 4) * 45;
-  } else if (uFrac >= 0.972) {
-    const tDesc = smoothstep(0.972, 1.0, uFrac);
-    const smoothDrop = Math.pow(tDesc, 1.25);
-    const coasterWave = Math.sin(tDesc * Math.PI * 4) * (1 - tDesc) * 65;
-    const castleTarget = 540;
-    baseElev = (3140 * (1 - smoothDrop) + castleTarget * smoothDrop) + coasterWave;
+  if (uFrac >= 0.77 && uFrac < 0.82) {
+    const tDip = smoothstep(0.77, 0.82, uFrac);
+    elev = elev * (1 - tDip) + 95 * tDip;
+  } else if (uFrac >= 0.82 && uFrac < 0.905) {
+    const tClimb = smoothstep(0.82, 0.905, uFrac);
+    const sClimb = tClimb * tClimb * (3 - 2 * tClimb);
+    elev = 95 * (1 - sClimb) + 3320 * sClimb;
+  } else if (uFrac >= 0.905 && uFrac < 0.942) {
+    const tTop = (uFrac - 0.905) / 0.037;
+    elev = 3320 + Math.sin(tTop * Math.PI) * 180;
+  } else if (uFrac >= 0.942) {
+    const tDown = smoothstep(0.942, 1.0, uFrac);
+    const wideGlide = Math.pow(tDown, 1.35);
+    const coasterUndulation = Math.sin(tDown * Math.PI * 3) * (1 - tDown) * 55;
+    elev = (3320 * (1 - wideGlide) + 540 * wideGlide) + coasterUndulation;
   }
 
-  CP.push(new THREE.Vector3(Math.cos(a)*r, baseElev, Math.sin(a)*r));
+  CP.push(new THREE.Vector3(Math.cos(a)*r, elev, Math.sin(a)*r));
 }
 const curve = new THREE.CatmullRomCurve3(CP, true, 'catmullrom', 0.5);
-const curveLen = curve.getLength(); // ~16,000 units  (1u = 2m => ~32km loop)
+const curveLen = curve.getLength();
 const trackPts = curve.getSpacedPoints(800);
 const UP = new THREE.Vector3(0,1,0);
 
 const c0 = curve.getPointAt(0);
 const inDir = new THREE.Vector3(-c0.x,0,-c0.z).normalize();
-const CASTLE = c0.clone().addScaledVector(inDir, 110);
+const sideEdge = new THREE.Vector3().crossVectors(curve.getTangentAt(0.015).clone().normalize(), UP).normalize();
+const CASTLE = curve.getPointAt(0.015).clone().addScaledVector(sideEdge, 760);
 const LAKE = new THREE.Vector3(150,-2,650);
+const CHASM_PT = curve.getPointAt(0.815);
 
 function terrainH(x,z){
   const d=Math.sqrt(x*x+z*z);
-  // Map angular sector around world center so the 100-mile loop traverses distinct biomes:
-  // ~0.00-0.25: Alpine Castle & Highlands | ~0.25-0.44: East Metropolis & Bay Shore
-  // ~0.44-0.56: Open Bay & Ocean Channel | ~0.56-0.78: West Metropolis & Coastal Beach
-  // ~0.78-1.00: Arid Desert & Canyon Mesas
   let ang = Math.atan2(z, x);
   if (ang < 0) ang += Math.PI * 2;
   const sector = ang / (Math.PI * 2);
 
   let h = fbm(x*0.00055, z*0.00055)*110 - 10;
 
-  // Outer ring of towering jagged alpine peaks (kept lower along the bay/ocean & desert sectors)
   const bayOpen = 1.0 - smoothstep(0.38, 0.50, sector) * (1.0 - smoothstep(0.54, 0.66, sector));
   const m = smoothstep(12400, 21500, d) * (0.22 + 0.78 * bayOpen);
   const ridge = Math.pow(fbm(x*0.00065+7, z*0.00065+3), 1.25);
   h += m * (ridge * 2100 + 280);
 
-  // Inner alpine spires flanking the mountain pass (away from bay)
   const passZone = smoothstep(9800, 12200, d) * (1 - smoothstep(14500, 16800, d)) * bayOpen;
   const peakNoise = Math.max(0, fbm(x*0.0011-4, z*0.0011+9) - 0.36);
   h += passZone * peakNoise * 1650;
 
-  // Carve a wide coastal bay & open ocean channel across the southern/bay arc (sector ~0.42..0.60)
   const bayMask = smoothstep(0.41, 0.47, sector) * (1.0 - smoothstep(0.55, 0.61, sector));
   const bayRadial = smoothstep(6500, 10800, d) * (1.0 - smoothstep(16500, 24000, d));
-  if (bayMask * bayRadial > 0.01) {
-    h = lerp(h, -18, bayMask * bayRadial * 0.92);
-  }
-  // Open ocean shelf beyond the outer perimeter on the seaward side
+  if (bayMask * bayRadial > 0.01) h = lerp(h, -18, bayMask * bayRadial * 0.92);
+
   const seaMask = smoothstep(0.36, 0.48, sector) * (1.0 - smoothstep(0.58, 0.70, sector));
   const outerSea = smoothstep(15200, 21000, d);
-  if (seaMask * outerSea > 0.01) {
-    h = lerp(h, -24, seaMask * outerSea * 0.95);
-  }
+  if (seaMask * outerSea > 0.01) h = lerp(h, -24, seaMask * outerSea * 0.95);
 
-  // Desert & sculpted mesas along the western/desert arc (sector ~0.74..0.95)
   const desertMask = smoothstep(0.72, 0.79, sector) * (1.0 - smoothstep(0.92, 0.98, sector));
   if (desertMask > 0.01) {
     const dune = Math.sin(x*0.0018 + z*0.0011)*26 + Math.cos(x*0.0009 - z*0.0015)*34;
     const mesa = Math.max(0, fbm(x*0.0007+19, z*0.0007-11) - 0.52) * 520;
-    const desertH = 42 + dune + mesa;
-    h = lerp(h, desertH, desertMask * 0.75);
+    h = lerp(h, 42 + dune + mesa, desertMask * 0.75);
   }
 
-  // Preserve Alpine Castle plateau and Lake
-  const pd = Math.sqrt((x-CASTLE.x)*(x-CASTLE.x)+(z-CASTLE.z)*(z-CASTLE.z));
-  h = lerp(h, 540, 1-smoothstep(300,680,pd));
+  // Deep sheer-walled chasm at u = 0.815
+  const dChasm = Math.hypot(x - CHASM_PT.x, z - CHASM_PT.z);
+  const chasmMask = 1.0 - smoothstep(650, 2300, dChasm);
+  if (chasmMask > 0.004) {
+    const cliffRibs = Math.sin(dChasm * 0.018) * 110 + Math.cos(dChasm * 0.042) * 38;
+    h = lerp(h, -3200 + cliffRibs, Math.pow(chasmMask, 0.72));
+  }
+
+  // Solid physical Mount Everest massif hugging the climb & downhill curvature (u = 0.85..0.955)
+  let nearMtnY = null, bestD2 = 1e14;
+  for (let i = 0; i < trackPts.length; i += 2) {
+    const frac = i / trackPts.length;
+    if (frac >= 0.85 && frac <= 0.955) {
+      const dx = x - trackPts[i].x, dz = z - trackPts[i].z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < bestD2) { bestD2 = d2; nearMtnY = trackPts[i].y; }
+    }
+  }
+  if (nearMtnY !== null) {
+    const distMtn = Math.sqrt(bestD2);
+    const mtnMask = 1.0 - smoothstep(100, 4600, distMtn);
+    if (mtnMask > 0.004) {
+      const slope = Math.max(0, (distMtn - 100) * 0.40);
+      const crag = fbm(x * 0.0014 + 9, z * 0.0014 - 5) * 210 * (1.0 - smoothstep(100, 2200, distMtn));
+      const mtnH = (nearMtnY - 26) - slope + crag;
+      if (mtnH > h) h = lerp(h, mtnH, mtnMask);
+    }
+  }
+
+  // Clean ~1-mile sanctuary around CASTLE so Everest never overlaps the castle overlook
+  const cDist = Math.hypot(x - CASTLE.x, z - CASTLE.z);
+  const keepout = 1.0 - smoothstep(950, 2200, cDist);
+  if (keepout > 0.004) {
+    const plateau = 1.0 - smoothstep(260, 620, cDist);
+    const base = fbm(x * 0.00055, z * 0.00055) * 95 - 10;
+    h = lerp(h, lerp(base, 540, plateau), keepout);
+  }
+
   const ld = Math.sqrt((x-LAKE.x)*(x-LAKE.x)+(z-LAKE.z)*(z-LAKE.z));
   h = lerp(h, -14, 1-smoothstep(330,660,ld));
 
-  /* v8-neon-unified-terrain */
-  if (typeof curve !== 'undefined') {
-    // Deep sheer-walled chasm at u = 0.815
-    const chasmPt = curve.getPointAt(0.815);
-    const dChasm = Math.hypot(x - chasmPt.x, z - chasmPt.z);
-    const chasmMask = 1.0 - smoothstep(650, 2300, dChasm);
-    if (chasmMask > 0.004) {
-      const cliffRibs = Math.sin(dChasm * 0.018) * 110 + Math.cos(dChasm * 0.042) * 38;
-      h = lerp(h, -3200 + cliffRibs, Math.pow(chasmMask, 0.72));
-    }
-
-    // Solid physical Mount Everest massif hugging the climb & downhill curvature (u = 0.85..0.955)
-    let nearMtnY = null, bestD2 = 1e14;
-    for (let i = 0; i < trackPts.length; i += 2) {
-      const frac = i / trackPts.length;
-      if (frac >= 0.85 && frac <= 0.955) {
-        const dx = x - trackPts[i].x, dz = z - trackPts[i].z;
-        const d2 = dx * dx + dz * dz;
-        if (d2 < bestD2) { bestD2 = d2; nearMtnY = trackPts[i].y; }
-      }
-    }
-    if (nearMtnY !== null) {
-      const distMtn = Math.sqrt(bestD2);
-      const mtnMask = 1.0 - smoothstep(100, 4600, distMtn);
-      if (mtnMask > 0.004) {
-        const slope = Math.max(0, (distMtn - 100) * 0.40);
-        const crag = fbm(x * 0.0014 + 9, z * 0.0014 - 5) * 210 * (1.0 - smoothstep(100, 2200, distMtn));
-        const mtnH = (nearMtnY - 26) - slope + crag;
-        if (mtnH > h) h = lerp(h, mtnH, mtnMask);
-      }
-    }
-
-    // Clean ~1-mile castle sanctuary so Mount Everest never overlaps the castle overlook
-    if (typeof CASTLE !== 'undefined') {
-      const cDist = Math.hypot(x - CASTLE.x, z - CASTLE.z);
-      const keepout = 1.0 - smoothstep(950, 2200, cDist);
-      if (keepout > 0.004) {
-        const plateau = 1.0 - smoothstep(260, 620, cDist);
-        const base = fbm(x * 0.00055, z * 0.00055) * 95 - 10;
-        h = lerp(h, lerp(base, 540, plateau), keepout);
-      }
-    }
-  }
-  /* v8-neon-unified-terrain */
-  if (typeof curve !== 'undefined') {
-    // Deep sheer-walled chasm at u = 0.815
-    const chasmPt = curve.getPointAt(0.815);
-    const dChasm = Math.hypot(x - chasmPt.x, z - chasmPt.z);
-    const chasmMask = 1.0 - smoothstep(650, 2300, dChasm);
-    if (chasmMask > 0.004) {
-      const cliffRibs = Math.sin(dChasm * 0.018) * 110 + Math.cos(dChasm * 0.042) * 38;
-      h = lerp(h, -3200 + cliffRibs, Math.pow(chasmMask, 0.72));
-    }
-
-    // Solid physical Mount Everest massif hugging the climb & downhill curvature (u = 0.85..0.955)
-    let nearMtnY = null, bestD2 = 1e14;
-    for (let i = 0; i < trackPts.length; i += 2) {
-      const frac = i / trackPts.length;
-      if (frac >= 0.85 && frac <= 0.955) {
-        const dx = x - trackPts[i].x, dz = z - trackPts[i].z;
-        const d2 = dx * dx + dz * dz;
-        if (d2 < bestD2) { bestD2 = d2; nearMtnY = trackPts[i].y; }
-      }
-    }
-    if (nearMtnY !== null) {
-      const distMtn = Math.sqrt(bestD2);
-      const mtnMask = 1.0 - smoothstep(100, 4600, distMtn);
-      if (mtnMask > 0.004) {
-        const slope = Math.max(0, (distMtn - 100) * 0.40);
-        const crag = fbm(x * 0.0014 + 9, z * 0.0014 - 5) * 210 * (1.0 - smoothstep(100, 2200, distMtn));
-        const mtnH = (nearMtnY - 26) - slope + crag;
-        if (mtnH > h) h = lerp(h, mtnH, mtnMask);
-      }
-    }
-
-    // Clean ~1-mile castle sanctuary so Mount Everest never overlaps the castle overlook
-    if (typeof CASTLE !== 'undefined') {
-      const cDist = Math.hypot(x - CASTLE.x, z - CASTLE.z);
-      const keepout = 1.0 - smoothstep(950, 2200, cDist);
-      if (keepout > 0.004) {
-        const plateau = 1.0 - smoothstep(260, 620, cDist);
-        const base = fbm(x * 0.00055, z * 0.00055) * 95 - 10;
-        h = lerp(h, lerp(base, 540, plateau), keepout);
-      }
-    }
-  }
-  // Strict corridor clearance so hills & ridges never poke through or clip the viaduct
+  // Track corridor clearance
   let minD2 = 1e12, trackY = 9999;
   for(let i=0;i<trackPts.length;i++){
     const dx=x-trackPts[i].x, dz=z-trackPts[i].z;
@@ -352,17 +299,17 @@ const glowTex  = makeGlowTexture();
 const streakTex= makeStreakTexture();
 
 /* ============================== LIGHTS & SKY ============================== */
-const hemi = new THREE.HemisphereLight(0xbcd8ff, 0x39493a, 0.75); scene.add(hemi);
-const sun  = new THREE.DirectionalLight(0xffffff, 1.0); scene.add(sun);
-const moon = new THREE.DirectionalLight(0x8fb4ff, 0.18); scene.add(moon);
+const hemi = new THREE.HemisphereLight(0xbcd8ff, 0x39493a, 0.85); scene.add(hemi);
+const sun  = new THREE.DirectionalLight(0xffffff, 1.1); scene.add(sun);
+const moon = new THREE.DirectionalLight(0x8fb4ff, 0.2); scene.add(moon);
 const flashLight = new THREE.PointLight(0xcfe0ff, 0, 9000); scene.add(flashLight);
 
 const skyUni = {
-  top:{value:new THREE.Color(0x3f7cc8)},
-  bottom:{value:new THREE.Color(0xc4dcf2)}
+  top:{value:new THREE.Color(0x2563eb)},
+  bottom:{value:new THREE.Color(0x93c5fd)}
 };
 const skyDome = new THREE.Mesh(
-  new THREE.SphereGeometry(21000, 20, 14),
+  new THREE.SphereGeometry(24000, 24, 16),
   new THREE.ShaderMaterial({
     uniforms: skyUni, side: THREE.BackSide, depthWrite:false,
     vertexShader:'varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
@@ -372,7 +319,7 @@ const skyDome = new THREE.Mesh(
 scene.add(skyDome);
 
 const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xfff2c8,transparent:true,opacity:0.95,depthWrite:false}));
-sunSprite.scale.set(2600,2600,1); scene.add(sunSprite);
+sunSprite.scale.set(2800,2800,1); scene.add(sunSprite);
 const moonSprite = new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xcfe0ff,transparent:true,opacity:0,depthWrite:false}));
 moonSprite.scale.set(1500,1500,1); scene.add(moonSprite);
 
@@ -388,7 +335,7 @@ const starGeo = new THREE.BufferGeometry();
 const starMat = new THREE.PointsMaterial({color:0xffffff,size:1.6,sizeAttenuation:false,transparent:true,opacity:0,depthWrite:false});
 scene.add(new THREE.Points(starGeo, starMat));
 
-/* ============================== TERRAIN (Multi-Biome: Ocean, Beach, Desert, Grass, Alpine) ============================== */
+/* ============================== TERRAIN & OCEAN (CHASM CLIPPED DRY) ============================== */
 {
   const seg=260, size=52000;
   const geo=new THREE.PlaneGeometry(size,size,seg,seg);
@@ -425,9 +372,7 @@ scene.add(new THREE.Points(starGeo, starMat));
       tmp.copy(cGrass).lerp(cRock, smoothstep(140,380,h));
     } else {
       tmp.copy(cGrass).lerp(cDry, nv*0.65);
-      if (desertMask > 0.05) {
-        tmp.lerp(cDesert, desertMask * (0.65 + 0.35 * nv));
-      }
+      if (desertMask > 0.05) tmp.lerp(cDesert, desertMask * (0.65 + 0.35 * nv));
     }
     const ld=Math.sqrt((x-LAKE.x)*(x-LAKE.x)+(z-LAKE.z)*(z-LAKE.z));
     if(ld<720) tmp.lerp(cGravel, (1-smoothstep(560,720,ld))*0.8);
@@ -447,22 +392,33 @@ scene.add(new THREE.Points(starGeo, starMat));
   const terrainTex=new THREE.CanvasTexture(tCv);
   terrainTex.wrapS=terrainTex.wrapT=THREE.RepeatWrapping;
   terrainTex.repeat.set(110,110);
-  const mat=new THREE.MeshLambertMaterial({vertexColors:true, map:terrainTex});
-  scene.add(new THREE.Mesh(geo,mat));
+  scene.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({vertexColors:true, map:terrainTex})));
 
-  // Vast Ocean & Bay Water Sheet (visible at ground level and from 4 High Orbit)
+  // Ocean sheet with chasm cutout so the deep abyss stays dry & steep
   const oceanGeo = new THREE.PlaneGeometry(54000, 54000, 1, 1);
   oceanGeo.rotateX(-Math.PI / 2);
   const oceanMat = new THREE.MeshStandardMaterial({
-    color: 0x0e5a8a, emissive: 0x06243b, roughness: 0.22, metalness: 0.65,
-    transparent: true, opacity: 0.86
+    name: 'oceanMat',
+    color: 0x0ea5e9, emissive: 0x0369a1, roughness: 0.22, metalness: 0.45,
+    transparent: true, opacity: 0.84
   });
+  oceanMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uChasmXZ = { value: new THREE.Vector2(CHASM_PT.x, CHASM_PT.z) };
+    shader.vertexShader = 'varying vec3 vWPos;\n' + shader.vertexShader.replace(
+      '#include <worldpos_vertex>',
+      '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+    );
+    shader.fragmentShader = 'uniform vec2 uChasmXZ;\nvarying vec3 vWPos;\n' + shader.fragmentShader.replace(
+      'void main() {',
+      'void main() {\n  if (distance(vWPos.xz, uChasmXZ) < 2550.0) discard;'
+    );
+  };
   const oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
   oceanMesh.position.y = -4.5;
   scene.add(oceanMesh);
 }
 
-/* ============================== WATER (shimmering alpine lake) ============================== */
+/* ============================== ALPINE LAKE ============================== */
 const waterUni = {
   uTime:{value:0},
   uSunDir:{value:new THREE.Vector3(0,1,0)},
@@ -501,27 +457,22 @@ scene.add(water);
 function makeTrackTexture(){
   const W=256, H=256, cv=document.createElement('canvas'); cv.width=W; cv.height=H;
   const ctx=cv.getContext('2d');
-  // Concrete deck base
   ctx.fillStyle='#8c929c'; ctx.fillRect(0,0,W,H);
-  // Subtle concrete grain
   for(let i=0;i<2400;i++){
     const v=120+Math.floor(Math.random()*55);
     ctx.fillStyle=`rgb(${v},${v},${v+4})`;
     ctx.fillRect(Math.random()*W, Math.random()*H, 2, 2);
   }
-  // Crushed-stone ballast bed in center
   ctx.fillStyle='#5c5a56'; ctx.fillRect(52,0,152,H);
   for(let i=0;i<3200;i++){
     const v=65+Math.floor(Math.random()*65);
     ctx.fillStyle=`rgb(${v},${v-2},${v-4})`;
     ctx.fillRect(54+Math.random()*148, Math.random()*H, 2, 2);
   }
-  // Concrete railroad ties (sleepers)
   for(let y=0;y<H;y+=24){
     ctx.fillStyle='#b8bcc4'; ctx.fillRect(66, y+4, 124, 9);
     ctx.fillStyle='#3a3d42'; ctx.fillRect(66, y+13, 124, 3);
   }
-  // Safety yellow/white deck edge lines
   ctx.fillStyle='#d8dee8'; ctx.fillRect(14,0,6,H); ctx.fillRect(W-20,0,6,H);
   const tex=new THREE.CanvasTexture(cv);
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
@@ -546,7 +497,7 @@ function makeConcreteTexture(){
   return tex;
 }
 function buildRibbon(off, halfW, yOff, mat){
-  const S=3200;
+  const S=2400;
   const pos=new Float32Array((S+1)*2*3);
   const uvs=new Float32Array((S+1)*2*2);
   const idx=[];
@@ -570,7 +521,7 @@ function buildRibbon(off, halfW, yOff, mat){
   return new THREE.Mesh(g,mat);
 }
 function buildWall(off, yBot, yTop, mat){
-  const S=3200;
+  const S=2400;
   const pos=new Float32Array((S+1)*2*3);
   const uvs=new Float32Array((S+1)*2*2);
   const idx=[];
@@ -598,31 +549,33 @@ const deckMat=new THREE.MeshStandardMaterial({map:deckTex, roughness:0.88, metal
 const girderMat=new THREE.MeshStandardMaterial({map:concTex, color:0x9aa2ad, roughness:0.9, metalness:0.05, side:THREE.DoubleSide});
 const railMat=new THREE.MeshStandardMaterial({color:0xd8e4f0, metalness:0.88, roughness:0.22, emissive:0x1a2838, emissiveIntensity:0.35, side:THREE.DoubleSide});
 const guideMat=new THREE.MeshBasicMaterial({color:0x66ccff, side:THREE.DoubleSide});
-// Main textured deck + box-girder underside + side walls + raised safety parapets
+
 scene.add(buildRibbon(0, 7.6, 0.0, deckMat));
 scene.add(buildRibbon(0, 6.2, -2.6, girderMat));
 scene.add(buildWall( 7.6, -2.6, 1.35, girderMat));
 scene.add(buildWall(-7.6, -2.6, 1.35, girderMat));
-// Night-visible subtle cyan-blue viaduct edge strips along the parapets
 scene.add(buildWall( 7.45, 1.15, 1.38, guideMat));
 scene.add(buildWall(-7.45, 1.15, 1.38, guideMat));
-// Gleaming 3D steel rails aligned directly under the Shinkansen wheels (+-1.35)
 for(const rx of [-1.35, 1.35]){
   scene.add(buildRibbon(rx, 0.24, 0.28, railMat));
   scene.add(buildWall(rx-0.22, 0.0, 0.28, railMat));
   scene.add(buildWall(rx+0.22, 0.0, 0.28, railMat));
 }
+
+// Grounded viaduct piers (skipping steep mountain face u=0.84..0.955 where track rides solid rock)
 {
-  const step=1/360;
+  const step=1/240;
   const list=[];
   const p=new THREE.Vector3();
-  for(let i=0;i<88;i++){
-    curve.getPointAt(i*step,p);
-    const ty=terrainH(p.x,p.z);
+  for(let i=0;i<240;i++){
+    const uP = i*step;
+    if (uP > 0.84 && uP < 0.955) continue;
+    curve.getPointAt(uP,p);
+    const ty=terrainH(p.x,p.z)-18;
     const h=p.y-1.4-ty;
-    if(h>10) list.push([p.x,p.y-1.4,p.z,h]);
+    if(h>12) list.push([p.x,p.y-1.4,p.z,h]);
   }
-  const pg=new THREE.BoxGeometry(6,1,6); pg.translate(0,-0.5,0);
+  const pg=new THREE.BoxGeometry(6.5,1,6.5); pg.translate(0,-0.5,0);
   const piers=new THREE.InstancedMesh(pg,new THREE.MeshLambertMaterial({color:0x7d7e83}),list.length);
   const d=new THREE.Object3D();
   list.forEach((v,i)=>{ d.position.set(v[0],v[1],v[2]); d.scale.set(1,v[3],1); d.rotation.set(0,0,0); d.updateMatrix(); piers.setMatrixAt(i,d.matrix); });
@@ -630,8 +583,9 @@ for(const rx of [-1.35, 1.35]){
   scene.add(piers);
 }
 
-/* ============================== CASTLE ============================== */
+/* ============================== CASTLE + WAVING FLAG ============================== */
 const windowMat = new THREE.MeshStandardMaterial({color:0x2a1e08, emissive:0xffb84d, emissiveIntensity:0.4, roughness:0.6});
+let castleFlag = null;
 {
   const g=new THREE.Group();
   const stone=(function(){
@@ -658,58 +612,36 @@ const windowMat = new THREE.MeshStandardMaterial({color:0x2a1e08, emissive:0xffb
     tw.position.set(Math.cos(a)*30,36,Math.sin(a)*30); g.add(tw);
     const tr=new THREE.Mesh(new THREE.ConeGeometry(9.5,20,10),roofM);
     tr.position.set(Math.cos(a)*30,82,Math.sin(a)*30); g.add(tr);
-    for(let w=0;w<3;w++){
-      const win=new THREE.Mesh(new THREE.BoxGeometry(1.6,2.4,1.6),windowMat);
-      win.position.set(Math.cos(a)*30+Math.cos(w*2.1)*6.8, 30+w*14, Math.sin(a)*30+Math.sin(w*2.1)*6.8);
-      g.add(win);
-    }
   }
-  for(let i=0;i<4;i++){
-    const a=i*Math.PI/2;
-    const wall=new THREE.Mesh(new THREE.BoxGeometry(52,18,5),stone);
-    wall.position.set(Math.cos(a)*46,9,Math.sin(a)*46); wall.rotation.y=-a; g.add(wall);
-  }
-  for(let w=0;w<6;w++){
-    const win=new THREE.Mesh(new THREE.BoxGeometry(2.2,3,2.2),windowMat);
-    win.position.set(-16+w*6.4, 20+((w%2)*16), 21.4); g.add(win);
-  }
-  // misty waterfalls off the plateau
-  for(let i=0;i<2;i++){
-    const wf=new THREE.Mesh(new THREE.PlaneGeometry(15,70),
-      new THREE.MeshBasicMaterial({map:streakTex,transparent:true,opacity:0.55,depthWrite:false,side:THREE.DoubleSide}));
-    wf.position.set(-30-i*26, 540-35+ (i*0), -10-i*22);
-    wf.rotation.y=0.5+i*0.7;
-    g.add(wf);
-    streakTex.offset.y=0;
-  }
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.8,0.8,34,8), new THREE.MeshLambertMaterial({color:0xd8dee8}));
+  pole.position.set(0, 96, 0); g.add(pole);
+  castleFlag=new THREE.Mesh(new THREE.PlaneGeometry(18,10,8,2), new THREE.MeshBasicMaterial({color:0xef4444,side:THREE.DoubleSide}));
+  castleFlag.position.set(9.5, 108, 0); g.add(castleFlag);
+
   const th=terrainH(CASTLE.x,CASTLE.z);
   g.position.set(CASTLE.x, th, CASTLE.z);
   scene.add(g);
 }
 
-/* ============================== PINE FOREST (instanced) ============================== */
+/* ============================== PINE FOREST ============================== */
 {
-  const N=2800;
+  const N=2400;
   const trunkG=new THREE.CylinderGeometry(0.7,1.1,5,5); trunkG.translate(0,2.5,0);
   const leafG=new THREE.ConeGeometry(3.6,12,6); leafG.translate(0,10,0);
   const trunk=new THREE.InstancedMesh(trunkG,new THREE.MeshLambertMaterial({color:0x5a4230}),N);
   const leaf=new THREE.InstancedMesh(leafG,new THREE.MeshLambertMaterial({color:0x2c5a2c}),N);
   const d=new THREE.Object3D();
   let placed=0, tries=0;
-  while(placed<N && tries<45000){
+  while(placed<N && tries<40000){
     tries++;
     const a=Math.random()*Math.PI*2, r=1500+Math.random()*13500;
     const x=Math.cos(a)*r, z=Math.sin(a)*r;
     const h=terrainH(x,z);
     if(h<-2||h>430) continue;
-    const ld=Math.sqrt((x-LAKE.x)*(x-LAKE.x)+(z-LAKE.z)*(z-LAKE.z));
-    if(ld<700) continue;
-    const vcp=curve.getPointAt(0.55);
-    if((x-vcp.x)*(x-vcp.x)+(z-vcp.z)*(z-vcp.z)<140*140) continue;
     let nearTrack=false;
-    for(let i=0;i<trackPts.length;i+=3){
+    for(let i=0;i<trackPts.length;i+=4){
       const dx=trackPts[i].x-x, dz=trackPts[i].z-z;
-      if(dx*dx+dz*dz<45*45){ nearTrack=true; break; }
+      if(dx*dx+dz*dz<55*55){ nearTrack=true; break; }
     }
     if(nearTrack) continue;
     const s=0.7+Math.random()*1.1;
@@ -722,7 +654,7 @@ const windowMat = new THREE.MeshStandardMaterial({color:0x2a1e08, emissive:0xffb
   scene.add(trunk); scene.add(leaf);
 }
 
-/* ============================== TWIN CITIES + MASSIVE HIGH-TECH BAY BRIDGE ============================== */
+/* ============================== TWIN CITIES + UPRIGHT CHASM/BAY BRIDGES + WATERFALLS ============================== */
 const CITY_BUILDINGS = [];
 {
   const wc=document.createElement('canvas'); wc.width=128; wc.height=256;
@@ -731,19 +663,16 @@ const CITY_BUILDINGS = [];
   for(let y=8;y<248;y+=12){
     for(let x=6;x<122;x+=10){
       const r=Math.random();
-      wctx.fillStyle = r>0.52 ? (r>0.82 ? '#67e8f9' : '#fde68a') : '#24364d';
+      wctx.fillStyle = r>0.48 ? (r>0.78 ? '#67e8f9' : '#fde68a') : '#24364d';
       wctx.fillRect(x,y,6,8);
     }
   }
   const winTex=new THREE.CanvasTexture(wc);
   winTex.wrapS=winTex.wrapT=THREE.RepeatWrapping;
   const bMat=new THREE.MeshStandardMaterial({
-    map:winTex,
-    emissiveMap:winTex,
-    emissive:new THREE.Color(0xfff1c2),
-    emissiveIntensity:2.65,
-    roughness:0.25,
-    metalness:0.35
+    map:winTex, emissiveMap:winTex,
+    emissive:new THREE.Color(0xfff1c2), emissiveIntensity:2.65,
+    roughness:0.25, metalness:0.35
   });
   const CN_B=360;
   const bGeo=new THREE.BoxGeometry(1,1,1); bGeo.translate(0,0.5,0);
@@ -752,14 +681,13 @@ const CITY_BUILDINGS = [];
   let bPlaced=0, bTries=0;
   while(bPlaced<CN_B && bTries<9000){
     bTries++;
-    // Two distinct coastal cities flanking the bay crossing (East City: u=0.36..0.44, West City: u=0.56..0.64)
     const isEast = (bPlaced % 2 === 0);
     const u = isEast ? (0.36 + Math.random()*0.08) : (0.56 + Math.random()*0.08);
     const tp=curve.getPointAt(u);
     const tt=curve.getTangentAt(u);
     const side=new THREE.Vector3().crossVectors(tt,UP).normalize();
     const sgn=(Math.random()<0.5?-1:1);
-    const dist=110+Math.random()*950;
+    const dist=120+Math.random()*950;
     const x=tp.x+side.x*sgn*dist, z=tp.z+side.z*sgn*dist;
     const h=terrainH(x,z);
     if(h<6 || h>320) continue;
@@ -783,55 +711,27 @@ const CITY_BUILDINGS = [];
   bMesh.instanceMatrix.needsUpdate=true;
   scene.add(bMesh);
 
-  /* v8-lit-city-beacons */
-  {
-    const beaconCount = Math.min(CITY_BUILDINGS.length, 90);
-    const beaconGeo = new THREE.BoxGeometry(10, 10, 10);
-    const beaconMat = new THREE.MeshBasicMaterial({color: 0x38bdf8});
-    const beaconInst = new THREE.InstancedMesh(beaconGeo, beaconMat, beaconCount);
-    const bd2 = new THREE.Object3D();
-    for (let i = 0; i < beaconCount; i++) {
-      const b = CITY_BUILDINGS[i * Math.max(1, Math.floor(CITY_BUILDINGS.length / beaconCount))];
-      bd2.position.set(b.x, b.h + 4, b.z);
-      bd2.scale.set(1.2, 1.4, 1.2);
-      bd2.updateMatrix();
-      beaconInst.setMatrixAt(i, bd2.matrix);
-    }
-    beaconInst.instanceMatrix.needsUpdate = true;
-    scene.add(beaconInst);
+  // Rooftop beacons
+  const beaconCount = Math.min(CITY_BUILDINGS.length, 90);
+  const beaconInst = new THREE.InstancedMesh(new THREE.BoxGeometry(10,10,10), new THREE.MeshBasicMaterial({color:0x38bdf8}), beaconCount);
+  for(let i=0;i<beaconCount;i++){
+    const b = CITY_BUILDINGS[i * Math.max(1, Math.floor(CITY_BUILDINGS.length / beaconCount))];
+    bd.position.set(b.x, b.h+4, b.z); bd.scale.set(1.2,1.4,1.2); bd.rotation.set(0,0,0); bd.updateMatrix();
+    beaconInst.setMatrixAt(i, bd.matrix);
   }
+  beaconInst.instanceMatrix.needsUpdate=true;
+  scene.add(beaconInst);
 
-  // Massive High-Tech Cable-Stayed / Suspension Bridge spanning the Bay between the Twin Cities (u = 0.44..0.56)
-  const pMat = new THREE.MeshStandardMaterial({color:0xf1f5f9, metalness:0.72, roughness:0.22});
+  // Upright towers & cables fanning DOWNWARD from tower tops to deck anchors
+  const pMat = new THREE.MeshStandardMaterial({color:0xf1f5f9, metalness:0.65, roughness:0.25});
   const cMat = new THREE.MeshBasicMaterial({color:0x38bdf8});
-  const deckGlowMat = new THREE.MeshBasicMaterial({color:0x7dd3fc});
 
-  // Glowing high-tech deck ribbons along the bay crossing
-  const spanSegs = 64;
-  for(let s=0; s<spanSegs; s++){
-    const u0 = 0.44 + (s/spanSegs)*0.12;
-    const u1 = 0.44 + ((s+1)/spanSegs)*0.12;
-    const p0 = curve.getPointAt(u0), p1 = curve.getPointAt(u1);
-    const mid = p0.clone().add(p1).multiplyScalar(0.5);
-    const segLen = p0.distanceTo(p1) * 1.03;
-    const truss = new THREE.Mesh(new THREE.BoxGeometry(24, 5.5, segLen), pMat);
-    truss.position.set(mid.x, mid.y - 3.5, mid.z);
-    truss.lookAt(p1.x, p1.y - 3.5, p1.z);
-    scene.add(truss);
-
-    const lightBar = new THREE.Mesh(new THREE.BoxGeometry(25.5, 1.4, segLen * 0.9), deckGlowMat);
-    lightBar.position.set(mid.x, mid.y - 1.2, mid.z);
-    lightBar.lookAt(p1.x, p1.y - 1.2, p1.z);
-    scene.add(lightBar);
-  }
-
-  // 4 Monumental Upright Twin-Pylon Towers + Downward Cable Stays across the Bay
   [0.462, 0.488, 0.512, 0.538].forEach((bu) => {
     const bp = curve.getPointAt(bu), bt = curve.getTangentAt(bu).clone().normalize();
     const side = new THREE.Vector3().crossVectors(bt, UP).normalize();
     const deckY = bp.y - 2.0;
-    const baseY = -6.0;
-    const towerH = Math.max(420, (deckY - baseY) + 460);
+    const baseY = terrainH(bp.x, bp.z) - 24;
+    const towerH = Math.max(420, (deckY - baseY) + 340);
 
     const tower = new THREE.Group();
     const legL = new THREE.Mesh(new THREE.BoxGeometry(14, towerH, 18), pMat);
@@ -842,45 +742,86 @@ const CITY_BUILDINGS = [];
     const deckLevelLocal = deckY - baseY;
     const crossDeck = new THREE.Mesh(new THREE.BoxGeometry(84, 14, 20), pMat);
     crossDeck.position.set(0, deckLevelLocal, 0);
-    const crossMid = new THREE.Mesh(new THREE.BoxGeometry(80, 14, 18), pMat);
-    crossMid.position.set(0, deckLevelLocal + (towerH - deckLevelLocal) * 0.48, 0);
     const crossTop = new THREE.Mesh(new THREE.BoxGeometry(86, 16, 20), pMat);
-    crossTop.position.set(0, towerH - 45, 0);
+    crossTop.position.set(0, towerH - 36, 0);
     const crown = new THREE.Mesh(new THREE.BoxGeometry(90, 7, 22), cMat);
     crown.position.set(0, towerH + 4, 0);
-    tower.add(legL, legR, crossDeck, crossMid, crossTop, crown);
+    tower.add(legL, legR, crossDeck, crossTop, crown);
 
-    // Cables sweep DOWNWARD from upper pylon anchor (topY) to deck anchor points (z = k * 55)
-    const topY = towerH - 36;
-    for (let k = -7; k <= 7; k++) {
-      if (k === 0) continue;
+    // Cables run from high tower anchor (topY) DOWNWARD to deck anchors (z = k * 58)
+    const topY = towerH - 30;
+    for(let k=-6;k<=6;k++){
+      if(k===0) continue;
       const zDeck = k * 58;
       const dy = topY - deckLevelLocal;
       const len = Math.hypot(zDeck, dy);
-      const midY = (topY + deckLevelLocal) * 0.5;
-      const midZ = zDeck * 0.5;
-      // In Three.js local space, rotating around X by +atan2(zDeck, dy) tilts +Y top toward +Z
-      const tiltX = Math.atan2(zDeck, dy);
-
       const cabL = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, len, 6), cMat);
-      cabL.position.set(-34, midY, midZ);
-      cabL.rotation.x = tiltX;
+      cabL.position.set(-34, (topY + deckLevelLocal)*0.5, zDeck*0.5);
+      cabL.rotation.x = -Math.atan2(zDeck, dy);
 
       const cabR = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, len, 6), cMat);
-      cabR.position.set(34, midY, midZ);
-      cabR.rotation.x = tiltX;
-
+      cabR.position.set(34, (topY + deckLevelLocal)*0.5, zDeck*0.5);
+      cabR.rotation.x = -Math.atan2(zDeck, dy);
       tower.add(cabL, cabR);
     }
 
     tower.position.set(bp.x, baseY, bp.z);
-    // Align local +Z along track tangent bt and local +X along lateral side
-    const mBasis = new THREE.Matrix4().makeBasis(side, UP, bt);
-    tower.quaternion.setFromRotationMatrix(mBasis);
+    tower.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, UP, bt));
     scene.add(tower);
   });
 
-  // Tunnel bore removed: open chasm spanned by long high-tech bridge
+  // Varied PCH-style bridge arches & grounded posts across valleys
+  const archMat = new THREE.MeshStandardMaterial({color:0x38bdf8, metalness:0.35, roughness:0.35});
+  [
+    { s: 0.16, e: 0.27, h: 150 },
+    { s: 0.44, e: 0.56, h: 240 },
+    { s: 0.75, e: 0.87, h: 340 }
+  ].forEach((sec) => {
+    const steps = 16;
+    for(let i=0;i<=steps;i++){
+      const uP = sec.s + (i/steps)*(sec.e - sec.s);
+      const pt = curve.getPointAt(uP);
+      const tan = curve.getTangentAt(uP).clone().normalize();
+      const side = new THREE.Vector3().crossVectors(tan, UP).normalize();
+      [-22, 22].forEach((lat) => {
+        const px = pt.x + side.x*lat, pz = pt.z + side.z*lat;
+        const gY = terrainH(px, pz) - 30;
+        const pH = Math.max(24, (pt.y - 4) - gY);
+        const post = new THREE.Mesh(new THREE.BoxGeometry(7, pH, 7), pMat);
+        post.position.set(px, gY + pH*0.5, pz);
+        post.lookAt(px + tan.x, gY + pH*0.5, pz + tan.z);
+        scene.add(post);
+      });
+      const ribY = pt.y + Math.sin((i/steps)*Math.PI)*sec.h;
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(48, 6, 12), archMat);
+      rib.position.set(pt.x, ribY, pt.z);
+      rib.lookAt(pt.x + tan.x, ribY, pt.z + tan.z);
+      scene.add(rib);
+    }
+  });
+
+  // Towering waterfalls plunging into the dry chasm abyss
+  const wfMat = new THREE.MeshBasicMaterial({color:0xdcf4ff, transparent:true, opacity:0.72, side:THREE.DoubleSide, depthWrite:false});
+  const mistMat = new THREE.MeshBasicMaterial({color:0xf0f9ff, transparent:true, opacity:0.42, side:THREE.DoubleSide, depthWrite:false});
+  for(let i=0;i<10;i++){
+    const ang = (i/10)*Math.PI*2;
+    const rad = 1350 + (i%3)*380;
+    const fx = CHASM_PT.x + Math.cos(ang)*rad;
+    const fz = CHASM_PT.z + Math.sin(ang)*rad;
+    const floorY = terrainH(fx, fz);
+    const rimY = Math.max(240, CHASM_PT.y + 180);
+    const dropH = Math.max(1400, rimY - floorY);
+
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(80 + (i%3)*32, dropH, 1, 10), wfMat);
+    sheet.position.set(fx, floorY + dropH*0.5, fz);
+    sheet.lookAt(CHASM_PT.x, floorY + dropH*0.5, CHASM_PT.z);
+    scene.add(sheet);
+
+    const mist = new THREE.Mesh(new THREE.PlaneGeometry(210, 160), mistMat);
+    mist.rotation.x = -Math.PI/2;
+    mist.position.set(fx, floorY + 25, fz);
+    scene.add(mist);
+  }
 }
 
 /* ============================== BIRDS ============================== */
@@ -903,10 +844,7 @@ const birds=[];
   const centers=[new THREE.Vector3(LAKE.x,360,LAKE.z), new THREE.Vector3(-900,330,600), new THREE.Vector3(400,400,-1100)];
   for(let i=0;i<BIRD_N;i++){
     const c=centers[i%3];
-    birds.push({
-      c, r:70+Math.random()*220, sp:(0.15+Math.random()*0.25)*(Math.random()<0.5?1:-1),
-      ph:Math.random()*6.28, hb:10+Math.random()*30
-    });
+    birds.push({ c, r:70+Math.random()*220, sp:(0.15+Math.random()*0.25)*(Math.random()<0.5?1:-1), ph:Math.random()*6.28, hb:10+Math.random()*30 });
   }
 }
 const birdDummy=new THREE.Object3D();
@@ -914,9 +852,7 @@ function updateBirds(){
   for(let i=0;i<BIRD_N;i++){
     const b=birds[i];
     const a=b.ph+time*b.sp;
-    const x=b.c.x+Math.cos(a)*b.r, z=b.c.z+Math.sin(a)*b.r;
-    const y=b.c.y+Math.sin(time*0.7+b.ph)*b.hb;
-    birdDummy.position.set(x,y,z);
+    birdDummy.position.set(b.c.x+Math.cos(a)*b.r, b.c.y+Math.sin(time*0.7+b.ph)*b.hb, b.c.z+Math.sin(a)*b.r);
     birdDummy.rotation.set(0,-a+(b.sp>0?0:Math.PI), Math.sin(time*9+b.ph)*0.45*(b.sp>0?1:-1));
     birdDummy.updateMatrix();
     birdMesh.setMatrixAt(i,birdDummy.matrix);
@@ -924,7 +860,7 @@ function updateBirds(){
   birdMesh.instanceMatrix.needsUpdate=true;
 }
 
-/* ============================== SMOKE CLOUD SYSTEM (billboard mist, real physics) ============================== */
+/* ============================== SMOKE CLOUD SYSTEM + 3D CUMULUS CLUSTERS ============================== */
 const PUFF_N=240;
 const puff={ pos:new Float32Array(PUFF_N*3), vel:new Float32Array(PUFF_N*3),
   home:new Float32Array(PUFF_N*3), size:new Float32Array(PUFF_N),
@@ -933,19 +869,17 @@ const puff={ pos:new Float32Array(PUFF_N*3), vel:new Float32Array(PUFF_N*3),
 const cloudGeo=new THREE.BufferGeometry();
 {
   let idx=0;
-  const clusters=30;
-  for(let cI=0;cI<clusters && idx<PUFF_N;cI++){
+  for(let cI=0;cI<30 && idx<PUFF_N;cI++){
     const low = (cI%5===0);
-    const u=Math.random();
-    const p=curve.getPointAt(u);
-    const cx=p.x+(Math.random()-0.5)*600;
-    const cz=p.z+(Math.random()-0.5)*600;
+    const p=curve.getPointAt(Math.random());
+    const cx=p.x+(Math.random()-0.5)*600, cz=p.z+(Math.random()-0.5)*600;
     const cy= low ? (30+Math.random()*40) : (p.y+60+Math.random()*320);
     const n=7+Math.floor(Math.random()*4);
     for(let k=0;k<n && idx<PUFF_N;k++,idx++){
       const o=idx*3;
-      const px=cx+(Math.random()-0.5)*260, py=cy+(Math.random()-0.5)*90, pz=cz+(Math.random()-0.5)*260;
-      puff.pos[o]=puff.home[o]=px; puff.pos[o+1]=puff.home[o+1]=py; puff.pos[o+2]=puff.home[o+2]=pz;
+      puff.pos[o]=puff.home[o]=cx+(Math.random()-0.5)*260;
+      puff.pos[o+1]=puff.home[o+1]=cy+(Math.random()-0.5)*90;
+      puff.pos[o+2]=puff.home[o+2]=cz+(Math.random()-0.5)*260;
       puff.size[idx]= 70+Math.random()*160;
       puff.rot[idx]=Math.random()*6.28;
       puff.rotV[idx]=(Math.random()-0.5)*0.12;
@@ -984,17 +918,40 @@ const cloudPts=new THREE.Points(cloudGeo,new THREE.ShaderMaterial({
 cloudPts.frustumCulled=false;
 scene.add(cloudPts);
 
-let windX=6, windZ=2, windGust=0;
+// Sculpted 3D Cumulus Cloud Clusters
+const cumulusGroup = new THREE.Group();
+{
+  const puffGeo = new THREE.DodecahedronGeometry(1, 2);
+  const puffMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff, emissive: new THREE.Color(0xdbeafe), emissiveIntensity: 0.22, roughness: 0.78
+  });
+  for(let c=0;c<36;c++){
+    const ang = (c/36)*Math.PI*2 + (c%3)*0.11;
+    const dist = 24000 + (c%5)*3000;
+    const baseY = 5800 + (c%4)*1300;
+    const cx = Math.cos(ang)*dist, cz = Math.sin(ang)*dist;
+    for(let k=0;k<6+(c%4);k++){
+      const m = new THREE.Mesh(puffGeo, puffMat);
+      const rScale = 1400 + ((k*537+c*193)%1700);
+      m.scale.set(rScale*1.25, rScale*0.72, rScale);
+      m.position.set(cx+Math.cos(k*1.9+c)*rScale*1.15, baseY+(k%3)*400, cz+Math.sin(k*1.9+c)*rScale*1.15);
+      cumulusGroup.add(m);
+    }
+  }
+  scene.add(cumulusGroup);
+}
+
+let windX=6, windZ=2;
 function updateClouds(dt){
+  cumulusGroup.rotation.y += dt * 0.003;
   const damp=Math.exp(-dt*0.9);
   const turbA = weather==='storm'?26:8;
   for(let i=0;i<PUFF_N;i++){
     const o=i*3;
-    // spring home + wind + gravity settling + turbulence
     const px=puff.pos[o], py=puff.pos[o+1], pz=puff.pos[o+2];
     const disturbed = Math.abs(px-puff.home[o])+Math.abs(py-puff.home[o+1])+Math.abs(pz-puff.home[o+2]) > 4;
-    let ax=(puff.home[o]-px)*(disturbed?0.25:0.9) + windX*(1+puff.low[i]) ;
-    let ay=(puff.home[o+1]-py)*(disturbed?0.22:0.8) - (disturbed?5.5:0); // gentle gravity when blasted
+    let ax=(puff.home[o]-px)*(disturbed?0.25:0.9) + windX*(1+puff.low[i]);
+    let ay=(puff.home[o+1]-py)*(disturbed?0.22:0.8) - (disturbed?5.5:0);
     let az=(puff.home[o+2]-pz)*(disturbed?0.25:0.9) + windZ*(1+puff.low[i]);
     ax+=Math.sin(time*0.8+i*1.7)*turbA; ay+=Math.sin(time*0.6+i*2.3)*turbA*0.5; az+=Math.cos(time*0.7+i*1.1)*turbA;
     puff.vel[o]  =(puff.vel[o]  +ax*dt)*damp;
@@ -1008,20 +965,6 @@ function updateClouds(dt){
     if(puff.low[i]) a*= (1+fogBoost*2.5);
     if(weather==='storm') a*=1.5;
     puff.alpha[i]+= (a-puff.alpha[i])*dt*1.5;
-  }
-  // train pressure wave: slice through cloud banks
-  if(mach>0.4){
-    const sp=mach*171.5;
-    for(let i=0;i<PUFF_N;i++){
-      const o=i*3;
-      const dx=puff.pos[o]-trainPos.x, dy=puff.pos[o+1]-trainPos.y, dz=puff.pos[o+2]-trainPos.z;
-      const d2=dx*dx+dy*dy+dz*dz;
-      if(d2<90*90 && d2>1){
-        const d=Math.sqrt(d2), f=(1-d/90)*sp*0.05;
-        puff.vel[o]+=dx/d*f; puff.vel[o+1]+=Math.abs(dy/d)*f*0.6+f*0.5; puff.vel[o+2]+=dz/d*f;
-        puff.rotV[i]+=(Math.random()-0.5)*1.4;
-      }
-    }
   }
   cloudGeo.attributes.position.needsUpdate=true;
   cloudGeo.attributes.aRot.needsUpdate=true;
@@ -1040,6 +983,50 @@ function cloudShockwave(center, radius, strength){
   }
 }
 
+/* ============================== PLUSH ANIME CEL TOGGLE [V] ============================== */
+let animeOn = true;
+const softRampData = new Uint8Array([
+  122, 134, 164, 255,
+  178, 188, 210, 255,
+  228, 232, 238, 255,
+  255, 252, 244, 255
+]);
+const softRamp = new THREE.DataTexture(softRampData, 4, 1, THREE.RGBAFormat);
+softRamp.minFilter = THREE.NearestFilter;
+softRamp.magFilter = THREE.NearestFilter;
+softRamp.needsUpdate = true;
+
+function setAnimeLook(on){
+  animeOn = on;
+  scene.traverse((obj) => {
+    if (!obj.isMesh || !obj.material) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    const next = mats.map((m) => {
+      if (!on) return (m.userData && m.userData.origMat) ? m.userData.origMat : m;
+      if (m.isMeshBasicMaterial || m.isShaderMaterial) return m;
+      if (m.userData && m.userData.animeMat) return m.userData.animeMat;
+      const c = m.color ? m.color.clone() : new THREE.Color(0xffffff);
+      c.offsetHSL(0, 0.08, 0.06);
+      const toon = new THREE.MeshToonMaterial({
+        color: c, map: m.map || null, gradientMap: softRamp,
+        vertexColors: !!m.vertexColors,
+        emissive: m.emissive ? m.emissive.clone() : new THREE.Color(0x000000),
+        emissiveMap: m.emissiveMap || null,
+        emissiveIntensity: m.emissiveIntensity || 0,
+        side: m.side, transparent: !!m.transparent,
+        opacity: m.opacity !== undefined ? m.opacity : 1.0
+      });
+      m.userData = m.userData || {};
+      m.userData.animeMat = toon;
+      toon.userData = { origMat: m };
+      return toon;
+    });
+    obj.material = Array.isArray(obj.material) ? next : next[0];
+  });
+  const b = document.getElementById('btnAnime');
+  if (b) { b.textContent = 'Plush Anime: ' + (on ? 'ON' : 'OFF') + ' [V]'; b.classList.toggle('on', on); }
+}
+
 /* ============================== TRAIN (8-car Shinkansen) ============================== */
 const bodyMat=new THREE.MeshStandardMaterial({color:0xd4d8de,metalness:0.75,roughness:0.32});
 const stripeMat=new THREE.MeshStandardMaterial({color:0x16409e,metalness:0.6,roughness:0.4});
@@ -1047,6 +1034,7 @@ const darkMat=new THREE.MeshStandardMaterial({color:0x1d1f24,metalness:0.4,rough
 const cabGlass=new THREE.MeshStandardMaterial({color:0x0a1420,metalness:0.9,roughness:0.15});
 const winMat=new THREE.MeshStandardMaterial({color:0x101c2c,emissive:0x9fd4ff,emissiveIntensity:0.5,metalness:0.5,roughness:0.3});
 
+let trainHeadLight=null, trainSpotLight=null; const headBeamSprites=[];
 function buildCar(head,tail){
   const g=new THREE.Group();
   const body=new THREE.Mesh(new THREE.BoxGeometry(3.2,3.0,12),bodyMat); body.position.y=2.5; g.add(body);
@@ -1093,23 +1081,30 @@ function buildCar(head,tail){
   scene.add(g);
   return g;
 }
-let trainHeadLight=null, trainSpotLight=null; const headBeamSprites=[];
 const cars=[];
 cars.push(buildCar(true,false));
 for(let k=1;k<7;k++) cars.push(buildCar(false,false));
 cars.push(buildCar(false,true));
 const CAR_DU=13.2/curveLen;
 
-let uHead=0, mach=0.4, boomFlag1=false, boomFlag2=false, shake=0;
+let uHead=0, mach=2.0, boomFlag1=false, boomFlag2=false, shake=0;
 const trainPos=new THREE.Vector3(), trainTan=new THREE.Vector3();
 
 function updateTrain(dt){
   const prev=mach;
-  if(mach<2.0){ mach=Math.min(2.0, mach+0.042*dt); }
+  if(mach<2.0){ mach=Math.min(2.0, mach+0.08*dt); }
   if(prev<1.0 && mach>=1.0){ boomFlag1=true; boomAt(trainPos,1.1); }
   if(prev<2.0 && mach>=2.0){ boomFlag2=true; boomAt(trainPos,1.4); }
-  const speed=mach*171.5; // world units / s
-  uHead=(uHead + speed*dt/curveLen)%1;
+
+  const p0 = curve.getPointAt(((uHead % 1) + 1) % 1);
+  const p1 = curve.getPointAt((((uHead + 0.004) % 1) + 1) % 1);
+  const dh = Math.max(1, Math.hypot(p1.x - p0.x, p1.z - p0.z));
+  const slope = (p1.y - p0.y) / dh;
+  const gradeBoost = clamp(-slope * 1.1, -0.22, 0.55);
+  const effMach = Math.max(1.2, mach + gradeBoost);
+  const speed = effMach * 171.5;
+
+  uHead = (uHead + (speed * dt) / Math.max(1, curveLen)) % 1.0;
   curve.getPointAt(uHead,trainPos);
   curve.getTangentAt(uHead,trainTan);
   const p=new THREE.Vector3(), t=new THREE.Vector3();
@@ -1128,7 +1123,7 @@ function updateTrain(dt){
   winMat.emissiveIntensity = 0.4 + nightFactor*1.8;
 }
 
-/* ============================== RAIL SPARKS ============================== */
+/* ============================== RAIL SPARKS + VAPOR + SHOCK RINGS ============================== */
 const SPARK_N=90;
 const sparkPos=new Float32Array(SPARK_N*3);
 const sparkData=[];
@@ -1156,7 +1151,6 @@ function updateSparks(dt){
   sparkGeo.attributes.position.needsUpdate=true;
 }
 
-/* ============================== PRANDTL-GLAUERT VAPOR + SHOCK RINGS ============================== */
 const VAP_N=260;
 const vapor=[];
 for(let i=0;i<VAP_N;i++){
@@ -1172,21 +1166,13 @@ function emitVapor(n, burst){
   for(let i=0;i<VAP_N && cnt<n;i++){
     const v=vapor[i]; if(v.active) continue;
     v.active=true; cnt++;
-    // Crushed-air bow cushion right in front of the nose cone, sweeping back into a Mach shock envelope
     const along = burst ? (11 - Math.random()*16) : (12 - Math.random()*24);
     const ang = Math.random()*6.283;
     const rad = (along > 5 ? 1.8 : 3.5 + (5 - along)*0.32) + Math.random()*3.2;
     const rx = Math.cos(ang), ry = Math.sin(ang);
-    v.p.copy(trainPos)
-      .addScaledVector(fwd, along)
-      .addScaledVector(sideV, rx*rad)
-      .addScaledVector(upV, ry*rad + 2.2);
+    v.p.copy(trainPos).addScaledVector(fwd, along).addScaledVector(sideV, rx*rad).addScaledVector(upV, ry*rad + 2.2);
     const blastOut = (burst ? 48 : 26) * (0.7 + Math.random()*0.6);
-    v.v.set(
-      (sideV.x*rx + upV.x*ry)*blastOut - fwd.x*mach*52,
-      (sideV.y*rx + upV.y*ry)*blastOut - fwd.y*mach*52 + 6,
-      (sideV.z*rx + upV.z*ry)*blastOut - fwd.z*mach*52
-    );
+    v.v.set((sideV.x*rx + upV.x*ry)*blastOut - fwd.x*mach*52, (sideV.y*rx + upV.y*ry)*blastOut - fwd.y*mach*52 + 6, (sideV.z*rx + upV.z*ry)*blastOut - fwd.z*mach*52);
     v.max=v.life = (burst?0.75:0.42) + Math.random()*0.32;
     v.size = (burst?18:11) + Math.random()*11;
     v.peakA = burst ? 0.72 : (mach>=1.8 ? 0.56 : 0.48);
@@ -1194,10 +1180,7 @@ function emitVapor(n, burst){
   }
 }
 function updateVapor(dt){
-  if(mach>=0.92){
-    const rate = mach>=1.85 ? 9 : (mach>=0.96 && mach<=1.15 ? 10 : 6);
-    emitVapor(rate, false);
-  }
+  if(mach>=0.92) emitVapor(mach>=1.85 ? 9 : 6, false);
   for(let i=0;i<VAP_N;i++){
     const v=vapor[i]; if(!v.active) continue;
     v.life-=dt;
@@ -1211,7 +1194,7 @@ function updateVapor(dt){
     v.s.material.opacity=v.peakA*Math.sin(Math.PI*t);
   }
 }
-/* shockwave rings */
+
 const rings=[];
 for(let i=0;i<8;i++){
   const m=new THREE.Mesh(new THREE.RingGeometry(1,1.16,64),
@@ -1223,12 +1206,8 @@ function spawnRing(pos, delayScale){
   for(const r of rings){
     if(r.active) continue;
     r.active=true; r.life=r.max=1.25*delayScale;
-    r.m.position.copy(pos);
-    r.m.lookAt(camera.position);
-    r.m.scale.set(6,6,1);
-    r.m.material.opacity=0.55;
-    r.m.visible=true;
-    return;
+    r.m.position.copy(pos); r.m.lookAt(camera.position);
+    r.m.scale.set(6,6,1); r.m.material.opacity=0.55; r.m.visible=true; return;
   }
 }
 function updateRings(dt){
@@ -1238,14 +1217,12 @@ function updateRings(dt){
     if(r.life<=0){ r.active=false; r.m.visible=false; r.m.material.opacity=0; continue; }
     const t=1-r.life/r.max;
     const sc=6+t*t*520;
-    r.m.scale.set(sc,sc,1);
-    r.m.material.opacity=0.55*(1-t);
+    r.m.scale.set(sc,sc,1); r.m.material.opacity=0.55*(1-t);
   }
 }
 
-/* ============================== AUDIO (speed-of-sound delay) ============================== */
+/* ============================== AUDIO (LOW-BASS SONIC BOOM) ============================== */
 let actx=null, master=null, noiseBuf=null, audioOn=false, lastDelay=null;
-let wakeRoarGain=null, wakeRoarFilter=null, wakeTurbOsc=null, wakeTurbGain=null, wasInWake=true, wakeBoomCD=0;
 function ensureAudio(){
   if(!actx){
     actx=new (window.AudioContext||window.webkitAudioContext)();
@@ -1254,16 +1231,6 @@ function ensureAudio(){
     noiseBuf=actx.createBuffer(1,len,actx.sampleRate);
     const d=noiseBuf.getChannelData(0);
     for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
-    // Continuous supersonic wake roar + Doppler turbine (muted outside Mach cone)
-    const rSrc = actx.createBufferSource(); rSrc.buffer = noiseBuf; rSrc.loop = true;
-    wakeRoarFilter = actx.createBiquadFilter(); wakeRoarFilter.type = 'lowpass'; wakeRoarFilter.frequency.value = 500;
-    wakeRoarGain = actx.createGain(); wakeRoarGain.gain.value = 0;
-    rSrc.connect(wakeRoarFilter); wakeRoarFilter.connect(wakeRoarGain); wakeRoarGain.connect(master); rSrc.start();
-
-    wakeTurbOsc = actx.createOscillator(); wakeTurbOsc.type = 'sawtooth'; wakeTurbOsc.frequency.value = 120;
-    const tF = actx.createBiquadFilter(); tF.type = 'bandpass'; tF.frequency.value = 300; tF.Q.value = 2.0;
-    wakeTurbGain = actx.createGain(); wakeTurbGain.gain.value = 0;
-    wakeTurbOsc.connect(tF); tF.connect(wakeTurbGain); wakeTurbGain.connect(master); wakeTurbOsc.start();
   }
   if(actx.state==='suspended') actx.resume();
   audioOn=true;
@@ -1276,66 +1243,48 @@ function playBoom(pos){
   const delay=d/343.0;
   lastDelay=delay;
   if(!actx) return;
-  const vol=clamp(2600/(d+120),0.06,1.3);
-  const cut=clamp(9000*Math.exp(-d/1600),110,9000);
+  const vol=clamp(2400/(d+140),0.06,1.1);
   const t0=actx.currentTime+delay;
-  const mkCrack=(t,dur,v)=>{
-    const s=actx.createBufferSource(); s.buffer=noiseBuf;
-    const f=actx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=cut;
-    const g=actx.createGain();
-    g.gain.setValueAtTime(0.0001,t);
-    g.gain.exponentialRampToValueAtTime(Math.max(v*vol,0.001),t+0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
-    s.connect(f); f.connect(g); g.connect(master);
-    s.start(t); s.stop(t+dur+0.05);
-  };
-  mkCrack(t0,0.28,1.0);
-  mkCrack(t0+0.17,0.7,0.85); // BOOM-BOOM
-  const o=actx.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(52,t0); o.frequency.exponentialRampToValueAtTime(30,t0+1.8);
+  const o=actx.createOscillator(); o.type='sine';
+  o.frequency.setValueAtTime(58,t0);
+  o.frequency.exponentialRampToValueAtTime(26,t0+1.6);
   const og=actx.createGain();
   og.gain.setValueAtTime(0.0001,t0);
-  og.gain.exponentialRampToValueAtTime(Math.max(vol*0.8,0.001),t0+0.06);
-  og.gain.exponentialRampToValueAtTime(0.0001,t0+2.2);
-  o.connect(og); og.connect(master); o.start(t0); o.stop(t0+2.3);
+  og.gain.exponentialRampToValueAtTime(Math.max(vol*0.9,0.001),t0+0.05);
+  og.gain.exponentialRampToValueAtTime(0.0001,t0+2.0);
+  o.connect(og); og.connect(master); o.start(t0); o.stop(t0+2.1);
 }
 function playThunder(pos){
   const d=distMeters(pos);
   const delay=d/343.0;
   lastDelay=delay;
   if(!actx) return;
-  const vol=clamp(3400/(d+250),0.09,1.5);
-  const cut=clamp(420*Math.exp(-d/3200),70,430);
+  const vol=clamp(3000/(d+250),0.08,1.3);
   const t0=actx.currentTime+delay;
   const s=actx.createBufferSource(); s.buffer=noiseBuf; s.loop=true;
-  const f=actx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=cut;
+  const f=actx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=260;
   const g=actx.createGain();
   g.gain.setValueAtTime(0.0001,t0);
   g.gain.exponentialRampToValueAtTime(Math.max(vol,0.001),t0+0.25);
-  g.gain.exponentialRampToValueAtTime(vol*0.35,t0+0.9);
-  g.gain.exponentialRampToValueAtTime(vol*0.65,t0+1.5);
-  g.gain.exponentialRampToValueAtTime(0.0001,t0+3.9);
-  s.connect(f); f.connect(g); g.connect(master);
-  s.start(t0); s.stop(t0+4.0);
+  g.gain.exponentialRampToValueAtTime(0.0001,t0+3.5);
+  s.connect(f); f.connect(g); g.connect(master); s.start(t0); s.stop(t0+3.6);
 }
-
-/* ============================== BOOM EVENT ============================== */
 function boomAt(pos, strength){
   const d=camera.position.distanceTo(pos);
   spawnRing(pos,1); spawnRing(pos,1.25);
   cloudShockwave(pos, 550, 90*strength);
   emitVapor(26,true);
-  shake+=clamp(1600/(d+150),0.15,1.4)*strength;
+  shake+=clamp(1200/(d+180),0.1,1.0)*strength;
   playBoom(pos);
 }
 
-/* ============================== WEATHER ============================== */
+/* ============================== WEATHER & SKY ============================== */
 let weather='clear', fogBoost=0, boltTimer=3;
 const WEATHERS=['clear','fog','storm'];
 function setWeather(w){
   weather=w;
   document.getElementById('btnWeather').textContent='Weather: '+(w==='clear'?'Clear':w==='fog'?'Valley Fog':'Storm');
 }
-/* rain */
 const RAIN_N=1600;
 const rainPos=new Float32Array(RAIN_N*3);
 const rainGeo=new THREE.BufferGeometry();
@@ -1356,63 +1305,46 @@ function updateRain(dt){
   }
   rainGeo.attributes.position.needsUpdate=true;
 }
-/* lightning */
-let bolt=null; // {mesh, life}
+
+let bolt=null;
 function strikeBolt(){
   const a=Math.random()*6.283, r=400+Math.random()*2200;
   const x=Math.cos(a)*r, z=Math.sin(a)*r;
   const y0=780, y1=Math.max(terrainH(x,z),0);
   const pts=[];
   let px=x,py=y0,pz=z;
-  const segs=26;
-  for(let i=0;i<segs;i++){
-    const nx=x+(px-x)*0 + (x- x) ; // placeholder
-    const t=(i+1)/segs;
-    const tx=x+(0)*t, ty=y0+(y1-y0)*t, tz=z;
+  for(let i=1;i<=24;i++){
+    const t=i/24, ty=y0+(y1-y0)*t;
     const jx=(Math.random()-0.5)*90*(1-Math.abs(t-0.5)*1.4);
     const jz=(Math.random()-0.5)*90*(1-Math.abs(t-0.5)*1.4);
-    pts.push(px,py,pz, tx+jx,ty,tz+jz);
-    px=tx+jx; py=ty; pz=tz+jz;
+    pts.push(px,py,pz, x+jx,ty,z+jz);
+    px=x+jx; py=ty; pz=z+jz;
   }
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pts),3));
-  const m=new THREE.LineBasicMaterial({color:0xdcecff,transparent:true,opacity:1,blending:THREE.AdditiveBlending});
-  const mesh=new THREE.LineSegments(g,m);
+  const mesh=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0xdcecff,transparent:true,opacity:1,blending:THREE.AdditiveBlending}));
   scene.add(mesh);
   if(bolt){ scene.remove(bolt.mesh); bolt.mesh.geometry.dispose(); bolt.mesh.material.dispose(); }
   bolt={mesh,life:0.4};
-  const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xcfe0ff,transparent:true,opacity:0.85,depthWrite:false,blending:THREE.AdditiveBlending}));
-  glow.position.set(x,y0*0.55,z); glow.scale.set(900,1300,1);
-  mesh.add(glow); glow.position.set(x-mesh.position.x,0,0); // at base coords already world
   flashLight.position.set(x,y0*0.6,z);
   waterUni.uFlash.value=1;
   playThunder(new THREE.Vector3(x,420,z));
 }
 function updateLightning(dt){
-  if(weather==='storm'){
-    boltTimer-=dt;
-    if(boltTimer<=0){ strikeBolt(); boltTimer=1.6+Math.random()*4.5; }
-  }
+  if(weather==='storm'){ boltTimer-=dt; if(boltTimer<=0){ strikeBolt(); boltTimer=1.6+Math.random()*4.5; } }
   if(bolt){
     bolt.life-=dt;
     bolt.mesh.visible=Math.random()<0.65;
     flashLight.intensity=Math.max(0,bolt.life)*9*(Math.random()*0.5+0.5);
-    if(bolt.life<=0){
-      scene.remove(bolt.mesh); bolt.mesh.geometry.dispose(); bolt.mesh.material.dispose(); bolt=null;
-      flashLight.intensity=0;
-    }
+    if(bolt.life<=0){ scene.remove(bolt.mesh); bolt.mesh.geometry.dispose(); bolt.mesh.material.dispose(); bolt=null; flashLight.intensity=0; }
   }
   waterUni.uFlash.value*=Math.exp(-dt*6);
 }
 
-/* ============================== DAY / NIGHT + WEATHER LOOK ============================== */
-let cycleT=0.06; // 0 = noon, 0.5 = midnight
-let nightFactor=0, sunsetAmt=0;
-const fogClearFar=48000, fogNear=400;
+let cycleT=0.06, nightFactor=0, sunsetAmt=0;
 function updateSky(dt){
   cycleT=(cycleT+dt/240)%1;
-  const phase=cycleT*Math.PI*2;
-  const elev=Math.cos(phase);
+  const phase=cycleT*Math.PI*2, elev=Math.cos(phase);
   const dl=smoothstep(-0.18,0.3,elev);
   nightFactor=1-dl;
   sunsetAmt=smoothstep(0.38,0.02,Math.abs(elev))*smoothstep(-0.35,0.05,elev+0.35);
@@ -1423,28 +1355,24 @@ function updateSky(dt){
   sun.intensity=dl*1.15;
   moon.position.set(-sx*5000,-Math.min(sy,-0.1)*5000,1600);
   moon.intensity=nightFactor*0.22;
-  hemi.intensity=0.18+dl*0.65;
+  hemi.intensity=0.22+dl*0.68;
   starMat.opacity=nightFactor*0.9;
   sunSprite.material.opacity=0.25+dl*0.7;
   moonSprite.material.opacity=nightFactor*0.9;
 
-  const cNightTop=new THREE.Color(0x050a18), cNightBot=new THREE.Color(0x111a30);
-  const cDayTop=new THREE.Color(0x3f7cc8),  cDayBot=new THREE.Color(0xc4dcf2);
-  const cSetTop=new THREE.Color(0x2a3568),  cSetBot=new THREE.Color(0xf2925c);
-  const top=cNightTop.clone().lerp(cDayTop,dl).lerp(cSetTop,sunsetAmt*0.85);
-  const bot=cNightBot.clone().lerp(cDayBot,dl).lerp(cSetBot,sunsetAmt*0.9);
+  const top=new THREE.Color(0x050a18).lerp(new THREE.Color(0x2563eb),dl).lerp(new THREE.Color(0x2a3568),sunsetAmt*0.85);
+  const bot=new THREE.Color(0x111a30).lerp(new THREE.Color(0x93c5fd),dl).lerp(new THREE.Color(0xf2925c),sunsetAmt*0.9);
   skyUni.top.value.copy(top); skyUni.bottom.value.copy(bot);
 
   const fogC=bot.clone().lerp(new THREE.Color(0x8899aa), weather==='fog'?0.5:(weather==='storm'?0.45:0.12));
   if(weather==='storm') fogC.multiplyScalar(0.55);
   scene.fog.color.copy(fogC);
-  if(weather==='clear'){ scene.fog.near=fogNear; scene.fog.far=(camMode===3 ? 68000 : fogClearFar); fogBoost+= (0-fogBoost)*dt; }
+  if(weather==='clear'){ scene.fog.near=400; scene.fog.far=(camMode===3 ? 68000 : 48000); fogBoost+=(0-fogBoost)*dt; }
   else if(weather==='fog'){ scene.fog.near=30; scene.fog.far=1500; fogBoost+=(1-fogBoost)*dt*0.7; }
   else { scene.fog.near=60; scene.fog.far=3600; fogBoost+=(0.25-fogBoost)*dt; }
 
   const tint=cloudUni.tint.value;
-  const ct=new THREE.Color(0xffffff).lerp(new THREE.Color(0x36405c),nightFactor*0.85)
-    .lerp(new THREE.Color(0xffc9a0),sunsetAmt*0.5);
+  const ct=new THREE.Color(0xffffff).lerp(new THREE.Color(0x36405c),nightFactor*0.85).lerp(new THREE.Color(0xffc9a0),sunsetAmt*0.5);
   if(weather==='storm') ct.multiplyScalar(0.5);
   if(weather==='fog') ct.lerp(new THREE.Color(0xcfd8e2),0.5);
   tint.lerp(ct,Math.min(1,dt*2));
@@ -1453,7 +1381,6 @@ function updateSky(dt){
   waterUni.uSunCol.value.copy(sun.color).multiplyScalar(0.3+dl*0.9);
   waterUni.uSky.value.copy(bot);
   waterUni.uTime.value=time;
-
   windowMat.emissiveIntensity=0.3+nightFactor*1.7;
 
   const gust=(weather==='storm')?(30+Math.sin(time*0.7)*22):(weather==='fog'?3:7);
@@ -1461,213 +1388,100 @@ function updateSky(dt){
   windZ=lerp(windZ,Math.sin(time*0.23)*gust*0.4,dt*0.5);
 }
 
-/* ============================== CAMERAS ============================== */
+/* ============================== CAMERAS (SINGLE NON-BOUNCING LOOP) ============================== */
 let camMode=0;
 const camDesired=new THREE.Vector3();
-const castleCamPos=new THREE.Vector3(CASTLE.x + inDir.x*75, terrainH(CASTLE.x,CASTLE.z)+125, CASTLE.z + inDir.z*75);
-let valleyCamU=0.55;
+const lookTarget=new THREE.Vector3();
+const castleCamPos=new THREE.Vector3(CASTLE.x + inDir.x*95, terrainH(CASTLE.x,CASTLE.z)+145, CASTLE.z + inDir.z*95);
 const valleyCamPos=(function(){
-  const p=curve.getPointAt(valleyCamU);
-  const t=curve.getTangentAt(valleyCamU);
+  const p=curve.getPointAt(0.55);
+  const t=curve.getTangentAt(0.55);
   const side=new THREE.Vector3().crossVectors(t,UP).normalize();
   return p.clone().addScaledVector(side,55).setY(p.y+4);
 })();
-/* v8-molded-camera-physics */
-let fpvSmoothPos = null;
-let fpvSmoothLook = null;
 
-function moldCameraStep(dt, targetPos, lookPos, _stiffness, _bankAmount){
-  const safeDt = Math.min(dt || 0.016, 0.05);
-  camera.up.set(0, 1, 0);
-  if (!fpvSmoothPos) fpvSmoothPos = camera.position.clone();
-  if (!fpvSmoothLook) fpvSmoothLook = lookPos.clone();
+let smoothCamPos = null;
+let smoothCamLook = null;
 
-  const xzAlpha = 1 - Math.exp(-4.5 * safeDt);
-  const yAlpha  = 1 - Math.exp(-1.65 * safeDt);
-  const lookAlpha = 1 - Math.exp(-5.0 * safeDt);
-
-  fpvSmoothPos.x += (targetPos.x - fpvSmoothPos.x) * xzAlpha;
-  fpvSmoothPos.z += (targetPos.z - fpvSmoothPos.z) * xzAlpha;
-  fpvSmoothPos.y += (targetPos.y - fpvSmoothPos.y) * yAlpha;
-
-  fpvSmoothLook.x += (lookPos.x - fpvSmoothLook.x) * lookAlpha;
-  fpvSmoothLook.y += (lookPos.y - fpvSmoothLook.y) * lookAlpha;
-  fpvSmoothLook.z += (lookPos.z - fpvSmoothLook.z) * lookAlpha;
-
-  camera.position.copy(fpvSmoothPos);
-  camera.lookAt(fpvSmoothLook.x, fpvSmoothLook.y, fpvSmoothLook.z);
-}
 function updateCamera(dt){
-  if (typeof camera !== 'undefined') camera.up.set(0, 1, 0);
-  if (typeof camera !== 'undefined') camera.up.set(0, 1, 0);
+  camera.up.set(0, 1, 0);
   const fovTarget = camMode===2 ? (function(){ const d=camera.position.distanceTo(trainPos); return d>4000?11:(d>1500?26:45); })() : 60;
   camera.fov+=(fovTarget-camera.fov)*Math.min(1,dt*2.5);
   camera.updateProjectionMatrix();
-  if(camMode===0){ // FPV Chase Drone
-    const t=time;
-    const r=85+60*Math.sin(t*0.13);
-    const a=t*0.34;
-    camDesired.set(
-      trainPos.x+Math.cos(a)*r,
-      trainPos.y+28+20*Math.sin(t*0.21), // stays cleanly above viaduct deck
-      trainPos.z+Math.sin(a)*r
-    );
-    const th=terrainH(camDesired.x,camDesired.z)+20;
-    if(camDesired.y<th) camDesired.y=th;
-    camera.position.lerp(camDesired,1-Math.exp(-dt*2.4));
-    camera.lookAt(trainPos.x+trainTan.x*30,trainPos.y+trainTan.y*30+4,trainPos.z+trainTan.z*30);
-  } else if(camMode===1){ // Castle Overlook
+
+  if(camMode===0){
+    const sideV = new THREE.Vector3().crossVectors(trainTan, UP).normalize();
+    if (uHead >= 0.75 && uHead <= 0.88) {
+      camDesired.set(
+        trainPos.x - trainTan.x * 165 + sideV.x * 95,
+        trainPos.y + 230,
+        trainPos.z - trainTan.z * 165 + sideV.z * 95
+      );
+      lookTarget.set(
+        trainPos.x * 0.65 + CHASM_PT.x * 0.35,
+        trainPos.y - 210,
+        trainPos.z * 0.65 + CHASM_PT.z * 0.35
+      );
+    } else if ((uHead >= 0.25 && uHead <= 0.44) || (uHead >= 0.56 && uHead <= 0.74)) {
+      camDesired.set(
+        trainPos.x - trainTan.x * 78 + sideV.x * 8,
+        trainPos.y + 16,
+        trainPos.z - trainTan.z * 78 + sideV.z * 8
+      );
+      lookTarget.set(
+        trainPos.x + trainTan.x * 80,
+        trainPos.y + 4,
+        trainPos.z + trainTan.z * 80
+      );
+    } else {
+      camDesired.set(
+        trainPos.x - trainTan.x * 115 + sideV.x * 22,
+        trainPos.y + 42,
+        trainPos.z - trainTan.z * 115 + sideV.z * 22
+      );
+      lookTarget.set(
+        trainPos.x + trainTan.x * 95,
+        trainPos.y - 16,
+        trainPos.z + trainTan.z * 95
+      );
+    }
+
+    if (!smoothCamPos) smoothCamPos = camDesired.clone();
+    if (!smoothCamLook) smoothCamLook = lookTarget.clone();
+
+    const kXZ = 1 - Math.exp(-4.5 * dt);
+    const kY  = 1 - Math.exp(-1.7 * dt);
+    const kL  = 1 - Math.exp(-5.0 * dt);
+
+    smoothCamPos.x += (camDesired.x - smoothCamPos.x) * kXZ;
+    smoothCamPos.z += (camDesired.z - smoothCamPos.z) * kXZ;
+    smoothCamPos.y += (camDesired.y - smoothCamPos.y) * kY;
+
+    smoothCamLook.x += (lookTarget.x - smoothCamLook.x) * kL;
+    smoothCamLook.y += (lookTarget.y - smoothCamLook.y) * kL;
+    smoothCamLook.z += (lookTarget.z - smoothCamLook.z) * kL;
+
+    camera.position.copy(smoothCamPos);
+    camera.lookAt(smoothCamLook.x, smoothCamLook.y, smoothCamLook.z);
+  } else if(camMode===1){
     camera.position.lerp(castleCamPos,1-Math.exp(-dt*2));
     camera.lookAt(trainPos.x,trainPos.y+10,trainPos.z);
-  } else if(camMode===2){ // Valley Low-Pass
+  } else if(camMode===2){
     camera.position.lerp(valleyCamPos,1-Math.exp(-dt*2));
     camera.lookAt(trainPos.x,trainPos.y+4,trainPos.z);
-  } else { // High Orbit
+  } else {
     const a=time*0.045;
     camDesired.set(Math.cos(a)*21500,11500,Math.sin(a)*21500);
     camera.position.lerp(camDesired,1-Math.exp(-dt*1.6));
     camera.lookAt(0,350,0);
   }
-  // camera buffeting (boom shake + storm turbulence)
+
   if(shake>0.001){
-    const s=shake*2.2;
+    const s=shake*1.5;
     camera.position.x+=(Math.random()-0.5)*s;
     camera.position.y+=(Math.random()-0.5)*s;
     camera.position.z+=(Math.random()-0.5)*s;
     shake*=Math.exp(-dt*3.2);
-  }
-  if(weather==='storm'){
-    camera.position.x+=(Math.random()-0.5)*0.5;
-    camera.position.y+=(Math.random()-0.5)*0.5;
-  }
-  // Post-lerp & post-shake multi-sample mountain clearance (never clips ridges)
-  if(camMode===0){
-    let maxG = -1e9;
-    const pts = [
-      [camera.position.x, camera.position.z],
-      [camera.position.x+35, camera.position.z],
-      [camera.position.x-35, camera.position.z],
-      [camera.position.x, camera.position.z+35],
-      [camera.position.x, camera.position.z-35],
-      [(camera.position.x+trainPos.x)*0.5, (camera.position.z+trainPos.z)*0.5]
-    ];
-    for(let i=0;i<pts.length;i++){
-      const g = terrainH(pts[i][0], pts[i][1]);
-      if(g > maxG) maxG = g;
-    }
-    let safeY = Math.max(maxG + 24, trainPos.y + 10);
-    // Also check forward terrain ahead of the drone's velocity/look vector
-    const fwdX = camera.position.x + trainTan.x * 160;
-    const fwdZ = camera.position.z + trainTan.z * 160;
-    const fwdGround = terrainH(fwdX, fwdZ) + 26;
-    if(fwdGround > safeY) safeY = fwdGround;
-
-    // Smart City Corridor Avoidance: sense nearby skyscrapers in a wider radius,
-    // climb cleanly above building tops, and back out radially when inside the city
-    if(typeof CITY_BUILDINGS !== 'undefined'){
-      let cityRoofMax = 0, nearCityCount = 0;
-      for(let i=0;i<CITY_BUILDINGS.length;i++){
-        const b = CITY_BUILDINGS[i];
-        const dx = camera.position.x - b.x, dz = camera.position.z - b.z;
-        const d2 = dx*dx + dz*dz;
-        const senseR = b.r + 240;
-        if(d2 < senseR*senseR){
-          nearCityCount++;
-          if(b.h > cityRoofMax) cityRoofMax = b.h;
-        }
-        const pad = b.r + 95;
-        if(d2 < pad*pad){
-          const dist = Math.max(1, Math.sqrt(d2));
-          // Back out smoothly away from skyscraper footprint
-          const push = (pad - dist) * 0.65;
-          camera.position.x += (dx / dist) * push;
-          camera.position.z += (dz / dist) * push;
-        }
-      }
-      if(nearCityCount > 0){
-        const cityClearY = cityRoofMax + 65;
-        if(cityClearY > safeY) safeY = cityClearY;
-        // Gently pull drone slightly higher & wider while traversing dense city blocks
-        camera.position.y += (cityClearY - camera.position.y) * Math.min(1, dt * 3.5);
-      }
-    }
-    if(camera.position.y < safeY) camera.position.y = safeY;
-  }
-
-  if (camMode === 0 && typeof u !== 'undefined' && typeof curve !== 'undefined' && typeof trainPos !== 'undefined' && typeof trainTan !== 'undefined') {
-    const tNow = (typeof time === 'number') ? time : performance.now() * 0.001;
-    const spd = (typeof mach === 'number') ? mach : 1.0;
-
-    if (u >= 0.745 && u <= 0.895) {
-      // Wide, steady high-angle framing over the long chasm bridge & deep gorge
-      const spanMid = curve.getPointAt(0.82);
-      const prog = clamp((u - 0.745) / 0.15, 0, 1);
-      const sweepAng = -0.85 + prog * 1.7;
-      const rad = 1150;
-      const desired = new THREE.Vector3(
-        spanMid.x + Math.cos(sweepAng) * rad,
-        Math.max(trainPos.y + 420, 620),
-        spanMid.z + Math.sin(sweepAng) * rad
-      );
-      const lookDown = new THREE.Vector3(
-        trainPos.x * 0.7 + spanMid.x * 0.3,
-        trainPos.y - 190,
-        trainPos.z * 0.7 + spanMid.z * 0.3
-      );
-      moldCameraStep(dt, desired, lookDown, 3.2, 0.0);
-    } else {
-      // Smooth chase drone behind & slightly above train, angled downward to showcase track & terrain below
-      const chaseDist = 96 + spd * 18;
-      const sideLat = Math.sin(tNow * 0.25) * 24;
-      const sideVec = new THREE.Vector3().crossVectors(trainTan, new THREE.Vector3(0,1,0)).normalize();
-      const desired = new THREE.Vector3(
-        trainPos.x - trainTan.x * chaseDist + sideVec.x * sideLat,
-        trainPos.y + 42,
-        trainPos.z - trainTan.z * chaseDist + sideVec.z * sideLat
-      );
-      const lookDownward = new THREE.Vector3(
-        trainPos.x + trainTan.x * 75,
-        trainPos.y - 18,
-        trainPos.z + trainTan.z * 75
-      );
-      moldCameraStep(dt, desired, lookDownward, 4.0, 0.0);
-    }
-  }
-
-  // True Mach Cone Physics: Zone of Silence ahead/wide of wake, full roar inside wake
-  if(audioOn && actx && wakeRoarGain){
-    const toCamX = camera.position.x - trainPos.x;
-    const toCamY = camera.position.y - trainPos.y;
-    const toCamZ = camera.position.z - trainPos.z;
-    const distU = Math.max(1, Math.hypot(toCamX, toCamY, toCamZ));
-    const cosBehind = (-toCamX*trainTan.x - toCamY*trainTan.y - toCamZ*trainTan.z) / distU;
-    let inWake = true;
-    if(mach > 1.0){
-      const cosMach = Math.sqrt(Math.max(0, 1.0 - 1.0/(mach*mach)));
-      inWake = (cosBehind >= cosMach);
-    }
-    if(wakeBoomCD > 0) wakeBoomCD -= dt;
-    if(mach > 1.02 && !wasInWake && inWake && wakeBoomCD <= 0){
-      playBoom(trainPos);
-      wakeBoomCD = 2.2;
-    }
-    wasInWake = inWake;
-
-    const now = actx.currentTime;
-    if(!inWake && mach > 1.0){
-      // Zone of Silence: camera is ahead of or wide outside the shockwave cone
-      wakeRoarGain.gain.setTargetAtTime(0.0, now, 0.04);
-      wakeTurbGain.gain.setTargetAtTime(0.0, now, 0.04);
-    } else {
-      // Inside Wake: rushing air roar + radial Doppler shift
-      const atten = Math.min(1.0, 180 / Math.max(40, distU));
-      const closing = (trainTan.x*toCamX + trainTan.y*toCamY + trainTan.z*toCamZ) / distU * (mach * 343.0);
-      const doppler = clamp(343.0 / Math.max(120, 343.0 - closing * 0.45), 0.48, 2.1);
-      wakeRoarGain.gain.setTargetAtTime(atten * (0.20 + mach * 0.18), now, 0.06);
-      wakeRoarFilter.frequency.setTargetAtTime((260 + atten * 850) * doppler, now, 0.06);
-      wakeTurbOsc.frequency.setTargetAtTime((95 + mach * 60) * doppler, now, 0.06);
-      wakeTurbGain.gain.setTargetAtTime(atten * 0.065, now, 0.06);
-    }
   }
 }
 
@@ -1677,11 +1491,11 @@ const elMach=document.getElementById('tMach'), elKmh=document.getElementById('tK
       elWx=document.getElementById('tWx'), elDel=document.getElementById('tDel');
 let hudTimer=0;
 function getZone(u){
-  const a=u*Math.PI*2;
-  const e=Math.cos(a);
-  if(e>0.72) return 'Castle Plateau Highlands';
-  if(e>0.3) return Math.sin(a)>0 ? 'Alpine Descent' : 'Great Mountain Climb';
-  return 'Alpine Valley — Lakes & Meadows';
+  if(u >= 0.75 && u <= 0.85) return 'Deep Chasm & Waterfalls';
+  if(u > 0.85 && u <= 0.942) return 'Mount Everest Climb & Crest';
+  if(u > 0.942) return 'Everest Coaster Descent to Castle';
+  if(u >= 0.36 && u <= 0.64) return 'Coastal Bay & Twin Cities';
+  return 'Castle Overlook & Highlands';
 }
 function updateHUD(dt){
   hudTimer-=dt;
@@ -1704,10 +1518,7 @@ function setCam(i){
 document.querySelectorAll('[data-cam]').forEach(b=>{
   b.addEventListener('pointerdown',()=>{ ensureAudio(); setCam(+b.dataset.cam); });
 });
-document.getElementById('btnDayNight').addEventListener('pointerdown',()=>{
-  ensureAudio();
-  cycleT = (nightFactor>0.5)? 0.03 : 0.52;
-});
+document.getElementById('btnDayNight').addEventListener('pointerdown',()=>{ ensureAudio(); cycleT = (nightFactor>0.5)? 0.03 : 0.52; });
 document.getElementById('btnWeather').addEventListener('pointerdown',()=>{
   ensureAudio();
   const i=WEATHERS.indexOf(weather);
@@ -1715,6 +1526,8 @@ document.getElementById('btnWeather').addEventListener('pointerdown',()=>{
 });
 document.getElementById('btnBoom').addEventListener('pointerdown',()=>{ ensureAudio(); boomAt(trainPos,1.25); });
 document.getElementById('btnAudio').addEventListener('pointerdown',()=>{ ensureAudio(); });
+document.getElementById('btnAnime').addEventListener('pointerdown',()=>{ setAnimeLook(!animeOn); });
+
 window.addEventListener('keydown',(e)=>{
   const k=e.key.toLowerCase();
   if(k>='1'&&k<='4'){ ensureAudio(); setCam(+k-1); }
@@ -1722,6 +1535,7 @@ window.addEventListener('keydown',(e)=>{
   else if(k==='m'){ ensureAudio(); }
   else if(k==='n'){ cycleT=(nightFactor>0.5)?0.03:0.52; }
   else if(k==='w'){ const i=WEATHERS.indexOf(weather); setWeather(WEATHERS[(i+1)%WEATHERS.length]); }
+  else if(k==='v'){ setAnimeLook(!animeOn); }
 });
 window.addEventListener('resize',()=>{
   camera.aspect=window.innerWidth/window.innerHeight;
@@ -1730,11 +1544,13 @@ window.addEventListener('resize',()=>{
 });
 
 /* ============================== MAIN LOOP ============================== */
+setTimeout(() => setAnimeLook(true), 120);
 curve.getPointAt(0,trainPos);
 function animate(){
   requestAnimationFrame(animate);
   const dt=clamp(clock.getDelta(),0.0001,0.05);
   time+=dt;
+  if (castleFlag) castleFlag.rotation.y = Math.sin(time * 4.5) * 0.22;
   updateTrain(dt);
   updateSparks(dt);
   updateVapor(dt);
@@ -1752,11 +1568,6 @@ animate();
 })();
 </script>
 
-<div id="v8-gpu-pill" title="Click to cycle 3000 / 4000 / 5000-Series Class | Press [H] to hide HUD">
-  <div><b id="v8-gpu-class">Running at 4000-Series Class</b></div>
-  <div><span id="v8-fps">--</span> FPS • <span id="v8-ms">--</span> ms • [H] Hide HUD</div>
-</div>
-<button id="v8-hud-restore" onclick="document.body.classList.toggle('v8-hud-hidden')">Show HUD [H]</button>
 <script>
 (function(){
   const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
@@ -1787,7 +1598,6 @@ animate();
     if (e.key === 'h' || e.key === 'H') document.body.classList.toggle('v8-hud-hidden');
   });
 
-  // Subtle FPS / ms telemetry loop
   let frames = 0, last = performance.now(), prev = last, smooth = 16.6;
   function tick(now) {
     frames++;
@@ -1803,834 +1613,5 @@ animate();
   requestAnimationFrame(tick);
 })();
 </script>
-
-
-
-
-
-
-
-
-
-
-
-/* v8-neon-master */
-(function(){
-  if (typeof scene === 'undefined' || typeof camera === 'undefined') return;
-
-  // --- A. SKATE GIRL PLUSH ANIME CEL SHADING + BILLOWING CUMULUS SKY DOME ---
-  const softRampData = new Uint8Array([
-    122, 134, 164, 255,   // cool anime shadow
-    178, 188, 210, 255,   // soft mid-tone
-    228, 232, 238, 255,   // bright sunlit
-    255, 252, 244, 255    // crisp highlight
-  ]);
-  const softRamp = new THREE.DataTexture(softRampData, 4, 1, THREE.RGBAFormat);
-  softRamp.minFilter = THREE.NearestFilter;
-  softRamp.magFilter = THREE.NearestFilter;
-  softRamp.needsUpdate = true;
-
-  let animeOn = true;
-  const animeSkyGeo = new THREE.SphereGeometry(72000, 40, 28);
-  const animeSkyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    uniforms: { uTime: { value: 0 } },
-    vertexShader: `
-      varying vec3 vDir;
-      void main() {
-        vDir = normalize(position);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: `
-      varying vec3 vDir;
-      uniform float uTime;
-      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
-      float noise(vec2 p) {
-        vec2 i = floor(p), f = fract(p);
-        vec2 u = f * f * (3.0 - 2.0 * f);
-        return mix(
-          mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
-          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-          u.y
-        );
-      }
-      float fbm(vec2 p) {
-        float v = 0.0, a = 0.54;
-        for (int i = 0; i < 6; i++) {
-          v += a * noise(p);
-          p = p * 2.04 + vec2(9.2, 15.4);
-          a *= 0.5;
-        }
-        return v;
-      }
-      void main() {
-        vec3 d = normalize(vDir);
-        float h = clamp(d.y * 1.45 + 0.16, 0.0, 1.0);
-        vec3 horizon = vec3(0.54, 0.85, 0.99);
-        vec3 zenith  = vec3(0.09, 0.39, 0.84);
-        vec3 col = mix(horizon, zenith, pow(h, 0.72));
-
-        // Sun glow
-        vec3 sunDir = normalize(vec3(0.55, 0.42, -0.72));
-        float sunAmt = max(dot(d, sunDir), 0.0);
-        col += vec3(1.0, 0.96, 0.86) * pow(sunAmt, 24.0) * 0.55;
-        col += vec3(1.0, 0.99, 0.95) * pow(sunAmt, 260.0) * 0.9;
-
-        // Towering Shinkai-style billowing cumulus clouds
-        vec2 uv = d.xz / (max(d.y, 0.10) + 0.22) * 1.45 + vec2(uTime * 0.007, -uTime * 0.003);
-        float n = fbm(uv * 2.4);
-        float clouds = smoothstep(0.37, 0.65, n) * smoothstep(-0.04, 0.24, d.y);
-        float fluff = clamp(0.45 + 0.55 * fbm(uv * 5.4 + 3.7), 0.0, 1.0);
-        vec3 cShadow = vec3(0.64, 0.78, 0.94);
-        vec3 cBright = vec3(1.00, 0.99, 0.98);
-        col = mix(col, mix(cShadow, cBright, fluff), clouds * 0.96);
-
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `
-  });
-  const animeSky = new THREE.Mesh(animeSkyGeo, animeSkyMat);
-  animeSky.userData = { isAnimeSky: true };
-  scene.add(animeSky);
-
-  function setAnimeLook(on) {
-    animeOn = on;
-    scene.traverse((obj) => {
-      if (!obj.isMesh || !obj.material || (obj.userData && obj.userData.isAnimeSky)) return;
-      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-      const next = mats.map((m) => {
-        if (!on) return (m.userData && m.userData.origMat) ? m.userData.origMat : m;
-        if (m.isMeshBasicMaterial) return m;
-        if (m.userData && m.userData.animeMat) return m.userData.animeMat;
-
-        const c = m.color ? m.color.clone() : new THREE.Color(0xffffff);
-        c.offsetHSL(0, 0.08, 0.06);
-        const toon = new THREE.MeshToonMaterial({
-          color: c,
-          map: m.map || null,
-          gradientMap: softRamp,
-          vertexColors: !!m.vertexColors,
-          emissive: m.emissive ? m.emissive.clone() : new THREE.Color(0x000000),
-          emissiveMap: m.emissiveMap || null,
-          emissiveIntensity: m.emissiveIntensity || 0,
-          side: m.side,
-          transparent: !!m.transparent,
-          opacity: m.opacity !== undefined ? m.opacity : 1.0
-        });
-        m.userData = m.userData || {};
-        m.userData.animeMat = toon;
-        toon.userData = { origMat: m };
-        return toon;
-      });
-      obj.material = Array.isArray(obj.material) ? next : next[0];
-    });
-    animeSky.visible = on;
-    if (typeof skyDome !== 'undefined' && skyDome) skyDome.visible = !on;
-    btn.textContent = 'Anime World: ' + (on ? 'ON' : 'OFF') + ' [V]';
-  }
-
-  const btn = document.createElement('button');
-  btn.textContent = 'Anime World: ON [V]';
-  btn.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:999;padding:6px 10px;border-radius:8px;border:1px solid rgba(125,211,252,0.5);background:rgba(8,14,26,0.82);color:#e0f2fe;font-family:monospace;font-size:11px;cursor:pointer;';
-  btn.addEventListener('click', () => setAnimeLook(!animeOn));
-  window.addEventListener('keydown', (e) => { if (e.key === 'v' || e.key === 'V') setAnimeLook(!animeOn); });
-  document.body.appendChild(btn);
-
-  // --- B. CUT WATER OUT OF THE CHASM + TOWERING WATERFALLS + PCH-STYLE BRIDGES + EDGE CASTLE ---
-  let castleFlag = null;
-  if (typeof curve !== 'undefined' && typeof terrainH === 'function') {
-    const chasmPt = curve.getPointAt(0.815);
-
-    // Clip/discard any ocean/water plane inside the chasm radius so the abyss is DRY and DEEP
-    scene.traverse((obj) => {
-      if (!obj.isMesh || !obj.geometry || !obj.material) return;
-      const isWater = (obj.material.name === 'oceanMat') ||
-        (obj.geometry.type === 'PlaneGeometry' && Math.abs(obj.position.y + 4.5) < 8 && obj.geometry.parameters && obj.geometry.parameters.width > 5000);
-      if (isWater) {
-        obj.material.onBeforeCompile = (shader) => {
-          shader.uniforms.uChasmXZ = { value: new THREE.Vector2(chasmPt.x, chasmPt.z) };
-          shader.vertexShader = 'varying vec3 vWPos;
-' + shader.vertexShader.replace(
-            '#include <worldpos_vertex>',
-            '#include <worldpos_vertex>
-vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;'
-          );
-          shader.fragmentShader = 'uniform vec2 uChasmXZ;
-varying vec3 vWPos;
-' + shader.fragmentShader.replace(
-            'void main() {',
-            'void main() {
-  if (distance(vWPos.xz, uChasmXZ) < 2500.0) discard;'
-          );
-        };
-        obj.material.needsUpdate = true;
-      }
-    });
-
-    // Towering Angel/Niagara-style waterfalls plunging into the dry chasm abyss
-    const wfMat = new THREE.MeshBasicMaterial({ color: 0xdcf4ff, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false });
-    const mistMat = new THREE.MeshBasicMaterial({ color: 0xf0f9ff, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
-    for (let i = 0; i < 10; i++) {
-      const ang = (i / 10) * Math.PI * 2;
-      const rad = 1350 + (i % 3) * 380;
-      const fx = chasmPt.x + Math.cos(ang) * rad;
-      const fz = chasmPt.z + Math.sin(ang) * rad;
-      const floorY = terrainH(fx, fz);
-      const rimY = Math.max(240, chasmPt.y + 180);
-      const dropH = Math.max(1400, rimY - floorY);
-
-      const sheet = new THREE.Mesh(new THREE.PlaneGeometry(80 + (i % 3) * 32, dropH, 1, 10), wfMat);
-      sheet.position.set(fx, floorY + dropH * 0.5, fz);
-      sheet.lookAt(chasmPt.x, floorY + dropH * 0.5, chasmPt.z);
-      scene.add(sheet);
-
-      const mist = new THREE.Mesh(new THREE.PlaneGeometry(210, 160), mistMat);
-      mist.rotation.x = -Math.PI / 2;
-      mist.position.set(fx, floorY + 25, fz);
-      scene.add(mist);
-    }
-
-    // Varied PCH-style bridge arches & grounded posts across valleys (zero missing/floating posts)
-    const postMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.4, roughness: 0.35 });
-    const archMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.3, roughness: 0.35 });
-    [
-      { s: 0.16, e: 0.27, h: 150 },
-      { s: 0.44, e: 0.56, h: 240 },
-      { s: 0.75, e: 0.87, h: 340 }
-    ].forEach((sec) => {
-      const steps = 16;
-      for (let i = 0; i <= steps; i++) {
-        const uP = sec.s + (i / steps) * (sec.e - sec.s);
-        const pt = curve.getPointAt(uP);
-        const tan = curve.getTangentAt(uP).clone().normalize();
-        const side = new THREE.Vector3().crossVectors(tan, new THREE.Vector3(0, 1, 0)).normalize();
-        [-22, 22].forEach((lat) => {
-          const px = pt.x + side.x * lat, pz = pt.z + side.z * lat;
-          const gY = terrainH(px, pz) - 30;
-          const pH = Math.max(24, (pt.y - 4) - gY);
-          const post = new THREE.Mesh(new THREE.BoxGeometry(7, pH, 7), postMat);
-          post.position.set(px, gY + pH * 0.5, pz);
-          post.lookAt(px + tan.x, gY + pH * 0.5, pz + tan.z);
-          scene.add(post);
-        });
-        const ribY = pt.y + Math.sin((i / steps) * Math.PI) * sec.h;
-        const rib = new THREE.Mesh(new THREE.BoxGeometry(48, 6, 12), archMat);
-        rib.position.set(pt.x, ribY, pt.z);
-        rib.lookAt(pt.x + tan.x, ribY, pt.z + tan.z);
-        scene.add(rib);
-      }
-    });
-
-    // Edge Castle Overlook with waving flag (clear of Everest base)
-    const edgePt = curve.getPointAt(0.015);
-    const edgeTan = curve.getTangentAt(0.015).clone().normalize();
-    const edgeSide = new THREE.Vector3().crossVectors(edgeTan, new THREE.Vector3(0, 1, 0)).normalize();
-    const cSite = edgePt.clone().addScaledVector(edgeSide, 680);
-    const cGround = terrainH(cSite.x, cSite.z);
-
-    const cGrp = new THREE.Group();
-    const keep = new THREE.Mesh(new THREE.BoxGeometry(130, 150, 130), postMat);
-    keep.position.set(0, 75, 0);
-    const spire = new THREE.Mesh(new THREE.ConeGeometry(95, 95, 4), new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.45 }));
-    spire.position.set(0, 195, 0); spire.rotation.y = Math.PI * 0.25;
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 95, 8), postMat);
-    pole.position.set(0, 265, 0);
-    castleFlag = new THREE.Mesh(new THREE.PlaneGeometry(54, 28, 8, 2), new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide }));
-    castleFlag.position.set(29, 296, 0);
-    cGrp.add(keep, spire, pole, castleFlag);
-    cGrp.position.set(cSite.x, cGround - 6, cSite.z);
-    scene.add(cGrp);
-  }
-
-  // --- C. SINGLE SMOOTH FRAME SYNC (TRUE MACH 2 + ZERO-BOUNCE FPV DRONE) ---
-  setTimeout(() => setAnimeLook(true), 120);
-  let lastMs = performance.now();
-  let smoothPos = null, smoothLook = null;
-
-  function neonTick(nowMs) {
-    const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastMs) * 0.001));
-    lastMs = nowMs;
-    const tSec = nowMs * 0.001;
-
-    if (animeOn) {
-      animeSkyMat.uniforms.uTime.value = tSec;
-      animeSky.position.copy(camera.position);
-    }
-    if (castleFlag) {
-      castleFlag.rotation.y = Math.sin(tSec * 4.5) * 0.22;
-    }
-
-    // Smooth 60-144Hz Mach 2 speed with downhill gravity boost & uphill drag (no 20Hz setInterval jumps!)
-    if (typeof curve !== 'undefined' && typeof curveLen !== 'undefined' && typeof u === 'number') {
-      const baseMach = (typeof mach === 'number') ? Math.max(2.0, mach) : 2.0;
-      const p0 = curve.getPointAt(((u % 1) + 1) % 1);
-      const p1 = curve.getPointAt((((u + 0.004) % 1) + 1) % 1);
-      const dh = Math.max(1, Math.hypot(p1.x - p0.x, p1.z - p0.z));
-      const slope = (p1.y - p0.y) / dh;
-      const gradeBoost = clamp(-slope * 1.25, -0.25, 0.60);
-      u = (u + (((baseMach + gradeBoost) * 171.5) * dt) / Math.max(1, curveLen)) % 1.0;
-    }
-
-    // Silky, zero-bounce FPV Chase Drone (camMode === 0)
-    if (typeof camMode !== 'undefined' && camMode === 0 && typeof trainPos !== 'undefined' && typeof trainTan !== 'undefined') {
-      const sideV = new THREE.Vector3().crossVectors(trainTan, new THREE.Vector3(0, 1, 0)).normalize();
-      let targetPos, targetLook;
-
-      if (typeof curve !== 'undefined' && u >= 0.75 && u <= 0.88) {
-        // High downward sweep over the dry chasm & waterfalls
-        const chasmMid = curve.getPointAt(0.815);
-        targetPos = new THREE.Vector3(
-          trainPos.x - trainTan.x * 165 + sideV.x * 95,
-          trainPos.y + 230,
-          trainPos.z - trainTan.z * 165 + sideV.z * 95
-        );
-        targetLook = new THREE.Vector3(
-          trainPos.x * 0.65 + chasmMid.x * 0.35,
-          trainPos.y - 220,
-          trainPos.z * 0.65 + chasmMid.z * 0.35
-        );
-      } else if ((u >= 0.25 && u <= 0.44) || (u >= 0.56 && u <= 0.74)) {
-        // City sector: drop right above the 3rd car back with clean clearance
-        targetPos = new THREE.Vector3(
-          trainPos.x - trainTan.x * 78 + sideV.x * 6,
-          trainPos.y + 12,
-          trainPos.z - trainTan.z * 78 + sideV.z * 6
-        );
-        targetLook = new THREE.Vector3(
-          trainPos.x + trainTan.x * 80,
-          trainPos.y + 4,
-          trainPos.z + trainTan.z * 80
-        );
-      } else {
-        // Smooth downhill / mountain chase angled slightly downward
-        targetPos = new THREE.Vector3(
-          trainPos.x - trainTan.x * 115 + sideV.x * 22,
-          trainPos.y + 42,
-          trainPos.z - trainTan.z * 115 + sideV.z * 22
-        );
-        targetLook = new THREE.Vector3(
-          trainPos.x + trainTan.x * 95,
-          trainPos.y - 16,
-          trainPos.z + trainTan.z * 95
-        );
-      }
-
-      if (!smoothPos) smoothPos = camera.position.clone();
-      if (!smoothLook) smoothLook = targetLook.clone();
-
-      const kXZ = 1 - Math.exp(-4.5 * dt);
-      const kY  = 1 - Math.exp(-1.8 * dt); // slow vertical filter = zero mountain bounce
-      const kL  = 1 - Math.exp(-5.0 * dt);
-
-      smoothPos.x += (targetPos.x - smoothPos.x) * kXZ;
-      smoothPos.z += (targetPos.z - smoothPos.z) * kXZ;
-      smoothPos.y += (targetPos.y - smoothPos.y) * kY;
-
-      smoothLook.x += (targetLook.x - smoothLook.x) * kL;
-      smoothLook.y += (targetLook.y - smoothLook.y) * kL;
-      smoothLook.z += (targetLook.z - smoothLook.z) * kL;
-
-      camera.up.set(0, 1, 0);
-      camera.position.copy(smoothPos);
-      camera.lookAt(smoothLook.x, smoothLook.y, smoothLook.z);
-    }
-
-    requestAnimationFrame(neonTick);
-  }
-  requestAnimationFrame(neonTick);
-})();
-
-
-/* v8-neon-master */
-(function(){
-  if (typeof scene === 'undefined' || typeof camera === 'undefined') return;
-
-  // --- A. SKATE GIRL PLUSH ANIME CEL SHADING + BILLOWING CUMULUS SKY DOME ---
-  const softRampData = new Uint8Array([
-    122, 134, 164, 255,   // cool anime shadow
-    178, 188, 210, 255,   // soft mid-tone
-    228, 232, 238, 255,   // bright sunlit
-    255, 252, 244, 255    // crisp highlight
-  ]);
-  const softRamp = new THREE.DataTexture(softRampData, 4, 1, THREE.RGBAFormat);
-  softRamp.minFilter = THREE.NearestFilter;
-  softRamp.magFilter = THREE.NearestFilter;
-  softRamp.needsUpdate = true;
-
-  let animeOn = true;
-  const animeSkyGeo = new THREE.SphereGeometry(72000, 40, 28);
-  const animeSkyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    uniforms: { uTime: { value: 0 } },
-    vertexShader: `
-      varying vec3 vDir;
-      void main() {
-        vDir = normalize(position);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: `
-      varying vec3 vDir;
-      uniform float uTime;
-      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
-      float noise(vec2 p) {
-        vec2 i = floor(p), f = fract(p);
-        vec2 u = f * f * (3.0 - 2.0 * f);
-        return mix(
-          mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
-          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-          u.y
-        );
-      }
-      float fbm(vec2 p) {
-        float v = 0.0, a = 0.54;
-        for (int i = 0; i < 6; i++) {
-          v += a * noise(p);
-          p = p * 2.04 + vec2(9.2, 15.4);
-          a *= 0.5;
-        }
-        return v;
-      }
-      void main() {
-        vec3 d = normalize(vDir);
-        float h = clamp(d.y * 1.45 + 0.16, 0.0, 1.0);
-        vec3 horizon = vec3(0.54, 0.85, 0.99);
-        vec3 zenith  = vec3(0.09, 0.39, 0.84);
-        vec3 col = mix(horizon, zenith, pow(h, 0.72));
-
-        // Sun glow
-        vec3 sunDir = normalize(vec3(0.55, 0.42, -0.72));
-        float sunAmt = max(dot(d, sunDir), 0.0);
-        col += vec3(1.0, 0.96, 0.86) * pow(sunAmt, 24.0) * 0.55;
-        col += vec3(1.0, 0.99, 0.95) * pow(sunAmt, 260.0) * 0.9;
-
-        // Towering Shinkai-style billowing cumulus clouds
-        vec2 uv = d.xz / (max(d.y, 0.10) + 0.22) * 1.45 + vec2(uTime * 0.007, -uTime * 0.003);
-        float n = fbm(uv * 2.4);
-        float clouds = smoothstep(0.37, 0.65, n) * smoothstep(-0.04, 0.24, d.y);
-        float fluff = clamp(0.45 + 0.55 * fbm(uv * 5.4 + 3.7), 0.0, 1.0);
-        vec3 cShadow = vec3(0.64, 0.78, 0.94);
-        vec3 cBright = vec3(1.00, 0.99, 0.98);
-        col = mix(col, mix(cShadow, cBright, fluff), clouds * 0.96);
-
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `
-  });
-  const animeSky = new THREE.Mesh(animeSkyGeo, animeSkyMat);
-  animeSky.userData = { isAnimeSky: true };
-  scene.add(animeSky);
-
-  function setAnimeLook(on) {
-    animeOn = on;
-    scene.traverse((obj) => {
-      if (!obj.isMesh || !obj.material || (obj.userData && obj.userData.isAnimeSky)) return;
-      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-      const next = mats.map((m) => {
-        if (!on) return (m.userData && m.userData.origMat) ? m.userData.origMat : m;
-        if (m.isMeshBasicMaterial) return m;
-        if (m.userData && m.userData.animeMat) return m.userData.animeMat;
-
-        const c = m.color ? m.color.clone() : new THREE.Color(0xffffff);
-        c.offsetHSL(0, 0.08, 0.06);
-        const toon = new THREE.MeshToonMaterial({
-          color: c,
-          map: m.map || null,
-          gradientMap: softRamp,
-          vertexColors: !!m.vertexColors,
-          emissive: m.emissive ? m.emissive.clone() : new THREE.Color(0x000000),
-          emissiveMap: m.emissiveMap || null,
-          emissiveIntensity: m.emissiveIntensity || 0,
-          side: m.side,
-          transparent: !!m.transparent,
-          opacity: m.opacity !== undefined ? m.opacity : 1.0
-        });
-        m.userData = m.userData || {};
-        m.userData.animeMat = toon;
-        toon.userData = { origMat: m };
-        return toon;
-      });
-      obj.material = Array.isArray(obj.material) ? next : next[0];
-    });
-    animeSky.visible = on;
-    if (typeof skyDome !== 'undefined' && skyDome) skyDome.visible = !on;
-    btn.textContent = 'Anime World: ' + (on ? 'ON' : 'OFF') + ' [V]';
-  }
-
-  const btn = document.createElement('button');
-  btn.textContent = 'Anime World: ON [V]';
-  btn.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:999;padding:6px 10px;border-radius:8px;border:1px solid rgba(125,211,252,0.5);background:rgba(8,14,26,0.82);color:#e0f2fe;font-family:monospace;font-size:11px;cursor:pointer;';
-  btn.addEventListener('click', () => setAnimeLook(!animeOn));
-  window.addEventListener('keydown', (e) => { if (e.key === 'v' || e.key === 'V') setAnimeLook(!animeOn); });
-  document.body.appendChild(btn);
-
-  // --- B. CUT WATER OUT OF THE CHASM + TOWERING WATERFALLS + PCH-STYLE BRIDGES + EDGE CASTLE ---
-  let castleFlag = null;
-  if (typeof curve !== 'undefined' && typeof terrainH === 'function') {
-    const chasmPt = curve.getPointAt(0.815);
-
-    // Clip/discard any ocean/water plane inside the chasm radius so the abyss is DRY and DEEP
-    scene.traverse((obj) => {
-      if (!obj.isMesh || !obj.geometry || !obj.material) return;
-      const isWater = (obj.material.name === 'oceanMat') ||
-        (obj.geometry.type === 'PlaneGeometry' && Math.abs(obj.position.y + 4.5) < 8 && obj.geometry.parameters && obj.geometry.parameters.width > 5000);
-      if (isWater) {
-        obj.material.onBeforeCompile = (shader) => {
-          shader.uniforms.uChasmXZ = { value: new THREE.Vector2(chasmPt.x, chasmPt.z) };
-          shader.vertexShader = 'varying vec3 vWPos;
-' + shader.vertexShader.replace(
-            '#include <worldpos_vertex>',
-            '#include <worldpos_vertex>
-vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;'
-          );
-          shader.fragmentShader = 'uniform vec2 uChasmXZ;
-varying vec3 vWPos;
-' + shader.fragmentShader.replace(
-            'void main() {',
-            'void main() {
-  if (distance(vWPos.xz, uChasmXZ) < 2500.0) discard;'
-          );
-        };
-        obj.material.needsUpdate = true;
-      }
-    });
-
-    // Towering Angel/Niagara-style waterfalls plunging into the dry chasm abyss
-    const wfMat = new THREE.MeshBasicMaterial({ color: 0xdcf4ff, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false });
-    const mistMat = new THREE.MeshBasicMaterial({ color: 0xf0f9ff, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
-    for (let i = 0; i < 10; i++) {
-      const ang = (i / 10) * Math.PI * 2;
-      const rad = 1350 + (i % 3) * 380;
-      const fx = chasmPt.x + Math.cos(ang) * rad;
-      const fz = chasmPt.z + Math.sin(ang) * rad;
-      const floorY = terrainH(fx, fz);
-      const rimY = Math.max(240, chasmPt.y + 180);
-      const dropH = Math.max(1400, rimY - floorY);
-
-      const sheet = new THREE.Mesh(new THREE.PlaneGeometry(80 + (i % 3) * 32, dropH, 1, 10), wfMat);
-      sheet.position.set(fx, floorY + dropH * 0.5, fz);
-      sheet.lookAt(chasmPt.x, floorY + dropH * 0.5, chasmPt.z);
-      scene.add(sheet);
-
-      const mist = new THREE.Mesh(new THREE.PlaneGeometry(210, 160), mistMat);
-      mist.rotation.x = -Math.PI / 2;
-      mist.position.set(fx, floorY + 25, fz);
-      scene.add(mist);
-    }
-
-    // Varied PCH-style bridge arches & grounded posts across valleys (zero missing/floating posts)
-    const postMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.4, roughness: 0.35 });
-    const archMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.3, roughness: 0.35 });
-    [
-      { s: 0.16, e: 0.27, h: 150 },
-      { s: 0.44, e: 0.56, h: 240 },
-      { s: 0.75, e: 0.87, h: 340 }
-    ].forEach((sec) => {
-      const steps = 16;
-      for (let i = 0; i <= steps; i++) {
-        const uP = sec.s + (i / steps) * (sec.e - sec.s);
-        const pt = curve.getPointAt(uP);
-        const tan = curve.getTangentAt(uP).clone().normalize();
-        const side = new THREE.Vector3().crossVectors(tan, new THREE.Vector3(0, 1, 0)).normalize();
-        [-22, 22].forEach((lat) => {
-          const px = pt.x + side.x * lat, pz = pt.z + side.z * lat;
-          const gY = terrainH(px, pz) - 30;
-          const pH = Math.max(24, (pt.y - 4) - gY);
-          const post = new THREE.Mesh(new THREE.BoxGeometry(7, pH, 7), postMat);
-          post.position.set(px, gY + pH * 0.5, pz);
-          post.lookAt(px + tan.x, gY + pH * 0.5, pz + tan.z);
-          scene.add(post);
-        });
-        const ribY = pt.y + Math.sin((i / steps) * Math.PI) * sec.h;
-        const rib = new THREE.Mesh(new THREE.BoxGeometry(48, 6, 12), archMat);
-        rib.position.set(pt.x, ribY, pt.z);
-        rib.lookAt(pt.x + tan.x, ribY, pt.z + tan.z);
-        scene.add(rib);
-      }
-    });
-
-    // Edge Castle Overlook with waving flag (clear of Everest base)
-    const edgePt = curve.getPointAt(0.015);
-    const edgeTan = curve.getTangentAt(0.015).clone().normalize();
-    const edgeSide = new THREE.Vector3().crossVectors(edgeTan, new THREE.Vector3(0, 1, 0)).normalize();
-    const cSite = edgePt.clone().addScaledVector(edgeSide, 680);
-    const cGround = terrainH(cSite.x, cSite.z);
-
-    const cGrp = new THREE.Group();
-    const keep = new THREE.Mesh(new THREE.BoxGeometry(130, 150, 130), postMat);
-    keep.position.set(0, 75, 0);
-    const spire = new THREE.Mesh(new THREE.ConeGeometry(95, 95, 4), new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.45 }));
-    spire.position.set(0, 195, 0); spire.rotation.y = Math.PI * 0.25;
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 95, 8), postMat);
-    pole.position.set(0, 265, 0);
-    castleFlag = new THREE.Mesh(new THREE.PlaneGeometry(54, 28, 8, 2), new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide }));
-    castleFlag.position.set(29, 296, 0);
-    cGrp.add(keep, spire, pole, castleFlag);
-    cGrp.position.set(cSite.x, cGround - 6, cSite.z);
-    scene.add(cGrp);
-  }
-
-  // --- C. SINGLE SMOOTH FRAME SYNC (TRUE MACH 2 + ZERO-BOUNCE FPV DRONE) ---
-  setTimeout(() => setAnimeLook(true), 120);
-  let lastMs = performance.now();
-  let smoothPos = null, smoothLook = null;
-
-  function neonTick(nowMs) {
-    const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastMs) * 0.001));
-    lastMs = nowMs;
-    const tSec = nowMs * 0.001;
-
-    if (animeOn) {
-      animeSkyMat.uniforms.uTime.value = tSec;
-      animeSky.position.copy(camera.position);
-    }
-    if (castleFlag) {
-      castleFlag.rotation.y = Math.sin(tSec * 4.5) * 0.22;
-    }
-
-    // Smooth 60-144Hz Mach 2 speed with downhill gravity boost & uphill drag (no 20Hz setInterval jumps!)
-    if (typeof curve !== 'undefined' && typeof curveLen !== 'undefined' && typeof u === 'number') {
-      const baseMach = (typeof mach === 'number') ? Math.max(2.0, mach) : 2.0;
-      const p0 = curve.getPointAt(((u % 1) + 1) % 1);
-      const p1 = curve.getPointAt((((u + 0.004) % 1) + 1) % 1);
-      const dh = Math.max(1, Math.hypot(p1.x - p0.x, p1.z - p0.z));
-      const slope = (p1.y - p0.y) / dh;
-      const gradeBoost = clamp(-slope * 1.25, -0.25, 0.60);
-      u = (u + (((baseMach + gradeBoost) * 171.5) * dt) / Math.max(1, curveLen)) % 1.0;
-    }
-
-    // Silky, zero-bounce FPV Chase Drone (camMode === 0)
-    if (typeof camMode !== 'undefined' && camMode === 0 && typeof trainPos !== 'undefined' && typeof trainTan !== 'undefined') {
-      const sideV = new THREE.Vector3().crossVectors(trainTan, new THREE.Vector3(0, 1, 0)).normalize();
-      let targetPos, targetLook;
-
-      if (typeof curve !== 'undefined' && u >= 0.75 && u <= 0.88) {
-        // High downward sweep over the dry chasm & waterfalls
-        const chasmMid = curve.getPointAt(0.815);
-        targetPos = new THREE.Vector3(
-          trainPos.x - trainTan.x * 165 + sideV.x * 95,
-          trainPos.y + 230,
-          trainPos.z - trainTan.z * 165 + sideV.z * 95
-        );
-        targetLook = new THREE.Vector3(
-          trainPos.x * 0.65 + chasmMid.x * 0.35,
-          trainPos.y - 220,
-          trainPos.z * 0.65 + chasmMid.z * 0.35
-        );
-      } else if ((u >= 0.25 && u <= 0.44) || (u >= 0.56 && u <= 0.74)) {
-        // City sector: drop right above the 3rd car back with clean clearance
-        targetPos = new THREE.Vector3(
-          trainPos.x - trainTan.x * 78 + sideV.x * 6,
-          trainPos.y + 12,
-          trainPos.z - trainTan.z * 78 + sideV.z * 6
-        );
-        targetLook = new THREE.Vector3(
-          trainPos.x + trainTan.x * 80,
-          trainPos.y + 4,
-          trainPos.z + trainTan.z * 80
-        );
-      } else {
-        // Smooth downhill / mountain chase angled slightly downward
-        targetPos = new THREE.Vector3(
-          trainPos.x - trainTan.x * 115 + sideV.x * 22,
-          trainPos.y + 42,
-          trainPos.z - trainTan.z * 115 + sideV.z * 22
-        );
-        targetLook = new THREE.Vector3(
-          trainPos.x + trainTan.x * 95,
-          trainPos.y - 16,
-          trainPos.z + trainTan.z * 95
-        );
-      }
-
-      if (!smoothPos) smoothPos = camera.position.clone();
-      if (!smoothLook) smoothLook = targetLook.clone();
-
-      const kXZ = 1 - Math.exp(-4.5 * dt);
-      const kY  = 1 - Math.exp(-1.8 * dt); // slow vertical filter = zero mountain bounce
-      const kL  = 1 - Math.exp(-5.0 * dt);
-
-      smoothPos.x += (targetPos.x - smoothPos.x) * kXZ;
-      smoothPos.z += (targetPos.z - smoothPos.z) * kXZ;
-      smoothPos.y += (targetPos.y - smoothPos.y) * kY;
-
-      smoothLook.x += (targetLook.x - smoothLook.x) * kL;
-      smoothLook.y += (targetLook.y - smoothLook.y) * kL;
-      smoothLook.z += (targetLook.z - smoothLook.z) * kL;
-
-      camera.up.set(0, 1, 0);
-      camera.position.copy(smoothPos);
-      camera.lookAt(smoothLook.x, smoothLook.y, smoothLook.z);
-    }
-
-    requestAnimationFrame(neonTick);
-  }
-  requestAnimationFrame(neonTick);
-})();
-
-
-/* v8-skate-vista-world */
-(function(){
-  if (typeof scene === 'undefined' || typeof camera === 'undefined') return;
-
-  // 1. Sculpted 3D Cumulus Cloud Clusters (soft plush puffs in the sky)
-  const puffGeo = new THREE.DodecahedronGeometry(1, 2);
-  const puffMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    emissive: new THREE.Color(0xdbeafe),
-    emissiveIntensity: 0.25,
-    roughness: 0.75,
-    metalness: 0.0,
-    flatShading: false
-  });
-  const cloudGroup = new THREE.Group();
-  const clusterCount = 42;
-  for (let c = 0; c < clusterCount; c++) {
-    const ang = (c / clusterCount) * Math.PI * 2 + (c % 3) * 0.11;
-    const dist = 24000 + (c % 5) * 3200;
-    const baseY = 5800 + (c % 4) * 1400;
-    const cx = Math.cos(ang) * dist;
-    const cz = Math.sin(ang) * dist;
-
-    const puffsInCluster = 6 + (c % 5);
-    for (let k = 0; k < puffsInCluster; k++) {
-      const m = new THREE.Mesh(puffGeo, puffMat);
-      const rScale = 1400 + ((k * 537 + c * 193) % 1800);
-      m.scale.set(rScale * 1.25, rScale * 0.72, rScale);
-      m.position.set(
-        cx + Math.cos(k * 1.9 + c) * rScale * 1.15,
-        baseY + (k % 3) * 420,
-        cz + Math.sin(k * 1.9 + c) * rScale * 1.15
-      );
-      cloudGroup.add(m);
-    }
-  }
-  scene.add(cloudGroup);
-
-  // 2. Turquoise Coastal Bay + Shoreline Surf & Coastal Village Scatter
-  if (typeof curve !== 'undefined' && typeof terrainH === 'function') {
-    const bayCenter = curve.getPointAt(0.36);
-    const bayGeo = new THREE.PlaneGeometry(26000, 26000, 48, 48);
-    bayGeo.rotateX(-Math.PI / 2);
-    const bayMat = new THREE.MeshStandardMaterial({
-      color: 0x0ea5e9,
-      emissive: new THREE.Color(0x0284c7),
-      emissiveIntensity: 0.22,
-      roughness: 0.2,
-      metalness: 0.15,
-      transparent: true,
-      opacity: 0.86
-    });
-    const bayMesh = new THREE.Mesh(bayGeo, bayMat);
-    bayMesh.position.set(bayCenter.x * 0.75, -18, bayCenter.z * 0.75);
-    scene.add(bayMesh);
-
-    // Coastal village / hillside buildings overlooking the bay
-    const houseGeo = new THREE.BoxGeometry(55, 36, 48);
-    const houseMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 });
-    const roofGeo = new THREE.ConeGeometry(44, 24, 4);
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.5 });
-
-    const townCount = 140;
-    const hInst = new THREE.InstancedMesh(houseGeo, houseMat, townCount);
-    const rInst = new THREE.InstancedMesh(roofGeo, roofMat, townCount);
-    const dummy = new THREE.Object3D();
-    let tIdx = 0;
-
-    for (let i = 0; i < townCount * 3 && tIdx < townCount; i++) {
-      const uSample = 0.22 + ((i * 0.017) % 0.34);
-      const pt = curve.getPointAt(uSample);
-      const offsetR = 450 + ((i * 173) % 2400);
-      const ang = i * 2.39996;
-      const hx = pt.x + Math.cos(ang) * offsetR;
-      const hz = pt.z + Math.sin(ang) * offsetR;
-      const hy = terrainH(hx, hz);
-      if (hy < -10 || hy > 950) continue;
-
-      const sc = 0.75 + (i % 4) * 0.32;
-      dummy.position.set(hx, hy + 18 * sc, hz);
-      dummy.scale.set(sc, sc, sc);
-      dummy.rotation.set(0, ang, 0);
-      dummy.updateMatrix();
-      hInst.setMatrixAt(tIdx, dummy.matrix);
-
-      dummy.position.set(hx, hy + 46 * sc, hz);
-      dummy.rotation.set(0, ang + Math.PI * 0.25, 0);
-      dummy.updateMatrix();
-      rInst.setMatrixAt(tIdx, dummy.matrix);
-      tIdx++;
-    }
-    hInst.count = rInst.count = tIdx;
-    hInst.instanceMatrix.needsUpdate = rInst.instanceMatrix.needsUpdate = true;
-    scene.add(hInst, rInst);
-
-    // 3. Roadside / Corridor Poles & Lush Shrubs along the route
-    const poleGeo = new THREE.CylinderGeometry(2.2, 3.0, 95, 6);
-    const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.8 });
-    const shrubGeo = new THREE.DodecahedronGeometry(24, 1);
-    const shrubMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.75 });
-
-    const poleCount = 120;
-    const pInst = new THREE.InstancedMesh(poleGeo, poleMat, poleCount);
-    const sInst = new THREE.InstancedMesh(shrubGeo, shrubMat, poleCount);
-    for (let i = 0; i < poleCount; i++) {
-      const uP = (i / poleCount);
-      const pt = curve.getPointAt(uP);
-      const tan = curve.getTangentAt(uP).clone().normalize();
-      const side = new THREE.Vector3().crossVectors(tan, new THREE.Vector3(0, 1, 0)).normalize();
-      const sideSign = (i % 2 === 0) ? 1 : -1;
-
-      const px = pt.x + side.x * sideSign * 38;
-      const pz = pt.z + side.z * sideSign * 38;
-      const py = Math.max(terrainH(px, pz), pt.y - 12);
-
-      dummy.position.set(px, py + 45, pz);
-      dummy.scale.set(1, 1, 1);
-      dummy.rotation.set(0, 0, 0);
-      dummy.updateMatrix();
-      pInst.setMatrixAt(i, dummy.matrix);
-
-      const sx = pt.x + side.x * sideSign * 26;
-      const sz = pt.z + side.z * sideSign * 26;
-      const sy = Math.max(terrainH(sx, sz), pt.y - 6);
-      dummy.position.set(sx, sy + 10, sz);
-      dummy.scale.set(1.1, 0.75, 1.1);
-      dummy.updateMatrix();
-      sInst.setMatrixAt(i, dummy.matrix);
-    }
-    pInst.instanceMatrix.needsUpdate = sInst.instanceMatrix.needsUpdate = true;
-    scene.add(pInst, sInst);
-  }
-
-  // 4. Gentle drift on clouds + subtle downhill carve tilt without vertical bounce
-  let lastMs = performance.now();
-  let prevY = null;
-  let smoothTilt = 0;
-
-  function vistaStep(nowMs) {
-    const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastMs) * 0.001));
-    lastMs = nowMs;
-
-    cloudGroup.rotation.y += dt * 0.004;
-
-    if (typeof camera !== 'undefined' && typeof trainPos !== 'undefined') {
-      if (prevY !== null && dt > 0.002) {
-        const dy = trainPos.y - prevY;
-        const slopeRate = Math.max(-1, Math.min(1, dy / (dt * 140)));
-        const targetTilt = -slopeRate * 0.065;
-        smoothTilt += (targetTilt - smoothTilt) * (1 - Math.exp(-3.0 * dt));
-        camera.rotation.z += smoothTilt;
-      }
-      prevY = trainPos.y;
-    }
-
-    requestAnimationFrame(vistaStep);
-  }
-  requestAnimationFrame(vistaStep);
-})();
-
 </body>
 </html>
