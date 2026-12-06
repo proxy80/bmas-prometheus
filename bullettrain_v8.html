@@ -1458,167 +1458,70 @@ const valleyCamPos=(function(){
   return p.clone().addScaledVector(side,55).setY(p.y+4);
 })();
 /* v8-molded-camera-physics */
-let camVel = new THREE.Vector3();
-let smoothAltY = null;
-function moldCameraStep(dt, targetPos, lookPos, stiffness, _bankAmount){
-  const alpha = 1 - Math.exp(-stiffness * dt);
+let fpvSmoothPos = null;
+let fpvSmoothLook = null;
 
-  // Smooth horizontal tracking
-  camera.position.x += (targetPos.x - camera.position.x) * alpha;
-  camera.position.z += (targetPos.z - camera.position.z) * alpha;
+function moldCameraStep(dt, targetPos, lookPos, _stiffness, _bankAmount){
+  const safeDt = Math.min(dt || 0.016, 0.05);
+  if (!fpvSmoothPos) fpvSmoothPos = camera.position.clone();
+  if (!fpvSmoothLook) fpvSmoothLook = lookPos.clone();
 
-  // Low-pass filter vertical altitude so drone glides smoothly up/down mountains without bouncing
-  if (smoothAltY === null) smoothAltY = targetPos.y;
-  const altAlpha = 1 - Math.exp(-Math.min(stiffness * 0.65, 4.2) * dt);
-  smoothAltY += (targetPos.y - smoothAltY) * altAlpha;
+  // Horizontal glides smoothly with the train; vertical uses a slower, heavily damped filter
+  // so mountain climbs and coaster descents never bounce or snap
+  const xzAlpha = 1 - Math.exp(-4.5 * safeDt);
+  const yAlpha  = 1 - Math.exp(-1.65 * safeDt);
+  const lookAlpha = 1 - Math.exp(-5.0 * safeDt);
 
-  let minSafeY = smoothAltY;
-  if (typeof terrainH === 'function') {
-    const gHere = terrainH(camera.position.x, camera.position.z) + 36;
-    if (gHere > minSafeY) minSafeY = gHere;
-  }
-  camera.position.y += (minSafeY - camera.position.y) * Math.min(1, dt * 5.0);
+  fpvSmoothPos.x += (targetPos.x - fpvSmoothPos.x) * xzAlpha;
+  fpvSmoothPos.z += (targetPos.z - fpvSmoothPos.z) * xzAlpha;
+  fpvSmoothPos.y += (targetPos.y - fpvSmoothPos.y) * yAlpha;
 
-  // Keep sky dome centered smoothly if present
-  if (typeof skyDome !== 'undefined' && skyDome) {
-    skyDome.position.copy(camera.position);
-  }
+  fpvSmoothLook.x += (lookPos.x - fpvSmoothLook.x) * lookAlpha;
+  fpvSmoothLook.y += (lookPos.y - fpvSmoothLook.y) * lookAlpha;
+  fpvSmoothLook.z += (lookPos.z - fpvSmoothLook.z) * lookAlpha;
 
-  camera.lookAt(lookPos.x, lookPos.y, lookPos.z);
+  camera.position.copy(fpvSmoothPos);
+  camera.lookAt(fpvSmoothLook.x, fpvSmoothLook.y, fpvSmoothLook.z);
+  camera.rotation.z = 0;
 }
 function updateCamera(dt){
   const fovTarget = camMode===2 ? (function(){ const d=camera.position.distanceTo(trainPos); return d>4000?11:(d>1500?26:45); })() : 60;
   camera.fov+=(fovTarget-camera.fov)*Math.min(1,dt*2.5);
   camera.updateProjectionMatrix();
-  if(camMode===0){ // FPV Chase Drone
-    const t=time;
-    const r=85+60*Math.sin(t*0.13);
-    const a=t*0.34;
-    camDesired.set(
-      trainPos.x+Math.cos(a)*r,
-      trainPos.y+28+20*Math.sin(t*0.21), // stays cleanly above viaduct deck
-      trainPos.z+Math.sin(a)*r
-    );
-    const th=terrainH(camDesired.x,camDesired.z)+20;
-    if(camDesired.y<th) camDesired.y=th;
-    camera.position.lerp(camDesired,1-Math.exp(-dt*2.4));
-    camera.lookAt(trainPos.x+trainTan.x*30,trainPos.y+trainTan.y*30+4,trainPos.z+trainTan.z*30);
-  } else if(camMode===1){ // Castle Overlook
-    camera.position.lerp(castleCamPos,1-Math.exp(-dt*2));
-    camera.lookAt(trainPos.x,trainPos.y+10,trainPos.z);
-  } else if(camMode===2){ // Valley Low-Pass
-    camera.position.lerp(valleyCamPos,1-Math.exp(-dt*2));
-    camera.lookAt(trainPos.x,trainPos.y+4,trainPos.z);
-  } else { // High Orbit
-    const a=time*0.045;
-    camDesired.set(Math.cos(a)*21500,11500,Math.sin(a)*21500);
-    camera.position.lerp(camDesired,1-Math.exp(-dt*1.6));
-    camera.lookAt(0,350,0);
-  }
-  // camera buffeting (boom shake + storm turbulence)
-  if(shake>0.001){
-    const s=shake*2.2;
-    camera.position.x+=(Math.random()-0.5)*s;
-    camera.position.y+=(Math.random()-0.5)*s;
-    camera.position.z+=(Math.random()-0.5)*s;
-    shake*=Math.exp(-dt*3.2);
-  }
-  if(weather==='storm'){
-    camera.position.x+=(Math.random()-0.5)*0.5;
-    camera.position.y+=(Math.random()-0.5)*0.5;
-  }
-  // Post-lerp & post-shake multi-sample mountain clearance (never clips ridges)
-  if(camMode===0){
-    let maxG = -1e9;
-    const pts = [
-      [camera.position.x, camera.position.z],
-      [camera.position.x+35, camera.position.z],
-      [camera.position.x-35, camera.position.z],
-      [camera.position.x, camera.position.z+35],
-      [camera.position.x, camera.position.z-35],
-      [(camera.position.x+trainPos.x)*0.5, (camera.position.z+trainPos.z)*0.5]
-    ];
-    for(let i=0;i<pts.length;i++){
-      const g = terrainH(pts[i][0], pts[i][1]);
-      if(g > maxG) maxG = g;
-    }
-    let safeY = Math.max(maxG + 24, trainPos.y + 10);
-    // Also check forward terrain ahead of the drone's velocity/look vector
-    const fwdX = camera.position.x + trainTan.x * 160;
-    const fwdZ = camera.position.z + trainTan.z * 160;
-    const fwdGround = terrainH(fwdX, fwdZ) + 26;
-    if(fwdGround > safeY) safeY = fwdGround;
-
-    // Smart City Corridor Avoidance: sense nearby skyscrapers in a wider radius,
-    // climb cleanly above building tops, and back out radially when inside the city
-    if(typeof CITY_BUILDINGS !== 'undefined'){
-      let cityRoofMax = 0, nearCityCount = 0;
-      for(let i=0;i<CITY_BUILDINGS.length;i++){
-        const b = CITY_BUILDINGS[i];
-        const dx = camera.position.x - b.x, dz = camera.position.z - b.z;
-        const d2 = dx*dx + dz*dz;
-        const senseR = b.r + 240;
-        if(d2 < senseR*senseR){
-          nearCityCount++;
-          if(b.h > cityRoofMax) cityRoofMax = b.h;
-        }
-        const pad = b.r + 95;
-        if(d2 < pad*pad){
-          const dist = Math.max(1, Math.sqrt(d2));
-          // Back out smoothly away from skyscraper footprint
-          const push = (pad - dist) * 0.65;
-          camera.position.x += (dx / dist) * push;
-          camera.position.z += (dz / dist) * push;
-        }
-      }
-      if(nearCityCount > 0){
-        const cityClearY = cityRoofMax + 65;
-        if(cityClearY > safeY) safeY = cityClearY;
-        // Gently pull drone slightly higher & wider while traversing dense city blocks
-        camera.position.y += (cityClearY - camera.position.y) * Math.min(1, dt * 3.5);
-      }
-    }
-    if(camera.position.y < safeY) camera.position.y = safeY;
-  }
-
-  if (camMode === 0 && typeof u !== 'undefined' && typeof curve !== 'undefined' && typeof trainPos !== 'undefined' && typeof trainTan !== 'undefined') {
-    const tNow = (typeof time === 'number') ? time : performance.now() * 0.001;
+  if(camMode===0){ // FPV Chase Drone (smooth, non-bouncing mountain & coaster glide)
     const spd = (typeof mach === 'number') ? mach : 1.0;
+    const sideVec = new THREE.Vector3().crossVectors(trainTan, UP).normalize();
 
-    if (u >= 0.745 && u <= 0.895) {
-      // Wide, steady high-angle framing over the long chasm bridge & deep gorge
+    let desired, lookPt;
+    if (typeof u !== 'undefined' && typeof curve !== 'undefined' && u >= 0.745 && u <= 0.895) {
       const spanMid = curve.getPointAt(0.82);
       const prog = clamp((u - 0.745) / 0.15, 0, 1);
       const sweepAng = -0.85 + prog * 1.7;
       const rad = 1150;
-      const desired = new THREE.Vector3(
+      desired = new THREE.Vector3(
         spanMid.x + Math.cos(sweepAng) * rad,
-        Math.max(trainPos.y + 420, 620),
+        trainPos.y + 420,
         spanMid.z + Math.sin(sweepAng) * rad
       );
-      const lookDown = new THREE.Vector3(
+      lookPt = new THREE.Vector3(
         trainPos.x * 0.7 + spanMid.x * 0.3,
-        trainPos.y - 190,
+        trainPos.y - 160,
         trainPos.z * 0.7 + spanMid.z * 0.3
       );
-      moldCameraStep(dt, desired, lookDown, 3.2, 0.0);
     } else {
-      // Smooth chase drone behind & slightly above train, angled downward to showcase track & terrain below
-      const chaseDist = 96 + spd * 18;
-      const sideLat = Math.sin(tNow * 0.25) * 24;
-      const sideVec = new THREE.Vector3().crossVectors(trainTan, new THREE.Vector3(0,1,0)).normalize();
-      const desired = new THREE.Vector3(
-        trainPos.x - trainTan.x * chaseDist + sideVec.x * sideLat,
-        trainPos.y + 42,
-        trainPos.z - trainTan.z * chaseDist + sideVec.z * sideLat
+      const chaseDist = 105 + spd * 16;
+      desired = new THREE.Vector3(
+        trainPos.x - trainTan.x * chaseDist + sideVec.x * 18,
+        trainPos.y + 38,
+        trainPos.z - trainTan.z * chaseDist + sideVec.z * 18
       );
-      const lookDownward = new THREE.Vector3(
-        trainPos.x + trainTan.x * 75,
-        trainPos.y - 18,
-        trainPos.z + trainTan.z * 75
+      lookPt = new THREE.Vector3(
+        trainPos.x + trainTan.x * 85,
+        trainPos.y - 12,
+        trainPos.z + trainTan.z * 85
       );
-      moldCameraStep(dt, desired, lookDownward, 4.0, 0.0);
     }
+    moldCameraStep(dt, desired, lookPt, 3.0, 0.0);
   }
 
   // True Mach Cone Physics: Zone of Silence ahead/wide of wake, full roar inside wake
