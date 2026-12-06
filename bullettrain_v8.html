@@ -85,9 +85,9 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0x9db8d6, 300, 17500);
+scene.fog = new THREE.Fog(0x9db8d6, 400, 34000);
 
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.5, 45000);
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.5, 75000);
 camera.position.set(0,800,2000);
 
 const clock = new THREE.Clock();
@@ -110,16 +110,16 @@ function fbm(x,y){
 }
 
 /* ============================== TRACK CURVE (20-mile loop) ============================== */
-const CP=[]; const CN=48;
+const CP=[]; const CN=80;
 for(let i=0;i<CN;i++){
   const a=i/CN*Math.PI*2;
-  const r=4700+Math.sin(a*3)*440+Math.cos(a*2+1.3)*320;
+  const r=12800+Math.sin(a*3)*950+Math.cos(a*2+1.3)*680;
   const e=smoothstep(-0.25,0.9,Math.cos(a));
   CP.push(new THREE.Vector3(Math.cos(a)*r, 150+450*e, Math.sin(a)*r));
 }
 const curve = new THREE.CatmullRomCurve3(CP, true, 'catmullrom', 0.5);
 const curveLen = curve.getLength(); // ~16,000 units  (1u = 2m => ~32km loop)
-const trackPts = curve.getSpacedPoints(440);
+const trackPts = curve.getSpacedPoints(800);
 const UP = new THREE.Vector3(0,1,0);
 
 const c0 = curve.getPointAt(0);
@@ -131,11 +131,11 @@ function terrainH(x,z){
   const d=Math.sqrt(x*x+z*z);
   let h = fbm(x*0.0008,z*0.0008)*95-15;
   // Outer ring of towering jagged alpine peaks
-  const m = smoothstep(4300,8200,d);
+  const m = smoothstep(12200,20500,d);
   const ridge = Math.pow(fbm(x*0.00085+7,z*0.00085+3), 1.25);
   h += m*(ridge*1850 + 260);
   // Inner alpine spires flanking the mountain pass (keeps center lake open)
-  const passZone = smoothstep(3200,4300,d) * (1 - smoothstep(5200,6400,d));
+  const passZone = smoothstep(9500,12000,d) * (1 - smoothstep(14000,16500,d));
   const peakNoise = Math.max(0, fbm(x*0.0014-4,z*0.0014+9) - 0.38);
   h += passZone * peakNoise * 1650;
   const pd = Math.sqrt((x-CASTLE.x)*(x-CASTLE.x)+(z-CASTLE.z)*(z-CASTLE.z));
@@ -249,7 +249,7 @@ scene.add(new THREE.Points(starGeo, starMat));
 
 /* ============================== TERRAIN ============================== */
 {
-  const seg=220, size=28000;
+  const seg=240, size=46000;
   const geo=new THREE.PlaneGeometry(size,size,seg,seg);
   geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position;
@@ -368,11 +368,11 @@ function makeConcreteTexture(){
   for(let y=0;y<S;y+=32) ctx.fillRect(0,y,S,2);
   const tex=new THREE.CanvasTexture(cv);
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
-  tex.repeat.set(1, 640);
+  tex.repeat.set(1, 1600);
   return tex;
 }
 function buildRibbon(off, halfW, yOff, mat){
-  const S=1600;
+  const S=3200;
   const pos=new Float32Array((S+1)*2*3);
   const uvs=new Float32Array((S+1)*2*2);
   const idx=[];
@@ -396,7 +396,7 @@ function buildRibbon(off, halfW, yOff, mat){
   return new THREE.Mesh(g,mat);
 }
 function buildWall(off, yBot, yTop, mat){
-  const S=1600;
+  const S=3200;
   const pos=new Float32Array((S+1)*2*3);
   const uvs=new Float32Array((S+1)*2*2);
   const idx=[];
@@ -439,7 +439,7 @@ for(const rx of [-1.35, 1.35]){
   scene.add(buildWall(rx+0.22, 0.0, 0.28, railMat));
 }
 {
-  const step=1/176;
+  const step=1/360;
   const list=[];
   const p=new THREE.Vector3();
   for(let i=0;i<88;i++){
@@ -524,7 +524,7 @@ const windowMat = new THREE.MeshStandardMaterial({color:0x2a1e08, emissive:0xffb
   let placed=0, tries=0;
   while(placed<N && tries<45000){
     tries++;
-    const a=Math.random()*Math.PI*2, r=1000+Math.random()*5800;
+    const a=Math.random()*Math.PI*2, r=1500+Math.random()*13500;
     const x=Math.cos(a)*r, z=Math.sin(a)*r;
     const h=terrainH(x,z);
     if(h<-2||h>430) continue;
@@ -548,7 +548,8 @@ const windowMat = new THREE.MeshStandardMaterial({color:0x2a1e08, emissive:0xffb
   scene.add(trunk); scene.add(leaf);
 }
 
-/* ============================== METROPOLIS SKYLINE (Valley Leg) ============================== */
+/* ============================== METROPOLIS SKYLINE + 1-MILE BRIDGE + TUNNEL ============================== */
+const CITY_BUILDINGS = [];
 {
   const wc=document.createElement('canvas'); wc.width=128; wc.height=256;
   const wctx=wc.getContext('2d');
@@ -595,11 +596,53 @@ const windowMat = new THREE.MeshStandardMaterial({color:0x2a1e08, emissive:0xffb
     bd.rotation.set(0, Math.atan2(tt.x, tt.z), 0);
     bd.updateMatrix();
     bMesh.setMatrixAt(bPlaced, bd.matrix);
+    CITY_BUILDINGS.push({x, z, h: h + bh, r: Math.max(w, d) * 0.65});
     bPlaced++;
   }
   bMesh.count=bPlaced;
   bMesh.instanceMatrix.needsUpdate=true;
   scene.add(bMesh);
+
+  // Futuristic 1-Mile Suspension Bridge Towers splitting the Metropolis (u = 0.48..0.52)
+  const pMat = new THREE.MeshStandardMaterial({color:0xe2e8f0, metalness:0.55, roughness:0.25});
+  const cMat = new THREE.MeshBasicMaterial({color:0x38bdf8});
+  [0.492, 0.508].forEach((bu) => {
+    const bp = curve.getPointAt(bu), bt = curve.getTangentAt(bu);
+    const tower = new THREE.Group();
+    const legL = new THREE.Mesh(new THREE.BoxGeometry(5, 220, 8), pMat); legL.position.set(-12, 85, 0);
+    const legR = new THREE.Mesh(new THREE.BoxGeometry(5, 220, 8), pMat); legR.position.set(12, 85, 0);
+    const cross = new THREE.Mesh(new THREE.BoxGeometry(30, 7, 8), pMat); cross.position.set(0, 170, 0);
+    const glow = new THREE.Mesh(new THREE.BoxGeometry(28, 2.5, 9), cMat); glow.position.set(0, 180, 0);
+    tower.add(legL, legR, cross, glow);
+    for (let k = -4; k <= 4; k++) {
+      if (k === 0) continue;
+      const len = Math.hypot(k * 42, 160);
+      const cab = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, len, 5), cMat);
+      cab.position.set(0, 84, k * 21); cab.rotation.x = Math.atan2(k * 42, 160);
+      tower.add(cab);
+    }
+    tower.position.copy(bp);
+    tower.lookAt(bp.x + bt.x * 20, bp.y, bp.z + bt.z * 20);
+    scene.add(tower);
+  });
+
+  // Enclosed Mountain Tunnel Bore with Cyan Guide Strips (u = 0.80..0.85)
+  const tSegs = 60;
+  const tArchGeo = new THREE.CylinderGeometry(16, 17, 72, 16, 1, true, 0, Math.PI);
+  tArchGeo.rotateZ(Math.PI / 2); tArchGeo.rotateY(Math.PI / 2);
+  const tArchMat = new THREE.MeshStandardMaterial({color:0x1b2029, roughness:0.95, side:THREE.DoubleSide});
+  const tInst = new THREE.InstancedMesh(tArchGeo, tArchMat, tSegs);
+  const td = new THREE.Object3D();
+  for (let i = 0; i < tSegs; i++) {
+    const tu = 0.80 + (i / tSegs) * 0.05;
+    const tp = curve.getPointAt(tu), tt = curve.getTangentAt(tu);
+    td.position.set(tp.x, tp.y - 1.5, tp.z);
+    td.lookAt(tp.x + tt.x * 20, tp.y - 1.5 + tt.y * 20, tp.z + tt.z * 20);
+    td.scale.set(1, 1, 1); td.updateMatrix();
+    tInst.setMatrixAt(i, td.matrix);
+  }
+  tInst.instanceMatrix.needsUpdate = true;
+  scene.add(tInst);
 }
 
 /* ============================== BIRDS ============================== */
@@ -964,6 +1007,7 @@ function updateRings(dt){
 
 /* ============================== AUDIO (speed-of-sound delay) ============================== */
 let actx=null, master=null, noiseBuf=null, audioOn=false, lastDelay=null;
+let wakeRoarGain=null, wakeRoarFilter=null, wakeTurbOsc=null, wakeTurbGain=null, wasInWake=true, wakeBoomCD=0;
 function ensureAudio(){
   if(!actx){
     actx=new (window.AudioContext||window.webkitAudioContext)();
@@ -972,6 +1016,16 @@ function ensureAudio(){
     noiseBuf=actx.createBuffer(1,len,actx.sampleRate);
     const d=noiseBuf.getChannelData(0);
     for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
+    // Continuous supersonic wake roar + Doppler turbine (muted outside Mach cone)
+    const rSrc = actx.createBufferSource(); rSrc.buffer = noiseBuf; rSrc.loop = true;
+    wakeRoarFilter = actx.createBiquadFilter(); wakeRoarFilter.type = 'lowpass'; wakeRoarFilter.frequency.value = 500;
+    wakeRoarGain = actx.createGain(); wakeRoarGain.gain.value = 0;
+    rSrc.connect(wakeRoarFilter); wakeRoarFilter.connect(wakeRoarGain); wakeRoarGain.connect(master); rSrc.start();
+
+    wakeTurbOsc = actx.createOscillator(); wakeTurbOsc.type = 'sawtooth'; wakeTurbOsc.frequency.value = 120;
+    const tF = actx.createBiquadFilter(); tF.type = 'bandpass'; tF.frequency.value = 300; tF.Q.value = 2.0;
+    wakeTurbGain = actx.createGain(); wakeTurbGain.gain.value = 0;
+    wakeTurbOsc.connect(tF); tF.connect(wakeTurbGain); wakeTurbGain.connect(master); wakeTurbOsc.start();
   }
   if(actx.state==='suspended') actx.resume();
   audioOn=true;
@@ -1205,7 +1259,7 @@ function updateCamera(dt){
     camera.lookAt(trainPos.x,trainPos.y+4,trainPos.z);
   } else { // High Orbit
     const a=time*0.045;
-    camDesired.set(Math.cos(a)*9200,3800,Math.sin(a)*9200);
+    camDesired.set(Math.cos(a)*18500,6500,Math.sin(a)*18500);
     camera.position.lerp(camDesired,1-Math.exp(-dt*1.6));
     camera.lookAt(0,350,0);
   }
@@ -1236,8 +1290,58 @@ function updateCamera(dt){
       const g = terrainH(pts[i][0], pts[i][1]);
       if(g > maxG) maxG = g;
     }
-    const safeY = Math.max(maxG + 18, trainPos.y + 8);
+    let safeY = Math.max(maxG + 18, trainPos.y + 8);
+    // Smart City-Avoidance: climb above skyscrapers and back out if drone approaches a tower
+    if(typeof CITY_BUILDINGS !== 'undefined'){
+      for(let i=0;i<CITY_BUILDINGS.length;i++){
+        const b = CITY_BUILDINGS[i];
+        const dx = camera.position.x - b.x, dz = camera.position.z - b.z;
+        const d2 = dx*dx + dz*dz, pad = b.r + 55;
+        if(d2 < pad*pad){
+          if(b.h + 38 > safeY) safeY = b.h + 38;
+          const dist = Math.max(1, Math.sqrt(d2));
+          camera.position.x = b.x + (dx / dist) * pad;
+          camera.position.z = b.z + (dz / dist) * pad;
+        }
+      }
+    }
     if(camera.position.y < safeY) camera.position.y = safeY;
+  }
+
+  // True Mach Cone Physics: Zone of Silence ahead/wide of wake, full roar inside wake
+  if(audioOn && actx && wakeRoarGain){
+    const toCamX = camera.position.x - trainPos.x;
+    const toCamY = camera.position.y - trainPos.y;
+    const toCamZ = camera.position.z - trainPos.z;
+    const distU = Math.max(1, Math.hypot(toCamX, toCamY, toCamZ));
+    const cosBehind = (-toCamX*trainTan.x - toCamY*trainTan.y - toCamZ*trainTan.z) / distU;
+    let inWake = true;
+    if(mach > 1.0){
+      const cosMach = Math.sqrt(Math.max(0, 1.0 - 1.0/(mach*mach)));
+      inWake = (cosBehind >= cosMach);
+    }
+    if(wakeBoomCD > 0) wakeBoomCD -= dt;
+    if(mach > 1.02 && !wasInWake && inWake && wakeBoomCD <= 0){
+      playBoom(trainPos);
+      wakeBoomCD = 2.2;
+    }
+    wasInWake = inWake;
+
+    const now = actx.currentTime;
+    if(!inWake && mach > 1.0){
+      // Zone of Silence: camera is ahead of or wide outside the shockwave cone
+      wakeRoarGain.gain.setTargetAtTime(0.0, now, 0.04);
+      wakeTurbGain.gain.setTargetAtTime(0.0, now, 0.04);
+    } else {
+      // Inside Wake: rushing air roar + radial Doppler shift
+      const atten = Math.min(1.0, 180 / Math.max(40, distU));
+      const closing = (trainTan.x*toCamX + trainTan.y*toCamY + trainTan.z*toCamZ) / distU * (mach * 343.0);
+      const doppler = clamp(343.0 / Math.max(120, 343.0 - closing * 0.45), 0.48, 2.1);
+      wakeRoarGain.gain.setTargetAtTime(atten * (0.20 + mach * 0.18), now, 0.06);
+      wakeRoarFilter.frequency.setTargetAtTime((260 + atten * 850) * doppler, now, 0.06);
+      wakeTurbOsc.frequency.setTargetAtTime((95 + mach * 60) * doppler, now, 0.06);
+      wakeTurbGain.gain.setTargetAtTime(atten * 0.065, now, 0.06);
+    }
   }
 }
 
