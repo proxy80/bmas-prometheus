@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MACH 2.0 SHINKANSEN — Alpine Loop</title>
 <style>
-  html,body{margin:0;padding:0;overflow:hidden;background:#000;font-family:'Segoe UI',Arial,sans-serif;}
+  html,body{margin:0;padding:0;overflow:hidden;background:#091322;font-family:'Segoe UI',Arial,sans-serif;}
   canvas{display:block;}
   #hud{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10;}
   #tele{
@@ -62,8 +62,8 @@ body.v8-hud-hidden #v8-hud-restore { opacity: 0.8; pointer-events: auto; }
 <body>
 <div id="hud">
   <div id="tele">
-    <span class="mach">M <span id="tMach">0.40</span></span>
-    <span><b>KM/H</b> <span id="tKmh">494</span></span>
+    <span class="mach">M <span id="tMach">2.00</span></span>
+    <span><b>KM/H</b> <span id="tKmh">2470</span></span>
     <span><b>ALT</b> <span id="tAlt">—</span></span>
     <span><b>ZONE</b> <span id="tZone">—</span></span>
     <span><b>WX</b> <span id="tWx">CLEAR</span></span>
@@ -165,7 +165,7 @@ for(let i=0;i<CN;i++){
 }
 const curve = new THREE.CatmullRomCurve3(CP, true, 'catmullrom', 0.5);
 const curveLen = curve.getLength();
-const trackPts = curve.getSpacedPoints(800);
+const trackPts = curve.getSpacedPoints(240);
 const UP = new THREE.Vector3(0,1,0);
 
 const sideEdge = new THREE.Vector3().crossVectors(curve.getTangentAt(0.015).clone().normalize(), UP).normalize();
@@ -188,7 +188,7 @@ const CHASM_PT = curve.getPointAt(0.805);
 }
 
 function terrainH(x,z){
-  const d=Math.sqrt(x*x+z*z);
+  const d=Math.hypot(x,z);
   let ang = Math.atan2(z, x);
   if (ang < 0) ang += Math.PI * 2;
   const sector = ang / (Math.PI * 2);
@@ -325,9 +325,9 @@ const glowTex  = makeGlowTexture();
 const streakTex= makeStreakTexture();
 
 /* ============================== LIGHTS & SKY ============================== */
-const hemi = new THREE.HemisphereLight(0xc8e2ff, 0x3f563d, 0.95); scene.add(hemi);
-const sun  = new THREE.DirectionalLight(0xfffaf0, 1.2); scene.add(sun);
-const moon = new THREE.DirectionalLight(0x8fb4ff, 0.25); scene.add(moon);
+const hemi = new THREE.HemisphereLight(0xbcd8ff, 0x39493a, 0.9); scene.add(hemi);
+const sun  = new THREE.DirectionalLight(0xffffff, 1.15); scene.add(sun);
+const moon = new THREE.DirectionalLight(0x8fb4ff, 0.2); scene.add(moon);
 const flashLight = new THREE.PointLight(0xcfe0ff, 0, 9000); scene.add(flashLight);
 
 const skyUni = {
@@ -363,7 +363,7 @@ scene.add(new THREE.Points(starGeo, starMat));
 
 /* ============================== TERRAIN & BAY WATER ============================== */
 {
-  const seg=240, size=52000;
+  const seg=180, size=52000;
   const geo=new THREE.PlaneGeometry(size,size,seg,seg);
   geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position;
@@ -402,39 +402,13 @@ scene.add(new THREE.Points(starGeo, starMat));
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors,3));
   geo.computeVertexNormals();
-  const tCv=document.createElement('canvas'); tCv.width=tCv.height=256;
-  const tCtx=tCv.getContext('2d'), tImg=tCtx.createImageData(256,256);
-  for(let y=0;y<256;y++)for(let x=0;x<256;x++){
-    const n1=fbm(x*0.06,y*0.06), n2=vn(x*0.28,y*0.28);
-    const v=Math.floor(clamp(165 + (n1-0.5)*95 + (n2-0.5)*55, 105, 255));
-    const idx=(y*256+x)*4;
-    tImg.data[idx]=v; tImg.data[idx+1]=v; tImg.data[idx+2]=v; tImg.data[idx+3]=255;
-  }
-  tCtx.putImageData(tImg,0,0);
-  const terrainTex=new THREE.CanvasTexture(tCv);
-  terrainTex.wrapS=terrainTex.wrapT=THREE.RepeatWrapping;
-  terrainTex.repeat.set(110,110);
-  scene.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({vertexColors:true, map:terrainTex})));
+  scene.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({vertexColors:true})));
 
-  const oceanGeo = new THREE.PlaneGeometry(54000, 54000, 1, 1);
-  oceanGeo.rotateX(-Math.PI / 2);
-  const oceanMat = new THREE.MeshStandardMaterial({
-    name: 'oceanMat',
-    color: 0x0ea5e9, emissive: 0x0369a1, roughness: 0.25, metalness: 0.35,
-    transparent: true, opacity: 0.82
-  });
-  oceanMat.onBeforeCompile = (shader) => {
-    shader.uniforms.uChasmXZ = { value: new THREE.Vector2(CHASM_PT.x, CHASM_PT.z) };
-    shader.vertexShader = 'varying vec3 vWPos;\n' + shader.vertexShader.replace(
-      '#include <worldpos_vertex>',
-      '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;'
-    );
-    shader.fragmentShader = 'uniform vec2 uChasmXZ;\nvarying vec3 vWPos;\n' + shader.fragmentShader.replace(
-      'void main() {',
-      'void main() {\n  if (distance(vWPos.xz, uChasmXZ) < 3500.0) discard;'
-    );
-  };
-  const oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
+  const oceanMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(54000, 54000),
+    new THREE.MeshLambertMaterial({color:0x0ea5e9, transparent:true, opacity:0.8})
+  );
+  oceanMesh.rotation.x = -Math.PI / 2;
   oceanMesh.position.y = -4.5;
   scene.add(oceanMesh);
 }
@@ -475,52 +449,9 @@ water.rotation.x=-Math.PI/2;
 scene.add(water);
 
 /* ============================== VIADUCT DECK / RAILS / PIERS ============================== */
-function makeTrackTexture(){
-  const W=256, H=256, cv=document.createElement('canvas'); cv.width=W; cv.height=H;
-  const ctx=cv.getContext('2d');
-  ctx.fillStyle='#78808c'; ctx.fillRect(0,0,W,H);
-  for(let i=0;i<2400;i++){
-    const v=105+Math.floor(Math.random()*45);
-    ctx.fillStyle=`rgb(${v},${v},${v+4})`;
-    ctx.fillRect(Math.random()*W, Math.random()*H, 2, 2);
-  }
-  ctx.fillStyle='#50545a'; ctx.fillRect(52,0,152,H);
-  for(let i=0;i<3200;i++){
-    const v=60+Math.floor(Math.random()*55);
-    ctx.fillStyle=`rgb(${v},${v-2},${v-4})`;
-    ctx.fillRect(54+Math.random()*148, Math.random()*H, 2, 2);
-  }
-  for(let y=0;y<H;y+=24){
-    ctx.fillStyle='#a8b0bc'; ctx.fillRect(66, y+4, 124, 9);
-    ctx.fillStyle='#32363c'; ctx.fillRect(66, y+13, 124, 3);
-  }
-  ctx.fillStyle='#d8dee8'; ctx.fillRect(14,0,6,H); ctx.fillRect(W-20,0,6,H);
-  const tex=new THREE.CanvasTexture(cv);
-  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
-  tex.repeat.set(1, 950);
-  tex.anisotropy=8;
-  return tex;
-}
-function makeConcreteTexture(){
-  const S=128, cv=document.createElement('canvas'); cv.width=cv.height=S;
-  const ctx=cv.getContext('2d');
-  ctx.fillStyle='#6c7480'; ctx.fillRect(0,0,S,S);
-  for(let i=0;i<1500;i++){
-    const v=88+Math.floor(Math.random()*45);
-    ctx.fillStyle=`rgb(${v},${v+2},${v+5})`;
-    ctx.fillRect(Math.random()*S, Math.random()*S, 3, 2);
-  }
-  ctx.fillStyle='rgba(25,28,34,0.35)';
-  for(let y=0;y<S;y+=32) ctx.fillRect(0,y,S,2);
-  const tex=new THREE.CanvasTexture(cv);
-  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
-  tex.repeat.set(1, 1600);
-  return tex;
-}
 function buildRibbon(off, halfW, yOff, mat){
-  const S=2000;
+  const S=1600;
   const pos=new Float32Array((S+1)*2*3);
-  const uvs=new Float32Array((S+1)*2*2);
   const idx=[];
   const p=new THREE.Vector3(), t=new THREE.Vector3(), side=new THREE.Vector3();
   for(let i=0;i<=S;i++){
@@ -531,20 +462,16 @@ function buildRibbon(off, halfW, yOff, mat){
     let o=i*6;
     pos[o]  =bx+side.x*halfW; pos[o+1]=p.y+yOff; pos[o+2]=bz+side.z*halfW;
     pos[o+3]=bx-side.x*halfW; pos[o+4]=p.y+yOff; pos[o+5]=bz-side.z*halfW;
-    let uo=i*4;
-    uvs[uo]=0; uvs[uo+1]=u; uvs[uo+2]=1; uvs[uo+3]=u;
     if(i<S){ const a=i*2; idx.push(a,a+2,a+1, a+1,a+2,a+3); }
   }
   const g=new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos,3));
-  g.setAttribute('uv', new THREE.BufferAttribute(uvs,2));
   g.setIndex(idx); g.computeVertexNormals();
   return new THREE.Mesh(g,mat);
 }
 function buildWall(off, yBot, yTop, mat){
-  const S=2000;
+  const S=1600;
   const pos=new Float32Array((S+1)*2*3);
-  const uvs=new Float32Array((S+1)*2*2);
   const idx=[];
   const p=new THREE.Vector3(), t=new THREE.Vector3(), side=new THREE.Vector3();
   for(let i=0;i<=S;i++){
@@ -555,20 +482,16 @@ function buildWall(off, yBot, yTop, mat){
     let o=i*6;
     pos[o]  =bx; pos[o+1]=p.y+yTop; pos[o+2]=bz;
     pos[o+3]=bx; pos[o+4]=p.y+yBot; pos[o+5]=bz;
-    let uo=i*4;
-    uvs[uo]=0; uvs[uo+1]=u; uvs[uo+2]=1; uvs[uo+3]=u;
     if(i<S){ const a=i*2; idx.push(a,a+2,a+1, a+1,a+2,a+3); }
   }
   const g=new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos,3));
-  g.setAttribute('uv', new THREE.BufferAttribute(uvs,2));
   g.setIndex(idx); g.computeVertexNormals();
   return new THREE.Mesh(g,mat);
 }
-const deckTex=makeTrackTexture(), concTex=makeConcreteTexture();
-const deckMat=new THREE.MeshStandardMaterial({map:deckTex, roughness:0.88, metalness:0.08, side:THREE.DoubleSide});
-const girderMat=new THREE.MeshStandardMaterial({map:concTex, color:0x88929e, roughness:0.9, metalness:0.05, side:THREE.DoubleSide});
-const railMat=new THREE.MeshStandardMaterial({color:0xb0becb, metalness:0.75, roughness:0.25, emissive:0x1a2838, emissiveIntensity:0.25, side:THREE.DoubleSide});
+const deckMat=new THREE.MeshLambertMaterial({color:0x78808c, side:THREE.DoubleSide});
+const girderMat=new THREE.MeshLambertMaterial({color:0x88929e, side:THREE.DoubleSide});
+const railMat=new THREE.MeshLambertMaterial({color:0xb8c6d4, side:THREE.DoubleSide});
 const guideMat=new THREE.MeshBasicMaterial({color:0x38bdf8, side:THREE.DoubleSide});
 
 scene.add(buildRibbon(0, 7.6, 0.0, deckMat));
@@ -579,15 +502,13 @@ scene.add(buildWall( 7.45, 1.15, 1.38, guideMat));
 scene.add(buildWall(-7.45, 1.15, 1.38, guideMat));
 for(const rx of [-1.35, 1.35]){
   scene.add(buildRibbon(rx, 0.24, 0.28, railMat));
-  scene.add(buildWall(rx-0.22, 0.0, 0.28, railMat));
-  scene.add(buildWall(rx+0.22, 0.0, 0.28, railMat));
 }
 
 {
-  const step=1/240;
+  const step=1/180;
   const list=[];
   const p=new THREE.Vector3();
-  for(let i=0;i<240;i++){
+  for(let i=0;i<180;i++){
     const uP = i*step;
     if ((uP > 0.84 && uP < 0.955) || (uP > 0.77 && uP < 0.84)) continue;
     curve.getPointAt(uP,p);
@@ -604,25 +525,11 @@ for(const rx of [-1.35, 1.35]){
 }
 
 /* ============================== CASTLE + WAVING FLAG ============================== */
-const windowMat = new THREE.MeshStandardMaterial({color:0x2a1e08, emissive:0xffb84d, emissiveIntensity:0.4, roughness:0.6});
+const windowMat = new THREE.MeshBasicMaterial({color:0xffb84d});
 let castleFlag = null;
 {
   const g=new THREE.Group();
-  const stone=(function(){
-    const cv=document.createElement('canvas'); cv.width=cv.height=128;
-    const ctx=cv.getContext('2d');
-    ctx.fillStyle='#968c7e'; ctx.fillRect(0,0,128,128);
-    for(let y=0;y<128;y+=16){
-      const off=(y%32===0)?0:16;
-      for(let x=-16;x<128;x+=32){
-        const v=128+Math.floor(Math.random()*36);
-        ctx.fillStyle=`rgb(${v+6},${v},${v-10})`;
-        ctx.fillRect(x+off+1,y+1,30,14);
-      }
-    }
-    const t=new THREE.CanvasTexture(cv); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(3,3);
-    return new THREE.MeshLambertMaterial({map:t});
-  })();
+  const stone=new THREE.MeshLambertMaterial({color:0x968c7e});
   const roofM=new THREE.MeshLambertMaterial({color:0xa8382c});
   const keep=new THREE.Mesh(new THREE.BoxGeometry(42,58,42),stone); keep.position.y=29; g.add(keep);
   const kr=new THREE.Mesh(new THREE.ConeGeometry(30,22,4),roofM); kr.position.y=68; kr.rotation.y=Math.PI/4; g.add(kr);
@@ -645,25 +552,19 @@ let castleFlag = null;
 
 /* ============================== PINE FOREST ============================== */
 {
-  const N=2200;
+  const N=1800;
   const trunkG=new THREE.CylinderGeometry(0.7,1.1,5,5); trunkG.translate(0,2.5,0);
   const leafG=new THREE.ConeGeometry(3.6,12,6); leafG.translate(0,10,0);
   const trunk=new THREE.InstancedMesh(trunkG,new THREE.MeshLambertMaterial({color:0x5a4230}),N);
   const leaf=new THREE.InstancedMesh(leafG,new THREE.MeshLambertMaterial({color:0x2c5a2c}),N);
   const d=new THREE.Object3D();
   let placed=0, tries=0;
-  while(placed<N && tries<35000){
+  while(placed<N && tries<28000){
     tries++;
     const a=Math.random()*Math.PI*2, r=1500+Math.random()*13500;
     const x=Math.cos(a)*r, z=Math.sin(a)*r;
     const h=terrainH(x,z);
     if(h<-2||h>430) continue;
-    let nearTrack=false;
-    for(let i=0;i<trackPts.length;i+=4){
-      const dx=trackPts[i].x-x, dz=trackPts[i].z-z;
-      if(dx*dx+dz*dz<55*55){ nearTrack=true; break; }
-    }
-    if(nearTrack) continue;
     const s=0.7+Math.random()*1.1;
     d.position.set(x,h,z); d.scale.set(s,s,s); d.rotation.y=Math.random()*6.28; d.updateMatrix();
     trunk.setMatrixAt(placed,d.matrix); leaf.setMatrixAt(placed,d.matrix);
@@ -678,30 +579,13 @@ let castleFlag = null;
 const CITY_BUILDINGS = [];
 const karstMistGroup = new THREE.Group();
 {
-  const wc=document.createElement('canvas'); wc.width=128; wc.height=256;
-  const wctx=wc.getContext('2d');
-  wctx.fillStyle='#162233'; wctx.fillRect(0,0,128,256);
-  for(let y=8;y<248;y+=12){
-    for(let x=6;x<122;x+=10){
-      const r=Math.random();
-      wctx.fillStyle = r>0.48 ? (r>0.78 ? '#67e8f9' : '#fde68a') : '#24364d';
-      wctx.fillRect(x,y,6,8);
-    }
-  }
-  const winTex=new THREE.CanvasTexture(wc);
-  winTex.wrapS=winTex.wrapT=THREE.RepeatWrapping;
-  const bMat=new THREE.MeshStandardMaterial({
-    name:'cityBuildingMat',
-    map:winTex, emissiveMap:winTex,
-    emissive:new THREE.Color(0xfff1c2), emissiveIntensity:2.35,
-    roughness:0.25, metalness:0.35
-  });
-  const CN_B=360;
+  const bMat=new THREE.MeshLambertMaterial({color:0x334155});
+  const CN_B=280;
   const bGeo=new THREE.BoxGeometry(1,1,1); bGeo.translate(0,0.5,0);
   const bMesh=new THREE.InstancedMesh(bGeo, bMat, CN_B);
   const bd=new THREE.Object3D();
   let bPlaced=0, bTries=0;
-  while(bPlaced<CN_B && bTries<9000){
+  while(bPlaced<CN_B && bTries<7000){
     bTries++;
     const isEast = (bPlaced % 2 === 0);
     const u = isEast ? (0.36 + Math.random()*0.08) : (0.56 + Math.random()*0.08);
@@ -709,18 +593,12 @@ const karstMistGroup = new THREE.Group();
     const tt=curve.getTangentAt(u);
     const side=new THREE.Vector3().crossVectors(tt,UP).normalize();
     const sgn=(Math.random()<0.5?-1:1);
-    const dist=120+Math.random()*950;
+    const dist=130+Math.random()*900;
     const x=tp.x+side.x*sgn*dist, z=tp.z+side.z*sgn*dist;
     const h=terrainH(x,z);
     if(h<6 || h>320) continue;
-    let clip=false;
-    for(let i=0;i<trackPts.length;i+=3){
-      const dx=trackPts[i].x-x, dz=trackPts[i].z-z;
-      if(dx*dx+dz*dz<85*85){ clip=true; break; }
-    }
-    if(clip) continue;
     const w=48+Math.random()*85, d=48+Math.random()*85;
-    const bh=160+Math.pow(Math.random(),1.25)*680;
+    const bh=160+Math.pow(Math.random(),1.25)*650;
     bd.position.set(x, h-6, z);
     bd.scale.set(w, bh, d);
     bd.rotation.set(0, Math.atan2(tt.x, tt.z), 0);
@@ -733,7 +611,7 @@ const karstMistGroup = new THREE.Group();
   bMesh.instanceMatrix.needsUpdate=true;
   scene.add(bMesh);
 
-  const beaconCount = Math.min(CITY_BUILDINGS.length, 90);
+  const beaconCount = Math.min(CITY_BUILDINGS.length, 70);
   const beaconInst = new THREE.InstancedMesh(new THREE.BoxGeometry(10,10,10), new THREE.MeshBasicMaterial({color:0x38bdf8}), beaconCount);
   for(let i=0;i<beaconCount;i++){
     const b = CITY_BUILDINGS[i * Math.max(1, Math.floor(CITY_BUILDINGS.length / beaconCount))];
@@ -744,7 +622,7 @@ const karstMistGroup = new THREE.Group();
   scene.add(beaconInst);
 
   // Bridge towers & downward stay cables
-  const pMat = new THREE.MeshStandardMaterial({color:0xcbd5e1, metalness:0.65, roughness:0.28});
+  const pMat = new THREE.MeshLambertMaterial({color:0xcbd5e1});
   const cMat = new THREE.MeshBasicMaterial({color:0x38bdf8});
   [0.462, 0.488, 0.512, 0.538, 0.785, 0.805, 0.825].forEach((bu) => {
     const bp = curve.getPointAt(bu), bt = curve.getTangentAt(bu).clone().normalize();
@@ -807,12 +685,11 @@ const karstMistGroup = new THREE.Group();
     scene.add(sheet);
   }
 
-  // Zhangjiajie karst pillars & mist after leaving the city before the chasm (u = 0.64..0.76)[cite: 3]
+  // Zhangjiajie karst pillars & mist after leaving the city before the chasm (u = 0.64..0.76)
   const pillarCount = 64;
   const pGeo = new THREE.CylinderGeometry(34, 72, 1, 9, 4, false);
   pGeo.translate(0, 0.5, 0);
-  const pMat = new THREE.MeshLambertMaterial({color: 0x7c8a78});
-  const pInst = new THREE.InstancedMesh(pGeo, pMat, pillarCount);
+  const pInst = new THREE.InstancedMesh(pGeo, new THREE.MeshLambertMaterial({color: 0x7c8a78}), pillarCount);
   const kd = new THREE.Object3D();
   let placed = 0;
   for (let i = 0; i < pillarCount * 3 && placed < pillarCount; i++) {
@@ -990,7 +867,7 @@ function cloudShockwave(center, radius, strength){
   }
 }
 
-/* ============================== PLUSH TINT TOGGLE [V] (SAFE, NO WHITEOUT) ============================== */
+/* ============================== PLUSH TINT TOGGLE [V] ============================== */
 let animeOn = true;
 function setAnimeLook(on){
   animeOn = on;
@@ -1005,7 +882,7 @@ const bodyMat=new THREE.MeshLambertMaterial({color:0xd8dee6});
 const stripeMat=new THREE.MeshLambertMaterial({color:0x1d4ed8});
 const darkMat=new THREE.MeshLambertMaterial({color:0x272a30});
 const cabGlass=new THREE.MeshLambertMaterial({color:0x0f172a});
-const winMat=new THREE.MeshStandardMaterial({color:0x1e293b,emissive:0x7dd3fc,emissiveIntensity:0.5,roughness:0.35});
+const winMat=new THREE.MeshBasicMaterial({color:0x7dd3fc});
 
 let trainHeadLight=null, trainSpotLight=null; const headBeamSprites=[];
 function buildCar(head,tail){
@@ -1093,7 +970,6 @@ function updateTrain(dt){
   for(let b=0;b<headBeamSprites.length;b++){
     headBeamSprites[b].material.opacity = beamOn * (0.34 - b*0.055);
   }
-  winMat.emissiveIntensity = 0.4 + nightFactor*1.8;
 }
 
 /* ============================== RAIL SPARKS + VAPOR + SHOCK RINGS ============================== */
@@ -1353,7 +1229,6 @@ function updateSky(dt){
   waterUni.uSunCol.value.copy(sun.color).multiplyScalar(0.3+dl*0.9);
   waterUni.uSky.value.copy(bot);
   waterUni.uTime.value=time;
-  windowMat.emissiveIntensity=0.3+nightFactor*1.7;
 
   const gust=(weather==='storm')?(30+Math.sin(time*0.7)*22):(weather==='fog'?3:7);
   windX=lerp(windX,gust,dt*0.5);
@@ -1622,11 +1497,6 @@ animate();
   function applyClass(c) {
     cls = c;
     document.getElementById('v8-gpu-class').textContent = 'Running at ' + c + '-Series Class';
-    if (typeof renderer !== 'undefined' && renderer.setPixelRatio) {
-      const pr = c === '5000' ? Math.min(window.devicePixelRatio || 1, 2.0)
-               : (c === '4000' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1.0);
-      renderer.setPixelRatio(pr);
-    }
   }
   applyClass(cls);
   document.getElementById('v8-gpu-pill').addEventListener('click', () => {
