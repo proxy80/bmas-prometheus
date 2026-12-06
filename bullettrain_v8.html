@@ -1579,7 +1579,8 @@ function getZone(u){
   if(u >= 0.76 && u <= 0.855) return 'Deep Chasm & Waterfalls';
   if(u > 0.855 && u <= 0.955) return 'Mount Everest Climb & Crest';
   if(u > 0.955 || u < 0.04) return 'Everest Descent to Castle';
-  if(u >= 0.36 && u <= 0.64) return 'Coastal Bay & Twin Cities';
+  if(u >= 0.64 && u < 0.76) return 'Zhangjiajie Karst Pillars';
+  if(u >= 0.36 && u < 0.64) return 'Coastal Bay & Twin Cities';
   return 'Castle Overlook & Highlands';
 }
 function getHeadingLabel(tan){
@@ -1647,6 +1648,115 @@ window.addEventListener('resize',()=>{
   renderer.setSize(window.innerWidth,window.innerHeight);
 });
 
+/* ============================== ZHANGJIAJIE KARST CORRIDOR (u = 0.64..0.76) ============================== */
+const karstMistGroup = new THREE.Group();
+{
+  const pillarCount = 72;
+  const pGeo = new THREE.CylinderGeometry(36, 78, 1, 9, 6, false);
+  pGeo.translate(0, 0.5, 0);
+
+  // Subtle vertical rock grain & green moss base on pillars
+  const pCv = document.createElement('canvas'); pCv.width = 128; pCv.height = 256;
+  const pCtx = pCv.getContext('2d');
+  pCtx.fillStyle = '#7d857c'; pCtx.fillRect(0, 0, 128, 256);
+  for (let x = 0; x < 128; x += 4) {
+    const v = 105 + Math.floor(h2(x, 1.7) * 55);
+    pCtx.fillStyle = `rgb(${v},${v + 4},${v - 2})`;
+    pCtx.fillRect(x, 0, 3, 256);
+  }
+  const grad = pCtx.createLinearGradient(0, 256, 0, 120);
+  grad.addColorStop(0, 'rgba(42, 96, 48, 0.72)');
+  grad.addColorStop(1, 'rgba(42, 96, 48, 0.0)');
+  pCtx.fillStyle = grad; pCtx.fillRect(0, 120, 128, 136);
+  const pTex = new THREE.CanvasTexture(pCv);
+  pTex.wrapS = pTex.wrapT = THREE.RepeatWrapping;
+
+  const pMat = new THREE.MeshStandardMaterial({
+    name: 'zhangjiajiePillarMat',
+    map: pTex,
+    roughness: 0.85,
+    metalness: 0.05
+  });
+
+  const pInst = new THREE.InstancedMesh(pGeo, pMat, pillarCount);
+  const dummy = new THREE.Object3D();
+  let placed = 0;
+
+  for (let i = 0; i < pillarCount * 3 && placed < pillarCount; i++) {
+    const uP = 0.645 + ((i * 0.11) % 0.11);
+    const pt = curve.getPointAt(uP);
+    const tan = curve.getTangentAt(uP).clone().normalize();
+    const side = new THREE.Vector3().crossVectors(tan, UP).normalize();
+
+    const sideSign = (i % 2 === 0) ? 1 : -1;
+    const latDist = 260 + ((i * 197) % 1350);
+    const alongJitter = ((i * 131) % 420) - 210;
+
+    const px = pt.x + side.x * sideSign * latDist + tan.x * alongJitter;
+    const pz = pt.z + side.z * sideSign * latDist + tan.z * alongJitter;
+    const gY = terrainH(px, pz);
+
+    const spireH = 680 + ((i * 293) % 1150);
+    const radScale = 0.72 + ((i * 73) % 65) / 100;
+
+    dummy.position.set(px, gY - 35, pz);
+    dummy.scale.set(radScale, spireH, radScale);
+    dummy.rotation.set(
+      (h2(i, 3.1) - 0.5) * 0.04,
+      h2(i, 7.7) * Math.PI * 2,
+      (h2(i, 5.3) - 0.5) * 0.04
+    );
+    dummy.updateMatrix();
+    pInst.setMatrixAt(placed, dummy.matrix);
+
+    // Low mist cloud drifting around pillar mid/lower levels
+    if (placed % 2 === 0) {
+      const mist = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: smokeTex,
+        color: 0xeef6ff,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false
+      }));
+      mist.position.set(px, gY + spireH * (0.22 + (placed % 3) * 0.14), pz);
+      const mSize = 360 + (placed % 4) * 140;
+      mist.scale.set(mSize * 1.4, mSize * 0.65, 1);
+      mist.userData = { baseX: mist.position.x, baseZ: mist.position.z, phase: placed * 0.8 };
+      karstMistGroup.add(mist);
+    }
+
+    placed++;
+  }
+  pInst.count = placed;
+  pInst.instanceMatrix.needsUpdate = true;
+  scene.add(pInst);
+  scene.add(karstMistGroup);
+
+  // High overhead cable lines spanning the Zhangjiajie corridor (u = 0.64..0.76)
+  const cableMat = new THREE.LineBasicMaterial({
+    color: 0xdbeafe,
+    transparent: true,
+    opacity: 0.65
+  });
+  [-18, 0, 18].forEach((latOff, cIdx) => {
+    const pts = [];
+    for (let s = 0; s <= 32; s++) {
+      const uS = 0.64 + (s / 32) * 0.12;
+      const pS = curve.getPointAt(uS);
+      const tS = curve.getTangentAt(uS).clone().normalize();
+      const sV = new THREE.Vector3().crossVectors(tS, UP).normalize();
+      const sag = Math.sin((s / 32) * Math.PI) * 18;
+      pts.push(new THREE.Vector3(
+        pS.x + sV.x * latOff,
+        pS.y + 68 + (cIdx === 1 ? 18 : 0) - sag,
+        pS.z + sV.z * latOff
+      ));
+    }
+    const cGeo = new THREE.BufferGeometry().setFromPoints(pts);
+    scene.add(new THREE.Line(cGeo, cableMat));
+  });
+}
+
 /* ============================== MAIN LOOP ============================== */
 setTimeout(() => setAnimeLook(true), 120);
 curve.getPointAt(0,trainPos);
@@ -1655,6 +1765,16 @@ function animate(){
   const dt=clamp(clock.getDelta(),0.0001,0.05);
   time+=dt;
   if (castleFlag) castleFlag.rotation.y = Math.sin(time * 4.5) * 0.22;
+  if (typeof karstMistGroup !== 'undefined') {
+    for (let i = 0; i < karstMistGroup.children.length; i++) {
+      const sp = karstMistGroup.children[i];
+      const ud = sp.userData;
+      if (ud) {
+        sp.position.x = ud.baseX + Math.sin(time * 0.25 + ud.phase) * 45;
+        sp.position.z = ud.baseZ + Math.cos(time * 0.22 + ud.phase) * 45;
+      }
+    }
+  }
   if (typeof streakTex !== 'undefined') streakTex.offset.y = (streakTex.offset.y - dt * 0.85) % 1;
   updateTrain(dt);
   updateSparks(dt);
