@@ -1168,16 +1168,15 @@ function emitVapor(n, burst){
   for(let i=0;i<VAP_N && cnt<n;i++){
     const v=vapor[i]; if(v.active) continue;
     v.active=true; cnt++;
-    const along = 8 - Math.random()*28;
+    const along = -6 - Math.random()*26;
     const ang = Math.random()*6.283;
-    const rad = 3.2 + Math.random()*2.5;
+    const rad = 3.5 + Math.random()*2.5;
     const rx = Math.cos(ang), ry = Math.sin(ang);
-    v.p.copy(trainPos).addScaledVector(fwd, along).addScaledVector(sideV, rx*rad).addScaledVector(upV, ry*rad + 1.8);
-    const blastOut = (burst ? 26 : 14) * (0.7 + Math.random()*0.5);
-    v.v.set((sideV.x*rx + upV.x*ry)*blastOut - fwd.x*mach*36, (sideV.y*rx + upV.y*ry)*blastOut - fwd.y*mach*36 + 3, (sideV.z*rx + upV.z*ry)*blastOut - fwd.z*mach*36);
-    v.max=v.life = (burst?0.5:0.28) + Math.random()*0.18;
-    v.size = (burst?9:5.5) + Math.random()*4.5;
-    v.peakA = burst ? 0.32 : 0.16;
+    v.p.copy(trainPos).addScaledVector(fwd, along).addScaledVector(sideV, rx*rad).addScaledVector(upV, ry*rad + 1.5);
+    v.v.set((sideV.x*rx + upV.x*ry)*10 - fwd.x*mach*25, 2, (sideV.z*rx + upV.z*ry)*10 - fwd.z*mach*25);
+    v.max=v.life = 0.25 + Math.random()*0.15;
+    v.size = 4.5 + Math.random()*3.5;
+    v.peakA = burst ? 0.22 : 0.12;
     v.s.visible=true;
   }
 }
@@ -1413,77 +1412,28 @@ function updateCamera(dt){
 
   if(camMode===0){
     const sideV = new THREE.Vector3().crossVectors(trainTan, UP).normalize();
-    const isChasm = (uHead >= 0.75 && uHead <= 0.855);
-    const isEverestClimb = (uHead > 0.855 && uHead <= 0.942);
-    const isEverestDescent = (uHead > 0.942 || uHead < 0.04);
+    const isClimbOrChasm = (uHead >= 0.76 && uHead <= 0.945);
+    const backDist = isClimbOrChasm ? 165 : 125;
+    const sideOff  = isClimbOrChasm ? 72  : 34;
+    const upOff    = isClimbOrChasm ? 82  : 46;
+    const lookDrop = isClimbOrChasm ? -36 : -18;
 
-    if (isChasm) {
-      // Back out wide & high over the chasm, looking down into the abyss & rim waterfalls
-      camDesired.set(
-        trainPos.x - trainTan.x * 260 + sideV.x * 160,
-        trainPos.y + 260,
-        trainPos.z - trainTan.z * 260 + sideV.z * 160
-      );
-      lookTarget.set(
-        trainPos.x * 0.55 + CHASM_PT.x * 0.45,
-        trainPos.y - 240,
-        trainPos.z * 0.55 + CHASM_PT.z * 0.45
-      );
-    } else if (isEverestClimb) {
-      // Back away up/out from the mountain climb so the train & steep slope below stay in full view
-      camDesired.set(
-        trainPos.x - trainTan.x * 220 + sideV.x * 95,
-        trainPos.y + 115,
-        trainPos.z - trainTan.z * 220 + sideV.z * 95
-      );
-      lookTarget.set(
-        trainPos.x + trainTan.x * 75,
-        trainPos.y - 55,
-        trainPos.z + trainTan.z * 75
-      );
-    } else if (isEverestDescent) {
-      // Sweeping downhill chase view looking down the mountain grade toward the valley & castle
-      camDesired.set(
-        trainPos.x - trainTan.x * 195 + sideV.x * 75,
-        trainPos.y + 95,
-        trainPos.z - trainTan.z * 195 + sideV.z * 75
-      );
-      lookTarget.set(
-        trainPos.x + trainTan.x * 90,
-        trainPos.y - 65,
-        trainPos.z + trainTan.z * 90
-      );
-    } else if ((uHead >= 0.25 && uHead <= 0.44) || (uHead >= 0.56 && uHead <= 0.74)) {
-      // City sector: pulled back slightly above the 3rd car back with clean building clearance
-      camDesired.set(
-        trainPos.x - trainTan.x * 105 + sideV.x * 14,
-        trainPos.y + 24,
-        trainPos.z - trainTan.z * 105 + sideV.z * 14
-      );
-      lookTarget.set(
-        trainPos.x + trainTan.x * 85,
-        trainPos.y - 4,
-        trainPos.z + trainTan.z * 85
-      );
-    } else {
-      // Default scenic chase: backed out and angled downward over the terrain below
-      camDesired.set(
-        trainPos.x - trainTan.x * 155 + sideV.x * 42,
-        trainPos.y + 62,
-        trainPos.z - trainTan.z * 155 + sideV.z * 42
-      );
-      lookTarget.set(
-        trainPos.x + trainTan.x * 95,
-        trainPos.y - 28,
-        trainPos.z + trainTan.z * 95
-      );
-    }
+    camDesired.set(
+      trainPos.x - trainTan.x * backDist + sideV.x * sideOff,
+      trainPos.y + upOff,
+      trainPos.z - trainTan.z * backDist + sideV.z * sideOff
+    );
+    lookTarget.set(
+      trainPos.x + trainTan.x * 45,
+      trainPos.y + lookDrop,
+      trainPos.z + trainTan.z * 45
+    );
 
     if (!smoothCamPos) smoothCamPos = camDesired.clone();
     if (!smoothCamLook) smoothCamLook = lookTarget.clone();
 
     const kXZ = 1 - Math.exp(-4.5 * dt);
-    const kY  = 1 - Math.exp(-1.7 * dt);
+    const kY  = 1 - Math.exp(-1.75 * dt);
     const kL  = 1 - Math.exp(-5.0 * dt);
 
     smoothCamPos.x += (camDesired.x - smoothCamPos.x) * kXZ;
