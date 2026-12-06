@@ -69,7 +69,7 @@ body.v8-hud-hidden #v8-hud-restore { opacity: 0.8; pointer-events: auto; }
     <span><b>WX</b> <span id="tWx">CLEAR</span></span>
     <span><b>LAST ACOUSTIC DELAY</b> <span id="tDel">—</span></span>
   </div>
-  <div id="hint">Keys: [1-4] cameras &nbsp; [B] boom &nbsp; [M] audio &nbsp; [N] day/night &nbsp; [W] weather &nbsp; [V] plush tint</div>
+  <div id="hint">Keys: [1-4] cameras &nbsp; [B] boom &nbsp; [M] audio &nbsp; [N] day/night &nbsp; [W] weather &nbsp; [V] plush tint &nbsp; [H] hide HUD</div>
   <div id="bar">
     <button data-cam="0" class="on">1 FPV Chase Drone</button>
     <button data-cam="1">2 Castle Overlook</button>
@@ -79,7 +79,7 @@ body.v8-hud-hidden #v8-hud-restore { opacity: 0.8; pointer-events: auto; }
     <button id="btnWeather">Weather: Clear</button>
     <button id="btnBoom">Trigger Sonic Boom [B]</button>
     <button id="btnAudio">Enable Audio [M]</button>
-    <button id="btnAnime" class="on">Plush Tint [V]</button>
+    <button id="btnAnime" class="on">Plush Tint: ON [V]</button>
   </div>
 </div>
 
@@ -98,6 +98,19 @@ body.v8-hud-hidden #v8-hud-restore { opacity: 0.8; pointer-events: auto; }
   <div><span id="v8-fps">--</span> FPS • <span id="v8-ms">--</span> ms • [H] Hide HUD</div>
 </div>
 <button id="v8-hud-restore" onclick="document.body.classList.toggle('v8-hud-hidden')">Show HUD [H]</button>
+
+<!-- FIX: surface any runtime JS error instead of a silent black screen -->
+<script>
+window.addEventListener('error', function(e){
+  var d = document.getElementById('v8-err') || document.createElement('div');
+  d.id = 'v8-err';
+  d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#7f1d1d;' +
+    'color:#fff;font:12px/1.5 monospace;padding:8px 12px;white-space:pre-wrap;pointer-events:none;';
+  d.textContent = 'SCRIPT ERROR: ' + (e.message || 'unknown') +
+    (e.lineno ? ('\n' + (e.filename || 'bullettrain_v8.html') + ':' + e.lineno + ':' + e.colno) : '');
+  document.body.appendChild(d);
+});
+</script>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -172,6 +185,12 @@ const sideEdge = new THREE.Vector3().crossVectors(curve.getTangentAt(0.015).clon
 const CASTLE = curve.getPointAt(0.015).clone().addScaledVector(sideEdge, 760);
 const LAKE = new THREE.Vector3(150,-2,650);
 const CHASM_PT = curve.getPointAt(0.805);
+
+/* FIX: `inDir` was referenced by castleCamPos but never declared -> ReferenceError killed the whole scene.
+   It is the flat unit vector from the castle toward the track (used by the Castle Overlook camera). */
+const inDir = new THREE.Vector3().subVectors(curve.getPointAt(0.015), CASTLE);
+inDir.y = 0;
+inDir.normalize();
 
 {
   const pathEl = document.getElementById('mLoopPath');
@@ -516,12 +535,14 @@ for(const rx of [-1.35, 1.35]){
     const h=p.y-1.4-ty;
     if(h>12) list.push([p.x,p.y-1.4,p.z,h]);
   }
-  const pg=new THREE.BoxGeometry(6.5,1,6.5); pg.translate(0,-0.5,0);
-  const piers=new THREE.InstancedMesh(pg,new THREE.MeshLambertMaterial({color:0x7d7e83}),list.length);
-  const d=new THREE.Object3D();
-  list.forEach((v,i)=>{ d.position.set(v[0],v[1],v[2]); d.scale.set(1,v[3],1); d.rotation.set(0,0,0); d.updateMatrix(); piers.setMatrixAt(i,d.matrix); });
-  piers.instanceMatrix.needsUpdate=true;
-  scene.add(piers);
+  if (list.length) {
+    const pg=new THREE.BoxGeometry(6.5,1,6.5); pg.translate(0,-0.5,0);
+    const piers=new THREE.InstancedMesh(pg,new THREE.MeshLambertMaterial({color:0x7d7e83}),list.length);
+    const d=new THREE.Object3D();
+    list.forEach((v,i)=>{ d.position.set(v[0],v[1],v[2]); d.scale.set(1,v[3],1); d.rotation.set(0,0,0); d.updateMatrix(); piers.setMatrixAt(i,d.matrix); });
+    piers.instanceMatrix.needsUpdate=true;
+    scene.add(piers);
+  }
 }
 
 /* ============================== CASTLE + WAVING FLAG ============================== */
@@ -611,15 +632,18 @@ const karstMistGroup = new THREE.Group();
   bMesh.instanceMatrix.needsUpdate=true;
   scene.add(bMesh);
 
-  const beaconCount = Math.min(CITY_BUILDINGS.length, 70);
-  const beaconInst = new THREE.InstancedMesh(new THREE.BoxGeometry(10,10,10), new THREE.MeshBasicMaterial({color:0x38bdf8}), beaconCount);
-  for(let i=0;i<beaconCount;i++){
-    const b = CITY_BUILDINGS[i * Math.max(1, Math.floor(CITY_BUILDINGS.length / beaconCount))];
-    bd.position.set(b.x, b.h+4, b.z); bd.scale.set(1.2,1.4,1.2); bd.rotation.set(0,0,0); bd.updateMatrix();
-    beaconInst.setMatrixAt(i, bd.matrix);
+  /* FIX: guard against zero placed buildings (undefined access crashed init) */
+  if (CITY_BUILDINGS.length > 0) {
+    const beaconCount = Math.min(CITY_BUILDINGS.length, 70);
+    const beaconInst = new THREE.InstancedMesh(new THREE.BoxGeometry(10,10,10), new THREE.MeshBasicMaterial({color:0x38bdf8}), beaconCount);
+    for(let i=0;i<beaconCount;i++){
+      const b = CITY_BUILDINGS[Math.min(CITY_BUILDINGS.length-1, i * Math.max(1, Math.floor(CITY_BUILDINGS.length / beaconCount)))];
+      bd.position.set(b.x, b.h+4, b.z); bd.scale.set(1.2,1.4,1.2); bd.rotation.set(0,0,0); bd.updateMatrix();
+      beaconInst.setMatrixAt(i, bd.matrix);
+    }
+    beaconInst.instanceMatrix.needsUpdate=true;
+    scene.add(beaconInst);
   }
-  beaconInst.instanceMatrix.needsUpdate=true;
-  scene.add(beaconInst);
 
   // Bridge towers & downward stay cables
   const pMat = new THREE.MeshLambertMaterial({color:0xcbd5e1});
@@ -1082,8 +1106,8 @@ function ensureAudio(){
   }
   if(actx.state==='suspended') actx.resume();
   audioOn=true;
-  document.getElementById('btnAudio').textContent='Audio Enabled [M]';
-  document.getElementById('btnAudio').classList.add('on');
+  const btn=document.getElementById('btnAudio');
+  if(btn){ btn.textContent='Audio Enabled [M]'; btn.classList.add('on'); }
 }
 function distMeters(pos){ return camera.position.distanceTo(pos)*2.0; }
 function playBoom(pos){
@@ -1131,7 +1155,8 @@ let weather='clear', fogBoost=0, boltTimer=3;
 const WEATHERS=['clear','fog','storm'];
 function setWeather(w){
   weather=w;
-  document.getElementById('btnWeather').textContent='Weather: '+(w==='clear'?'Clear':w==='fog'?'Valley Fog':'Storm');
+  const btn=document.getElementById('btnWeather');
+  if(btn) btn.textContent='Weather: '+(w==='clear'?'Clear':w==='fog'?'Valley Fog':'Storm');
 }
 const RAIN_N=1600;
 const rainPos=new Float32Array(RAIN_N*3);
@@ -1449,6 +1474,7 @@ window.addEventListener('resize',()=>{
 
 /* ============================== MAIN LOOP ============================== */
 setAnimeLook(true);
+setWeather('clear');
 curve.getPointAt(0,trainPos);
 function animate(){
   requestAnimationFrame(animate);
