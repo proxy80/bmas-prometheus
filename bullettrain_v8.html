@@ -85,7 +85,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0x9db8d6, 200, 9000);
+scene.fog = new THREE.Fog(0x9db8d6, 300, 17500);
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.5, 45000);
 camera.position.set(0,800,2000);
@@ -110,16 +110,16 @@ function fbm(x,y){
 }
 
 /* ============================== TRACK CURVE (20-mile loop) ============================== */
-const CP=[]; const CN=30;
+const CP=[]; const CN=48;
 for(let i=0;i<CN;i++){
   const a=i/CN*Math.PI*2;
-  const r=2350+Math.sin(a*3)*220+Math.cos(a*2+1.3)*160;
+  const r=4700+Math.sin(a*3)*440+Math.cos(a*2+1.3)*320;
   const e=smoothstep(-0.25,0.9,Math.cos(a));
   CP.push(new THREE.Vector3(Math.cos(a)*r, 150+450*e, Math.sin(a)*r));
 }
 const curve = new THREE.CatmullRomCurve3(CP, true, 'catmullrom', 0.5);
 const curveLen = curve.getLength(); // ~16,000 units  (1u = 2m => ~32km loop)
-const trackPts = curve.getSpacedPoints(220);
+const trackPts = curve.getSpacedPoints(440);
 const UP = new THREE.Vector3(0,1,0);
 
 const c0 = curve.getPointAt(0);
@@ -131,11 +131,11 @@ function terrainH(x,z){
   const d=Math.sqrt(x*x+z*z);
   let h = fbm(x*0.0008,z*0.0008)*95-15;
   // Outer ring of towering jagged alpine peaks
-  const m = smoothstep(2150,4200,d);
+  const m = smoothstep(4300,8200,d);
   const ridge = Math.pow(fbm(x*0.00085+7,z*0.00085+3), 1.25);
   h += m*(ridge*1850 + 260);
   // Inner alpine spires flanking the mountain pass (keeps center lake open)
-  const passZone = smoothstep(1450,2100,d) * (1 - smoothstep(2650,3300,d));
+  const passZone = smoothstep(3200,4300,d) * (1 - smoothstep(5200,6400,d));
   const peakNoise = Math.max(0, fbm(x*0.0014-4,z*0.0014+9) - 0.38);
   h += passZone * peakNoise * 1650;
   const pd = Math.sqrt((x-CASTLE.x)*(x-CASTLE.x)+(z-CASTLE.z)*(z-CASTLE.z));
@@ -249,7 +249,7 @@ scene.add(new THREE.Points(starGeo, starMat));
 
 /* ============================== TERRAIN ============================== */
 {
-  const seg=170, size=16000;
+  const seg=220, size=28000;
   const geo=new THREE.PlaneGeometry(size,size,seg,seg);
   geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position;
@@ -368,11 +368,11 @@ function makeConcreteTexture(){
   for(let y=0;y<S;y+=32) ctx.fillRect(0,y,S,2);
   const tex=new THREE.CanvasTexture(cv);
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
-  tex.repeat.set(1, 320);
+  tex.repeat.set(1, 640);
   return tex;
 }
 function buildRibbon(off, halfW, yOff, mat){
-  const S=800;
+  const S=1600;
   const pos=new Float32Array((S+1)*2*3);
   const uvs=new Float32Array((S+1)*2*2);
   const idx=[];
@@ -396,7 +396,7 @@ function buildRibbon(off, halfW, yOff, mat){
   return new THREE.Mesh(g,mat);
 }
 function buildWall(off, yBot, yTop, mat){
-  const S=800;
+  const S=1600;
   const pos=new Float32Array((S+1)*2*3);
   const uvs=new Float32Array((S+1)*2*2);
   const idx=[];
@@ -439,7 +439,7 @@ for(const rx of [-1.35, 1.35]){
   scene.add(buildWall(rx+0.22, 0.0, 0.28, railMat));
 }
 {
-  const step=1/88;
+  const step=1/176;
   const list=[];
   const p=new THREE.Vector3();
   for(let i=0;i<88;i++){
@@ -515,16 +515,16 @@ const windowMat = new THREE.MeshStandardMaterial({color:0x2a1e08, emissive:0xffb
 
 /* ============================== PINE FOREST (instanced) ============================== */
 {
-  const N=1500;
+  const N=2800;
   const trunkG=new THREE.CylinderGeometry(0.7,1.1,5,5); trunkG.translate(0,2.5,0);
   const leafG=new THREE.ConeGeometry(3.6,12,6); leafG.translate(0,10,0);
   const trunk=new THREE.InstancedMesh(trunkG,new THREE.MeshLambertMaterial({color:0x5a4230}),N);
   const leaf=new THREE.InstancedMesh(leafG,new THREE.MeshLambertMaterial({color:0x2c5a2c}),N);
   const d=new THREE.Object3D();
   let placed=0, tries=0;
-  while(placed<N && tries<20000){
+  while(placed<N && tries<45000){
     tries++;
-    const a=Math.random()*Math.PI*2, r=800+Math.random()*2900;
+    const a=Math.random()*Math.PI*2, r=1000+Math.random()*5800;
     const x=Math.cos(a)*r, z=Math.sin(a)*r;
     const h=terrainH(x,z);
     if(h<-2||h>430) continue;
@@ -546,6 +546,60 @@ const windowMat = new THREE.MeshStandardMaterial({color:0x2a1e08, emissive:0xffb
   trunk.count=leaf.count=placed;
   trunk.instanceMatrix.needsUpdate=true; leaf.instanceMatrix.needsUpdate=true;
   scene.add(trunk); scene.add(leaf);
+}
+
+/* ============================== METROPOLIS SKYLINE (Valley Leg) ============================== */
+{
+  const wc=document.createElement('canvas'); wc.width=128; wc.height=256;
+  const wctx=wc.getContext('2d');
+  wctx.fillStyle='#1b2738'; wctx.fillRect(0,0,128,256);
+  for(let y=8;y<248;y+=12){
+    for(let x=6;x<122;x+=10){
+      const r=Math.random();
+      wctx.fillStyle = r>0.55 ? (r>0.84 ? '#8be9fd' : '#ffe8a3') : '#2a3c54';
+      wctx.fillRect(x,y,6,8);
+    }
+  }
+  const winTex=new THREE.CanvasTexture(wc);
+  winTex.wrapS=winTex.wrapT=THREE.RepeatWrapping;
+  const bMat=new THREE.MeshStandardMaterial({
+    map:winTex, roughness:0.32, metalness:0.45,
+    emissive:new THREE.Color(0x1b2e4a), emissiveMap:winTex, emissiveIntensity:0.55
+  });
+  const CN_B=160;
+  const bGeo=new THREE.BoxGeometry(1,1,1); bGeo.translate(0,0.5,0);
+  const bMesh=new THREE.InstancedMesh(bGeo, bMat, CN_B);
+  const bd=new THREE.Object3D();
+  let bPlaced=0, bTries=0;
+  while(bPlaced<CN_B && bTries<4000){
+    bTries++;
+    const u=0.38+Math.random()*0.24; // Valley straightaway opposite the castle
+    const tp=curve.getPointAt(u);
+    const tt=curve.getTangentAt(u);
+    const side=new THREE.Vector3().crossVectors(tt,UP).normalize();
+    const sgn=(Math.random()<0.5?-1:1);
+    const dist=70+Math.random()*520;
+    const x=tp.x+side.x*sgn*dist, z=tp.z+side.z*sgn*dist;
+    const h=terrainH(x,z);
+    if(h<0||h>260) continue;
+    let clip=false;
+    for(let i=0;i<trackPts.length;i+=2){
+      const dx=trackPts[i].x-x, dz=trackPts[i].z-z;
+      if(dx*dx+dz*dz<62*62){ clip=true; break; }
+    }
+    if(clip) continue;
+    const w=26+Math.random()*42, d=26+Math.random()*42;
+    const bh=85+Math.pow(Math.random(),1.4)*320;
+    bd.position.set(x, h-4, z);
+    bd.scale.set(w, bh, d);
+    bd.rotation.set(0, Math.atan2(tt.x, tt.z), 0);
+    bd.updateMatrix();
+    bMesh.setMatrixAt(bPlaced, bd.matrix);
+    bPlaced++;
+  }
+  bMesh.count=bPlaced;
+  bMesh.instanceMatrix.needsUpdate=true;
+  scene.add(bMesh);
 }
 
 /* ============================== BIRDS ============================== */
@@ -1151,7 +1205,7 @@ function updateCamera(dt){
     camera.lookAt(trainPos.x,trainPos.y+4,trainPos.z);
   } else { // High Orbit
     const a=time*0.045;
-    camDesired.set(Math.cos(a)*5400,2600,Math.sin(a)*5400);
+    camDesired.set(Math.cos(a)*9200,3800,Math.sin(a)*9200);
     camera.position.lerp(camDesired,1-Math.exp(-dt*1.6));
     camera.lookAt(0,350,0);
   }
