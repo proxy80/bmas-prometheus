@@ -5,26 +5,34 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MACH 2.0 SHINKANSEN — Alpine Loop</title>
 <style>
-  html,body{margin:0;padding:0;overflow:hidden;background:#000;font-family:'Segoe UI',Arial,sans-serif;}
+  html,body{margin:0;padding:0;overflow:hidden;background:#091322;font-family:'Segoe UI',Arial,sans-serif;}
   canvas{display:block;}
   #hud{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10;}
   #tele{
     position:absolute;top:10px;left:50%;transform:translateX(-50%);
-    background:rgba(6,14,26,0.65);border:1px solid rgba(120,190,255,0.35);border-radius:10px;
+    background:rgba(6,14,26,0.68);border:1px solid rgba(120,190,255,0.35);border-radius:10px;
     padding:7px 16px;color:#cfe6ff;font-size:13px;letter-spacing:0.5px;white-space:nowrap;
     backdrop-filter:blur(3px);display:flex;gap:16px;align-items:center;
   }
   #tele b{color:#7fd0ff;font-weight:600;}
   #tele .mach{color:#ffd479;font-size:17px;font-weight:700;}
+  #routeMap{
+    position:fixed;top:12px;left:14px;z-index:999;
+    background:rgba(8,14,26,0.7);backdrop-filter:blur(8px);
+    border:1px solid rgba(125,211,252,0.28);border-radius:10px;
+    padding:8px 10px;color:#e2e8f0;font-family:monospace;font-size:11px;line-height:1.35;
+    pointer-events:none;
+  }
+  #routeMap b{color:#7dd3fc;}
   #bar{
     position:absolute;bottom:12px;left:50%;transform:translateX(-50%);
     pointer-events:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:96vw;
   }
   #bar button{
-    pointer-events:auto;background:rgba(8,20,38,0.78);color:#bfe0ff;border:1px solid rgba(110,180,255,0.4);
+    pointer-events:auto;background:rgba(8,20,38,0.8);color:#bfe0ff;border:1px solid rgba(110,180,255,0.4);
     border-radius:8px;padding:8px 12px;font-size:12.5px;cursor:pointer;
   }
-  #bar button.on{background:rgba(40,110,200,0.9);color:#fff;border-color:#7fd0ff;}
+  #bar button.on{background:rgba(40,110,200,0.92);color:#fff;border-color:#7fd0ff;}
   #v8-err{
     display:none;position:fixed;inset:16px;z-index:99999;
     background:rgba(127,29,29,0.94);color:#fff;padding:16px;border-radius:10px;
@@ -46,15 +54,15 @@
     showErr((e.message || 'Error') + ' @ ' + (e.filename || '') + ':' + (e.lineno || '') + '\n' + (e.error && e.error.stack ? e.error.stack : ''));
   });
   window.addEventListener('unhandledrejection', (e) => {
-    showErr('Unhandled Promise Rejection: ' + (e.reason && (e.reason.stack || e.reason.message) || String(e.reason)));
+    showErr('Unhandled Rejection: ' + (e.reason && (e.reason.stack || e.reason.message) || String(e.reason)));
   });
 })();
 </script>
 
 <div id="hud">
   <div id="tele">
-    <span class="mach">M <span id="tMach">0.40</span></span>
-    <span><b>KM/H</b> <span id="tKmh">494</span></span>
+    <span class="mach">M <span id="tMach">2.00</span></span>
+    <span><b>KM/H</b> <span id="tKmh">2470</span></span>
     <span><b>ALT</b> <span id="tAlt">—</span></span>
     <span><b>ZONE</b> <span id="tZone">—</span></span>
     <span><b>WX</b> <span id="tWx">CLEAR</span></span>
@@ -72,25 +80,32 @@
   </div>
 </div>
 
+<div id="routeMap">
+  <div><b>SECTOR:</b> <span id="mSector">ALPINE LOOP</span></div>
+  <div><b>POS:</b> <span id="mPos">u=0.00 • 0.0 mi</span> • <span id="mHdg">N</span></div>
+  <svg id="mSvg" width="128" height="72" viewBox="-120 -120 240 240" style="margin-top:4px;display:block;">
+    <circle cx="0" cy="0" r="102" fill="none" stroke="rgba(125,211,252,0.18)" stroke-width="2"/>
+    <path id="mLoopPath" d="" fill="none" stroke="rgba(148,163,184,0.6)" stroke-width="5"/>
+    <circle id="mDot" cx="0" cy="-102" r="7" fill="#ffd479" stroke="#081426" stroke-width="2"/>
+  </svg>
+</div>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (function(){
 'use strict';
+
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.domElement.addEventListener('webglcontextlost', (e) => {
-  e.preventDefault();
-  const box = document.getElementById('v8-err');
-  if (box) { box.style.display = 'block'; box.textContent += '\nWebGL Context Lost'; }
-});
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0x9db8d6, 200, 14000);
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.5, 50000);
+scene.fog = new THREE.Fog(0x9ec5e8, 500, 36000);
+
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth/window.innerHeight, 0.5, 70000);
 camera.up.set(0,1,0);
-camera.position.set(0,800,2000);
+camera.position.set(0,1200,4500);
 
 const clock = new THREE.Clock();
 let time = 0;
@@ -110,118 +125,237 @@ function fbm(x,y){
   return a;
 }
 
-const CP=[]; const CN=48;
+const CP=[]; const CN=80;
 for(let i=0;i<CN;i++){
-  const a=i/CN*Math.PI*2;
-  const r=3600+Math.sin(a*2)*450;
-  const e=smoothstep(-0.25,0.9,Math.cos(a));
-  CP.push(new THREE.Vector3(Math.cos(a)*r, 180+650*e, Math.sin(a)*r));
+  const uFrac=i/CN;
+  const a=uFrac*Math.PI*2;
+  const r=11500+Math.sin(a*2)*650+Math.cos(a-0.8)*450;
+  let elev = 180 + 260 * smoothstep(-0.25, 0.85, Math.cos(a));
+  if (uFrac >= 0.76 && uFrac < 0.83) {
+    elev = lerp(elev, 110, smoothstep(0.76, 0.83, uFrac));
+  } else if (uFrac >= 0.83 && uFrac < 0.91) {
+    const tC = smoothstep(0.83, 0.91, uFrac);
+    elev = lerp(110, 2650, tC * tC * (3 - 2 * tC));
+  } else if (uFrac >= 0.91 && uFrac < 0.95) {
+    elev = 2650 + Math.sin(((uFrac - 0.91)/0.04)*Math.PI)*140;
+  } else if (uFrac >= 0.95) {
+    elev = lerp(2650, 520, Math.pow(smoothstep(0.95, 1.0, uFrac), 1.3));
+  }
+  CP.push(new THREE.Vector3(Math.cos(a)*r, elev, Math.sin(a)*r));
 }
 const curve = new THREE.CatmullRomCurve3(CP, true, 'catmullrom', 0.5);
 const curveLen = curve.getLength();
-const trackPts = curve.getSpacedPoints(240);
+const trackPts = curve.getSpacedPoints(480);
 const UP = new THREE.Vector3(0,1,0);
-const c0 = curve.getPointAt(0);
-const inDir = new THREE.Vector3(-c0.x,0,-c0.z).normalize();
-const CASTLE = c0.clone().addScaledVector(inDir, 180);
+
+const sideEdge = new THREE.Vector3().crossVectors(curve.getTangentAt(0.015).clone().normalize(), UP).normalize();
+const CASTLE = curve.getPointAt(0.015).clone().addScaledVector(sideEdge, 680);
+const CHASM_PT = curve.getPointAt(0.805);
+
+{
+  const pathEl = document.getElementById('mLoopPath');
+  if (pathEl) {
+    let dStr = '';
+    for (let i = 0; i <= 64; i++) {
+      const pt = curve.getPointAt(i / 64);
+      const mx = clamp((pt.x / 14000) * 102, -108, 108);
+      const my = clamp((pt.z / 14000) * 102, -108, 108);
+      dStr += (i === 0 ? 'M ' : ' L ') + mx.toFixed(1) + ' ' + my.toFixed(1);
+    }
+    pathEl.setAttribute('d', dStr + ' Z');
+  }
+}
 
 function terrainH(x,z){
   const d=Math.hypot(x,z);
-  let h = fbm(x*0.0008,z*0.0008)*120-15;
-  const m = smoothstep(3200,6200,d);
-  h += m*(Math.pow(fbm(x*0.00085+7,z*0.00085+3),1.25)*1800+250);
-  const pd = Math.hypot(x-CASTLE.x,z-CASTLE.z);
-  h = lerp(h, 540, 1-smoothstep(280,650,pd));
+  let h = fbm(x*0.0006, z*0.0006)*110 - 10;
+  const m = smoothstep(10500, 18500, d);
+  h += m * (Math.pow(fbm(x*0.0007+7, z*0.0007+3), 1.25) * 1850 + 240);
+
+  const dChasm = Math.hypot(x - CHASM_PT.x, z - CHASM_PT.z);
+  const chasmMask = 1.0 - smoothstep(900, 2900, dChasm);
+  if (chasmMask > 0.004) {
+    h = lerp(h, -2400 + Math.sin(dChasm*0.016)*80, Math.pow(chasmMask, 0.75));
+  }
+
+  const cDist = Math.hypot(x - CASTLE.x, z - CASTLE.z);
+  if (cDist < 1800) {
+    h = lerp(h, 520, 1.0 - smoothstep(260, 750, cDist));
+  }
+
+  let minD2 = 1e12, trackY = 9999;
+  for(let i=0;i<trackPts.length;i+=2){
+    const dx=x-trackPts[i].x, dz=z-trackPts[i].z;
+    const d2=dx*dx+dz*dz;
+    if(d2<minD2){ minD2=d2; trackY=trackPts[i].y; }
+  }
+  const td = Math.sqrt(minD2);
+  if(td < 520){
+    const maxH = trackY - 32;
+    if(h > maxH) h = lerp(maxH, h, smoothstep(220, 520, td));
+  }
   return h;
 }
 
-scene.add(new THREE.HemisphereLight(0xbcd8ff, 0x39493a, 0.85));
-const sun = new THREE.DirectionalLight(0xffffff, 1.1);
-sun.position.set(4000,6000,-2000);
+scene.add(new THREE.HemisphereLight(0xc4e0ff, 0x3a5238, 0.9));
+const sun = new THREE.DirectionalLight(0xfff8e7, 1.15);
+sun.position.set(6000, 8000, -3000);
 scene.add(sun);
 
+// Sky gradient dome
+scene.add(new THREE.Mesh(
+  new THREE.SphereGeometry(28000, 24, 16),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false,
+    uniforms: { top:{value:new THREE.Color(0x2563eb)}, bot:{value:new THREE.Color(0x93c5fd)} },
+    vertexShader: 'varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: 'uniform vec3 top,bot; varying vec3 vP; void main(){ float h=clamp(normalize(vP).y*0.5+0.5,0.0,1.0); gl_FragColor=vec4(mix(bot,top,pow(h,0.8)),1.0); }'
+  })
+));
+
+// Layered horizon cumulus banks
+const cloudGroup = new THREE.Group();
 {
-  const geo=new THREE.PlaneGeometry(24000,24000,140,140);
+  const cMat = new THREE.MeshLambertMaterial({color:0xf8fafc});
+  for(let i=0;i<44;i++){
+    const a = (i/44)*Math.PI*2;
+    const r = 21000 + (i%3)*2200;
+    const y = 3800 + (i%3)*950;
+    const bank = new THREE.Mesh(new THREE.BoxGeometry(2600 + (i%4)*500, 620, 700), cMat);
+    bank.position.set(Math.cos(a)*r, y, Math.sin(a)*r);
+    bank.lookAt(0, y, 0);
+    cloudGroup.add(bank);
+  }
+  scene.add(cloudGroup);
+}
+
+// Terrain + Bay water
+{
+  const geo = new THREE.PlaneGeometry(46000, 46000, 180, 180);
   geo.rotateX(-Math.PI/2);
-  const pos=geo.attributes.position, colors=new Float32Array(pos.count*3);
+  const pos = geo.attributes.position, colors = new Float32Array(pos.count*3);
   const cSnow=new THREE.Color(0xf4f8fc), cRock=new THREE.Color(0x6e6a63), cGrass=new THREE.Color(0x3f7a38), tmp=new THREE.Color();
   for(let i=0;i<pos.count;i++){
-    const h=terrainH(pos.getX(i),pos.getZ(i));
-    pos.setY(i,h);
-    if(h>650) tmp.copy(cSnow);
-    else if(h>350) tmp.copy(cRock).lerp(cSnow, smoothstep(350,650,h));
-    else tmp.copy(cGrass).lerp(cRock, smoothstep(100,350,h));
+    const h = terrainH(pos.getX(i), pos.getZ(i));
+    pos.setY(i, h);
+    if(h>620) tmp.copy(cSnow);
+    else if(h>320) tmp.copy(cRock).lerp(cSnow, smoothstep(320,620,h));
+    else tmp.copy(cGrass).lerp(cRock, smoothstep(80,320,h));
     colors[i*3]=tmp.r; colors[i*3+1]=tmp.g; colors[i*3+2]=tmp.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors,3));
   geo.computeVertexNormals();
   scene.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({vertexColors:true})));
+
+  const bay = new THREE.Mesh(
+    new THREE.PlaneGeometry(46000, 46000),
+    new THREE.MeshLambertMaterial({color:0x0ea5e9, transparent:true, opacity:0.78})
+  );
+  bay.rotation.x = -Math.PI/2;
+  bay.position.y = -6;
+  scene.add(bay);
 }
 
-const trackLine = new THREE.Mesh(
-  new THREE.TubeGeometry(curve, 240, 4.5, 8, true),
-  new THREE.MeshStandardMaterial({color:0x94a3b8, metalness:0.6, roughness:0.35})
-);
-scene.add(trackLine);
+// Viaduct deck & piers
+{
+  const segs = 480;
+  const pos = new Float32Array((segs+1)*2*3);
+  const idx = [];
+  const p = new THREE.Vector3(), t = new THREE.Vector3(), side = new THREE.Vector3();
+  for(let i=0;i<=segs;i++){
+    const u = i/segs;
+    curve.getPointAt(u,p); curve.getTangentAt(u,t);
+    side.crossVectors(t,UP).normalize();
+    pos[i*6]   = p.x + side.x*6.5; pos[i*6+1] = p.y; pos[i*6+2] = p.z + side.z*6.5;
+    pos[i*6+3] = p.x - side.x*6.5; pos[i*6+4] = p.y; pos[i*6+5] = p.z - side.z*6.5;
+    if(i<segs){ const a=i*2; idx.push(a,a+2,a+1, a+1,a+2,a+3); }
+  }
+  const dg = new THREE.BufferGeometry();
+  dg.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  dg.setIndex(idx); dg.computeVertexNormals();
+  scene.add(new THREE.Mesh(dg, new THREE.MeshLambertMaterial({color:0x94a3b8, side:THREE.DoubleSide})));
+}
 
-const castle = new THREE.Mesh(
-  new THREE.BoxGeometry(55,70,55),
-  new THREE.MeshLambertMaterial({color:0xa89f91})
-);
-castle.position.set(CASTLE.x, terrainH(CASTLE.x,CASTLE.z)+35, CASTLE.z);
-scene.add(castle);
+// Castle + flag
+const castleGrp = new THREE.Group();
+castleGrp.add(new THREE.Mesh(new THREE.BoxGeometry(55,70,55), new THREE.MeshLambertMaterial({color:0xa89f91})));
+const flagMesh = new THREE.Mesh(new THREE.PlaneGeometry(18,10), new THREE.MeshBasicMaterial({color:0xef4444, side:THREE.DoubleSide}));
+flagMesh.position.set(10, 46, 0);
+castleGrp.add(flagMesh);
+castleGrp.position.set(CASTLE.x, terrainH(CASTLE.x,CASTLE.z)+35, CASTLE.z);
+scene.add(castleGrp);
 
-const cars=[];
-const carMat=new THREE.MeshStandardMaterial({color:0xe2e8f0,metalness:0.7,roughness:0.3});
-const stripeMat=new THREE.MeshStandardMaterial({color:0x16409e,metalness:0.5,roughness:0.4});
+// 8-car Shinkansen train
+const cars = [];
+const bodyMat = new THREE.MeshStandardMaterial({color:0xe2e8f0, metalness:0.65, roughness:0.32});
+const stripeMat = new THREE.MeshStandardMaterial({color:0x16409e, metalness:0.5, roughness:0.4});
 for(let k=0;k<8;k++){
-  const g=new THREE.Group();
-  const b=new THREE.Mesh(new THREE.BoxGeometry(3.2,3.0,12),carMat); b.position.y=2.2; g.add(b);
-  const s=new THREE.Mesh(new THREE.BoxGeometry(3.32,0.8,12.02),stripeMat); s.position.y=1.6; g.add(s);
+  const g = new THREE.Group();
+  const b = new THREE.Mesh(new THREE.BoxGeometry(3.2,3.0,12), bodyMat); b.position.y=2.2; g.add(b);
+  const s = new THREE.Mesh(new THREE.BoxGeometry(3.32,0.8,12.02), stripeMat); s.position.y=1.6; g.add(s);
   scene.add(g); cars.push(g);
 }
 
-let uHead=0, mach=2.0, camMode=0;
-const trainPos=new THREE.Vector3(), trainTan=new THREE.Vector3(), pTmp=new THREE.Vector3(), tTmp=new THREE.Vector3();
-const smoothPos=new THREE.Vector3(0,800,2000), smoothLook=new THREE.Vector3();
+let uHead = 0, mach = 2.0, camMode = 0;
+const trainPos = new THREE.Vector3(), trainTan = new THREE.Vector3(), pTmp = new THREE.Vector3(), tTmp = new THREE.Vector3();
+const smoothPos = new THREE.Vector3(), smoothLook = new THREE.Vector3();
+let camInit = false;
 
 document.querySelectorAll('[data-cam]').forEach(btn=>{
   btn.addEventListener('click', ()=>{
-    camMode=+btn.dataset.cam;
+    camMode = +btn.dataset.cam;
     document.querySelectorAll('[data-cam]').forEach(b=>b.classList.toggle('on', +b.dataset.cam===camMode));
   });
 });
 
 function animate(){
   requestAnimationFrame(animate);
-  const dt=clamp(clock.getDelta(),0.0001,0.05);
-  time+=dt;
-  uHead=(uHead + (mach*171.5*dt)/curveLen)%1;
+  const dt = clamp(clock.getDelta(), 0.0001, 0.05);
+  time += dt;
+  cloudGroup.rotation.y += dt * 0.002;
+  flagMesh.rotation.y = Math.sin(time * 4.5) * 0.25;
+
+  uHead = (uHead + (mach * 171.5 * dt) / curveLen) % 1;
   curve.getPointAt(uHead, trainPos);
   curve.getTangentAt(uHead, trainTan);
-  const du=13.2/curveLen;
+  const du = 13.2 / curveLen;
   for(let k=0;k<8;k++){
-    const u=((uHead-k*du)%1+1)%1;
-    curve.getPointAt(u,pTmp); curve.getTangentAt(u,tTmp);
+    const u = ((uHead - k*du) % 1 + 1) % 1;
+    curve.getPointAt(u, pTmp); curve.getTangentAt(u, tTmp);
     cars[k].position.copy(pTmp);
     cars[k].lookAt(pTmp.x+tTmp.x, pTmp.y+tTmp.y, pTmp.z+tTmp.z);
   }
-  const sideV=new THREE.Vector3().crossVectors(trainTan,UP).normalize();
-  const desiredPos=new THREE.Vector3(
-    trainPos.x - trainTan.x*130 + sideV.x*40,
-    Math.max(terrainH(trainPos.x,trainPos.z)+25, trainPos.y+45),
-    trainPos.z - trainTan.z*130 + sideV.z*40
+
+  const sideV = new THREE.Vector3().crossVectors(trainTan, UP).normalize();
+  const desiredPos = new THREE.Vector3(
+    trainPos.x - trainTan.x*140 + sideV.x*48,
+    trainPos.y + 52,
+    trainPos.z - trainTan.z*140 + sideV.z*48
   );
-  const desiredLook=new THREE.Vector3(trainPos.x+trainTan.x*50, trainPos.y-12, trainPos.z+trainTan.z*50);
-  smoothPos.lerp(desiredPos, 1-Math.exp(-4*dt));
-  smoothLook.lerp(desiredLook, 1-Math.exp(-5*dt));
+  const desiredLook = new THREE.Vector3(
+    trainPos.x + trainTan.x*55,
+    trainPos.y - 16,
+    trainPos.z + trainTan.z*55
+  );
+
+  if (!camInit) { smoothPos.copy(desiredPos); smoothLook.copy(desiredLook); camInit = true; }
+  smoothPos.lerp(desiredPos, 1 - Math.exp(-4.2*dt));
+  smoothLook.lerp(desiredLook, 1 - Math.exp(-5.0*dt));
   camera.position.copy(smoothPos);
   camera.lookAt(smoothLook);
-  document.getElementById('tMach').textContent=mach.toFixed(2);
-  document.getElementById('tKmh').textContent=Math.round(mach*1234.8);
-  document.getElementById('tAlt').textContent=Math.round(trainPos.y*2)+' m';
-  document.getElementById('tZone').textContent='Alpine Loop';
-  renderer.render(scene,camera);
+
+  document.getElementById('tMach').textContent = mach.toFixed(2);
+  document.getElementById('tKmh').textContent = Math.round(mach*1234.8);
+  document.getElementById('tAlt').textContent = Math.round(trainPos.y*2) + ' m';
+  document.getElementById('tZone').textContent = 'Alpine Loop';
+  document.getElementById('mPos').textContent = 'u=' + uHead.toFixed(2) + ' • ' + (uHead*20).toFixed(1) + ' mi';
+  const dot = document.getElementById('mDot');
+  if (dot) {
+    dot.setAttribute('cx', clamp((trainPos.x/14000)*102, -108, 108).toFixed(1));
+    dot.setAttribute('cy', clamp((trainPos.z/14000)*102, -108, 108).toFixed(1));
+  }
+
+  renderer.render(scene, camera);
 }
 animate();
 })();
