@@ -178,17 +178,17 @@ function terrainH(x,z){
   const ld = Math.sqrt((x-LAKE.x)*(x-LAKE.x)+(z-LAKE.z)*(z-LAKE.z));
   h = lerp(h, -14, 1-smoothstep(330,660,ld));
 
-  // Keep a clean alpine/coastal pass corridor under the viaduct (peaks flank the track, never clip it)
+  // Strict corridor clearance so hills & ridges never poke through or clip the viaduct
   let minD2 = 1e12, trackY = 9999;
-  for(let i=0;i<trackPts.length;i+=2){
+  for(let i=0;i<trackPts.length;i++){
     const dx=x-trackPts[i].x, dz=z-trackPts[i].z;
     const d2=dx*dx+dz*dz;
     if(d2<minD2){ minD2=d2; trackY=trackPts[i].y; }
   }
   const td = Math.sqrt(minD2);
-  if(td < 320){
-    const maxH = trackY - 22;
-    if(h > maxH) h = lerp(maxH, h, smoothstep(115, 320, td));
+  if(td < 460){
+    const maxH = trackY - 28;
+    if(h > maxH) h = lerp(maxH, h, smoothstep(190, 460, td));
   }
   return h;
 }
@@ -698,31 +698,58 @@ const CITY_BUILDINGS = [];
     scene.add(lightBar);
   }
 
-  // 4 Monumental High-Tech Twin-Pylon Towers + Swept Cable Stays across the Bay
+  // 4 Monumental Upright Twin-Pylon Towers + Downward Cable Stays across the Bay
   [0.462, 0.488, 0.512, 0.538].forEach((bu) => {
-    const bp = curve.getPointAt(bu), bt = curve.getTangentAt(bu);
+    const bp = curve.getPointAt(bu), bt = curve.getTangentAt(bu).clone().normalize();
+    const side = new THREE.Vector3().crossVectors(bt, UP).normalize();
+    const deckY = bp.y - 2.0;
+    const baseY = -6.0;
+    const towerH = Math.max(420, (deckY - baseY) + 460);
+
     const tower = new THREE.Group();
-    const legL = new THREE.Mesh(new THREE.BoxGeometry(14, 620, 20), pMat); legL.position.set(-34, 240, 0);
-    const legR = new THREE.Mesh(new THREE.BoxGeometry(14, 620, 20), pMat); legR.position.set(34, 240, 0);
-    const crossHi = new THREE.Mesh(new THREE.BoxGeometry(84, 18, 22), pMat); crossHi.position.set(0, 470, 0);
-    const crossMid = new THREE.Mesh(new THREE.BoxGeometry(80, 14, 20), pMat); crossMid.position.set(0, 290, 0);
-    const crown = new THREE.Mesh(new THREE.BoxGeometry(88, 7, 24), cMat); crown.position.set(0, 535, 0);
-    tower.add(legL, legR, crossHi, crossMid, crown);
+    const legL = new THREE.Mesh(new THREE.BoxGeometry(14, towerH, 18), pMat);
+    legL.position.set(-34, towerH * 0.5, 0);
+    const legR = new THREE.Mesh(new THREE.BoxGeometry(14, towerH, 18), pMat);
+    legR.position.set(34, towerH * 0.5, 0);
+
+    const deckLevelLocal = deckY - baseY;
+    const crossDeck = new THREE.Mesh(new THREE.BoxGeometry(84, 14, 20), pMat);
+    crossDeck.position.set(0, deckLevelLocal, 0);
+    const crossMid = new THREE.Mesh(new THREE.BoxGeometry(80, 14, 18), pMat);
+    crossMid.position.set(0, deckLevelLocal + (towerH - deckLevelLocal) * 0.48, 0);
+    const crossTop = new THREE.Mesh(new THREE.BoxGeometry(86, 16, 20), pMat);
+    crossTop.position.set(0, towerH - 45, 0);
+    const crown = new THREE.Mesh(new THREE.BoxGeometry(90, 7, 22), cMat);
+    crown.position.set(0, towerH + 4, 0);
+    tower.add(legL, legR, crossDeck, crossMid, crossTop, crown);
+
+    // Cables sweep DOWNWARD from upper pylon anchor (topY) to deck anchor points (z = k * 55)
+    const topY = towerH - 36;
     for (let k = -7; k <= 7; k++) {
       if (k === 0) continue;
-      const zOff = k * 68;
-      const hSpan = 450;
-      const len = Math.hypot(zOff, hSpan);
-      const cabL = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, len, 6), cMat);
-      cabL.position.set(-34, 225, zOff * 0.5);
-      cabL.rotation.x = Math.atan2(zOff, hSpan);
-      const cabR = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, len, 6), cMat);
-      cabR.position.set(34, 225, zOff * 0.5);
-      cabR.rotation.x = Math.atan2(zOff, hSpan);
+      const zDeck = k * 58;
+      const dy = topY - deckLevelLocal;
+      const len = Math.hypot(zDeck, dy);
+      const midY = (topY + deckLevelLocal) * 0.5;
+      const midZ = zDeck * 0.5;
+      // In Three.js local space, rotating around X by +atan2(zDeck, dy) tilts +Y top toward +Z
+      const tiltX = Math.atan2(zDeck, dy);
+
+      const cabL = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, len, 6), cMat);
+      cabL.position.set(-34, midY, midZ);
+      cabL.rotation.x = tiltX;
+
+      const cabR = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, len, 6), cMat);
+      cabR.position.set(34, midY, midZ);
+      cabR.rotation.x = tiltX;
+
       tower.add(cabL, cabR);
     }
-    tower.position.set(bp.x, -6, bp.z);
-    tower.lookAt(bp.x + bt.x * 20, -6, bp.z + bt.z * 20);
+
+    tower.position.set(bp.x, baseY, bp.z);
+    // Align local +Z along track tangent bt and local +X along lateral side
+    const mBasis = new THREE.Matrix4().makeBasis(side, UP, bt);
+    tower.quaternion.setFromRotationMatrix(mBasis);
     scene.add(tower);
   });
 
@@ -1390,19 +1417,40 @@ function updateCamera(dt){
       const g = terrainH(pts[i][0], pts[i][1]);
       if(g > maxG) maxG = g;
     }
-    let safeY = Math.max(maxG + 18, trainPos.y + 8);
-    // Smart City-Avoidance: climb above skyscrapers and back out if drone approaches a tower
+    let safeY = Math.max(maxG + 24, trainPos.y + 10);
+    // Also check forward terrain ahead of the drone's velocity/look vector
+    const fwdX = camera.position.x + trainTan.x * 160;
+    const fwdZ = camera.position.z + trainTan.z * 160;
+    const fwdGround = terrainH(fwdX, fwdZ) + 26;
+    if(fwdGround > safeY) safeY = fwdGround;
+
+    // Smart City Corridor Avoidance: sense nearby skyscrapers in a wider radius,
+    // climb cleanly above building tops, and back out radially when inside the city
     if(typeof CITY_BUILDINGS !== 'undefined'){
+      let cityRoofMax = 0, nearCityCount = 0;
       for(let i=0;i<CITY_BUILDINGS.length;i++){
         const b = CITY_BUILDINGS[i];
         const dx = camera.position.x - b.x, dz = camera.position.z - b.z;
-        const d2 = dx*dx + dz*dz, pad = b.r + 55;
-        if(d2 < pad*pad){
-          if(b.h + 38 > safeY) safeY = b.h + 38;
-          const dist = Math.max(1, Math.sqrt(d2));
-          camera.position.x = b.x + (dx / dist) * pad;
-          camera.position.z = b.z + (dz / dist) * pad;
+        const d2 = dx*dx + dz*dz;
+        const senseR = b.r + 240;
+        if(d2 < senseR*senseR){
+          nearCityCount++;
+          if(b.h > cityRoofMax) cityRoofMax = b.h;
         }
+        const pad = b.r + 95;
+        if(d2 < pad*pad){
+          const dist = Math.max(1, Math.sqrt(d2));
+          // Back out smoothly away from skyscraper footprint
+          const push = (pad - dist) * 0.65;
+          camera.position.x += (dx / dist) * push;
+          camera.position.z += (dz / dist) * push;
+        }
+      }
+      if(nearCityCount > 0){
+        const cityClearY = cityRoofMax + 65;
+        if(cityClearY > safeY) safeY = cityClearY;
+        // Gently pull drone slightly higher & wider while traversing dense city blocks
+        camera.position.y += (cityClearY - camera.position.y) * Math.min(1, dt * 3.5);
       }
     }
     if(camera.position.y < safeY) camera.position.y = safeY;
