@@ -2471,5 +2471,166 @@ varying vec3 vWPos;
   requestAnimationFrame(neonTick);
 })();
 
+
+/* v8-skate-vista-world */
+(function(){
+  if (typeof scene === 'undefined' || typeof camera === 'undefined') return;
+
+  // 1. Sculpted 3D Cumulus Cloud Clusters (soft plush puffs in the sky)
+  const puffGeo = new THREE.DodecahedronGeometry(1, 2);
+  const puffMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    emissive: new THREE.Color(0xdbeafe),
+    emissiveIntensity: 0.25,
+    roughness: 0.75,
+    metalness: 0.0,
+    flatShading: false
+  });
+  const cloudGroup = new THREE.Group();
+  const clusterCount = 42;
+  for (let c = 0; c < clusterCount; c++) {
+    const ang = (c / clusterCount) * Math.PI * 2 + (c % 3) * 0.11;
+    const dist = 24000 + (c % 5) * 3200;
+    const baseY = 5800 + (c % 4) * 1400;
+    const cx = Math.cos(ang) * dist;
+    const cz = Math.sin(ang) * dist;
+
+    const puffsInCluster = 6 + (c % 5);
+    for (let k = 0; k < puffsInCluster; k++) {
+      const m = new THREE.Mesh(puffGeo, puffMat);
+      const rScale = 1400 + ((k * 537 + c * 193) % 1800);
+      m.scale.set(rScale * 1.25, rScale * 0.72, rScale);
+      m.position.set(
+        cx + Math.cos(k * 1.9 + c) * rScale * 1.15,
+        baseY + (k % 3) * 420,
+        cz + Math.sin(k * 1.9 + c) * rScale * 1.15
+      );
+      cloudGroup.add(m);
+    }
+  }
+  scene.add(cloudGroup);
+
+  // 2. Turquoise Coastal Bay + Shoreline Surf & Coastal Village Scatter
+  if (typeof curve !== 'undefined' && typeof terrainH === 'function') {
+    const bayCenter = curve.getPointAt(0.36);
+    const bayGeo = new THREE.PlaneGeometry(26000, 26000, 48, 48);
+    bayGeo.rotateX(-Math.PI / 2);
+    const bayMat = new THREE.MeshStandardMaterial({
+      color: 0x0ea5e9,
+      emissive: new THREE.Color(0x0284c7),
+      emissiveIntensity: 0.22,
+      roughness: 0.2,
+      metalness: 0.15,
+      transparent: true,
+      opacity: 0.86
+    });
+    const bayMesh = new THREE.Mesh(bayGeo, bayMat);
+    bayMesh.position.set(bayCenter.x * 0.75, -18, bayCenter.z * 0.75);
+    scene.add(bayMesh);
+
+    // Coastal village / hillside buildings overlooking the bay
+    const houseGeo = new THREE.BoxGeometry(55, 36, 48);
+    const houseMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 });
+    const roofGeo = new THREE.ConeGeometry(44, 24, 4);
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.5 });
+
+    const townCount = 140;
+    const hInst = new THREE.InstancedMesh(houseGeo, houseMat, townCount);
+    const rInst = new THREE.InstancedMesh(roofGeo, roofMat, townCount);
+    const dummy = new THREE.Object3D();
+    let tIdx = 0;
+
+    for (let i = 0; i < townCount * 3 && tIdx < townCount; i++) {
+      const uSample = 0.22 + ((i * 0.017) % 0.34);
+      const pt = curve.getPointAt(uSample);
+      const offsetR = 450 + ((i * 173) % 2400);
+      const ang = i * 2.39996;
+      const hx = pt.x + Math.cos(ang) * offsetR;
+      const hz = pt.z + Math.sin(ang) * offsetR;
+      const hy = terrainH(hx, hz);
+      if (hy < -10 || hy > 950) continue;
+
+      const sc = 0.75 + (i % 4) * 0.32;
+      dummy.position.set(hx, hy + 18 * sc, hz);
+      dummy.scale.set(sc, sc, sc);
+      dummy.rotation.set(0, ang, 0);
+      dummy.updateMatrix();
+      hInst.setMatrixAt(tIdx, dummy.matrix);
+
+      dummy.position.set(hx, hy + 46 * sc, hz);
+      dummy.rotation.set(0, ang + Math.PI * 0.25, 0);
+      dummy.updateMatrix();
+      rInst.setMatrixAt(tIdx, dummy.matrix);
+      tIdx++;
+    }
+    hInst.count = rInst.count = tIdx;
+    hInst.instanceMatrix.needsUpdate = rInst.instanceMatrix.needsUpdate = true;
+    scene.add(hInst, rInst);
+
+    // 3. Roadside / Corridor Poles & Lush Shrubs along the route
+    const poleGeo = new THREE.CylinderGeometry(2.2, 3.0, 95, 6);
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.8 });
+    const shrubGeo = new THREE.DodecahedronGeometry(24, 1);
+    const shrubMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.75 });
+
+    const poleCount = 120;
+    const pInst = new THREE.InstancedMesh(poleGeo, poleMat, poleCount);
+    const sInst = new THREE.InstancedMesh(shrubGeo, shrubMat, poleCount);
+    for (let i = 0; i < poleCount; i++) {
+      const uP = (i / poleCount);
+      const pt = curve.getPointAt(uP);
+      const tan = curve.getTangentAt(uP).clone().normalize();
+      const side = new THREE.Vector3().crossVectors(tan, new THREE.Vector3(0, 1, 0)).normalize();
+      const sideSign = (i % 2 === 0) ? 1 : -1;
+
+      const px = pt.x + side.x * sideSign * 38;
+      const pz = pt.z + side.z * sideSign * 38;
+      const py = Math.max(terrainH(px, pz), pt.y - 12);
+
+      dummy.position.set(px, py + 45, pz);
+      dummy.scale.set(1, 1, 1);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      pInst.setMatrixAt(i, dummy.matrix);
+
+      const sx = pt.x + side.x * sideSign * 26;
+      const sz = pt.z + side.z * sideSign * 26;
+      const sy = Math.max(terrainH(sx, sz), pt.y - 6);
+      dummy.position.set(sx, sy + 10, sz);
+      dummy.scale.set(1.1, 0.75, 1.1);
+      dummy.updateMatrix();
+      sInst.setMatrixAt(i, dummy.matrix);
+    }
+    pInst.instanceMatrix.needsUpdate = sInst.instanceMatrix.needsUpdate = true;
+    scene.add(pInst, sInst);
+  }
+
+  // 4. Gentle drift on clouds + subtle downhill carve tilt without vertical bounce
+  let lastMs = performance.now();
+  let prevY = null;
+  let smoothTilt = 0;
+
+  function vistaStep(nowMs) {
+    const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastMs) * 0.001));
+    lastMs = nowMs;
+
+    cloudGroup.rotation.y += dt * 0.004;
+
+    if (typeof camera !== 'undefined' && typeof trainPos !== 'undefined') {
+      if (prevY !== null && dt > 0.002) {
+        const dy = trainPos.y - prevY;
+        const slopeRate = Math.max(-1, Math.min(1, dy / (dt * 140)));
+        const targetTilt = -slopeRate * 0.065;
+        smoothTilt += (targetTilt - smoothTilt) * (1 - Math.exp(-3.0 * dt));
+        camera.rotation.z += smoothTilt;
+      }
+      prevY = trainPos.y;
+    }
+
+    requestAnimationFrame(vistaStep);
+  }
+  requestAnimationFrame(vistaStep);
+})();
+
 </body>
 </html>
