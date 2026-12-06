@@ -93,7 +93,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0x9db8d6, 400, 38000);
+scene.fog = new THREE.Fog(0x9db8d6, 600, 42000);
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.5, 75000);
 camera.up.set(0, 1, 0);
@@ -128,11 +128,11 @@ for(let i=0;i<CN;i++){
 
   if (uFrac >= 0.77 && uFrac < 0.82) {
     const tDip = smoothstep(0.77, 0.82, uFrac);
-    elev = elev * (1 - tDip) + 95 * tDip;
+    elev = elev * (1 - tDip) + 110 * tDip;
   } else if (uFrac >= 0.82 && uFrac < 0.905) {
     const tClimb = smoothstep(0.82, 0.905, uFrac);
     const sClimb = tClimb * tClimb * (3 - 2 * tClimb);
-    elev = 95 * (1 - sClimb) + 3320 * sClimb;
+    elev = 110 * (1 - sClimb) + 3320 * sClimb;
   } else if (uFrac >= 0.905 && uFrac < 0.942) {
     const tTop = (uFrac - 0.905) / 0.037;
     elev = 3320 + Math.sin(tTop * Math.PI) * 180;
@@ -189,17 +189,17 @@ function terrainH(x,z){
     h = lerp(h, 42 + dune + mesa, desertMask * 0.75);
   }
 
-  // Deep sheer-walled chasm at u = 0.815
+  // Deep sheer-walled chasm at u = 0.815 (dry canyon floor below ocean level)
   const dChasm = Math.hypot(x - CHASM_PT.x, z - CHASM_PT.z);
-  const chasmMask = 1.0 - smoothstep(650, 2300, dChasm);
+  const chasmMask = 1.0 - smoothstep(550, 2100, dChasm);
   if (chasmMask > 0.004) {
-    const cliffRibs = Math.sin(dChasm * 0.018) * 110 + Math.cos(dChasm * 0.042) * 38;
-    h = lerp(h, -3200 + cliffRibs, Math.pow(chasmMask, 0.72));
+    const cliffRibs = Math.sin(dChasm * 0.018) * 90 + Math.cos(dChasm * 0.042) * 30;
+    h = lerp(h, -2600 + cliffRibs, Math.pow(chasmMask, 0.75));
   }
 
   // Solid physical Mount Everest massif hugging the climb & downhill curvature (u = 0.85..0.955)
   let nearMtnY = null, bestD2 = 1e14;
-  for (let i = 0; i < trackPts.length; i += 2) {
+  for (let i = 0; i < trackPts.length; i++) {
     const frac = i / trackPts.length;
     if (frac >= 0.85 && frac <= 0.955) {
       const dx = x - trackPts[i].x, dz = z - trackPts[i].z;
@@ -209,11 +209,11 @@ function terrainH(x,z){
   }
   if (nearMtnY !== null) {
     const distMtn = Math.sqrt(bestD2);
-    const mtnMask = 1.0 - smoothstep(100, 4600, distMtn);
+    const mtnMask = 1.0 - smoothstep(140, 4600, distMtn);
     if (mtnMask > 0.004) {
-      const slope = Math.max(0, (distMtn - 100) * 0.40);
-      const crag = fbm(x * 0.0014 + 9, z * 0.0014 - 5) * 210 * (1.0 - smoothstep(100, 2200, distMtn));
-      const mtnH = (nearMtnY - 26) - slope + crag;
+      const slope = Math.max(0, (distMtn - 140) * 0.40);
+      const crag = fbm(x * 0.0014 + 9, z * 0.0014 - 5) * 180 * (1.0 - smoothstep(140, 2200, distMtn));
+      const mtnH = (nearMtnY - 34) - slope + crag;
       if (mtnH > h) h = lerp(h, mtnH, mtnMask);
     }
   }
@@ -230,7 +230,7 @@ function terrainH(x,z){
   const ld = Math.sqrt((x-LAKE.x)*(x-LAKE.x)+(z-LAKE.z)*(z-LAKE.z));
   h = lerp(h, -14, 1-smoothstep(330,660,ld));
 
-  // Track corridor clearance
+  // Wide track & train visibility shelf so mountain ridges never swallow or hide the train
   let minD2 = 1e12, trackY = 9999;
   for(let i=0;i<trackPts.length;i++){
     const dx=x-trackPts[i].x, dz=z-trackPts[i].z;
@@ -238,9 +238,9 @@ function terrainH(x,z){
     if(d2<minD2){ minD2=d2; trackY=trackPts[i].y; }
   }
   const td = Math.sqrt(minD2);
-  if(td < 460){
-    const maxH = trackY - 28;
-    if(h > maxH) h = lerp(maxH, h, smoothstep(190, 460, td));
+  if(td < 560){
+    const maxH = trackY - 34;
+    if(h > maxH) h = lerp(maxH, h, smoothstep(240, 560, td));
   }
   return h;
 }
@@ -360,7 +360,10 @@ scene.add(new THREE.Points(starGeo, starMat));
     const desertMask = smoothstep(0.72, 0.79, sector) * (1.0 - smoothstep(0.92, 0.98, sector));
     const nv=vn(x*0.01,z*0.01);
 
-    if(h < -5) {
+    if(h < -35) {
+      // Deep canyon rock walls & abyss floor (not blue ocean)
+      tmp.copy(cRock).lerp(cGravel, nv * 0.5);
+    } else if(h < -5) {
       tmp.copy(cSeabed).lerp(cSand, smoothstep(-24, -5, h) * 0.5);
     } else if(h < 10) {
       tmp.copy(cSand).lerp(cGrass, smoothstep(-5, 10, h));
@@ -410,7 +413,7 @@ scene.add(new THREE.Points(starGeo, starMat));
     );
     shader.fragmentShader = 'uniform vec2 uChasmXZ;\nvarying vec3 vWPos;\n' + shader.fragmentShader.replace(
       'void main() {',
-      'void main() {\n  if (distance(vWPos.xz, uChasmXZ) < 2550.0) discard;'
+      'void main() {\n  if (distance(vWPos.xz, uChasmXZ) < 2600.0) discard;'
     );
   };
   const oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
@@ -562,7 +565,7 @@ for(const rx of [-1.35, 1.35]){
   scene.add(buildWall(rx+0.22, 0.0, 0.28, railMat));
 }
 
-// Grounded viaduct piers (skipping steep mountain face u=0.84..0.955 where track rides solid rock)
+// Grounded viaduct piers (skipping mountain face u=0.84..0.955 where track rides solid rock)
 {
   const step=1/240;
   const list=[];
@@ -654,7 +657,7 @@ let castleFlag = null;
   scene.add(trunk); scene.add(leaf);
 }
 
-/* ============================== TWIN CITIES + UPRIGHT CHASM/BAY BRIDGES + WATERFALLS ============================== */
+/* ============================== TWIN CITIES + UPRIGHT CHASM/BAY BRIDGES + RIM WATERFALLS ============================== */
 const CITY_BUILDINGS = [];
 {
   const wc=document.createElement('canvas'); wc.width=128; wc.height=256;
@@ -711,7 +714,6 @@ const CITY_BUILDINGS = [];
   bMesh.instanceMatrix.needsUpdate=true;
   scene.add(bMesh);
 
-  // Rooftop beacons
   const beaconCount = Math.min(CITY_BUILDINGS.length, 90);
   const beaconInst = new THREE.InstancedMesh(new THREE.BoxGeometry(10,10,10), new THREE.MeshBasicMaterial({color:0x38bdf8}), beaconCount);
   for(let i=0;i<beaconCount;i++){
@@ -748,7 +750,6 @@ const CITY_BUILDINGS = [];
     crown.position.set(0, towerH + 4, 0);
     tower.add(legL, legR, crossDeck, crossTop, crown);
 
-    // Cables run from high tower anchor (topY) DOWNWARD to deck anchors (z = k * 58)
     const topY = towerH - 30;
     for(let k=-6;k<=6;k++){
       if(k===0) continue;
@@ -800,27 +801,27 @@ const CITY_BUILDINGS = [];
     }
   });
 
-  // Towering waterfalls plunging into the dry chasm abyss
-  const wfMat = new THREE.MeshBasicMaterial({color:0xdcf4ff, transparent:true, opacity:0.72, side:THREE.DoubleSide, depthWrite:false});
-  const mistMat = new THREE.MeshBasicMaterial({color:0xf0f9ff, transparent:true, opacity:0.42, side:THREE.DoubleSide, depthWrite:false});
-  for(let i=0;i<10;i++){
-    const ang = (i/10)*Math.PI*2;
-    const rad = 1350 + (i%3)*380;
-    const fx = CHASM_PT.x + Math.cos(ang)*rad;
-    const fz = CHASM_PT.z + Math.sin(ang)*rad;
-    const floorY = terrainH(fx, fz);
-    const rimY = Math.max(240, CHASM_PT.y + 180);
-    const dropH = Math.max(1400, rimY - floorY);
+  // Cliff-rim waterfalls pouring DOWNWARD along the canyon walls into the chasm
+  const wfMat = new THREE.MeshBasicMaterial({
+    map: streakTex, color: 0xe0f7ff, transparent: true, opacity: 0.65,
+    side: THREE.DoubleSide, depthWrite: false
+  });
+  for(let i=0;i<8;i++){
+    const ang = (i/8)*Math.PI*2 + 0.25;
+    const rimR = 2050 + (i%2)*140;
+    const rx = CHASM_PT.x + Math.cos(ang)*rimR;
+    const rz = CHASM_PT.z + Math.sin(ang)*rimR;
+    const rimY = Math.max(80, terrainH(rx, rz));
+    const botY = -1700;
+    const fallH = Math.max(800, rimY - botY);
 
-    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(80 + (i%3)*32, dropH, 1, 10), wfMat);
-    sheet.position.set(fx, floorY + dropH*0.5, fz);
-    sheet.lookAt(CHASM_PT.x, floorY + dropH*0.5, CHASM_PT.z);
+    // Narrower vertical cascade ribbon hugging the rim cliff wall & pouring downward
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(36, fallH, 1, 8), wfMat);
+    sheet.position.set(rx, rimY - fallH * 0.5, rz);
+    // Face inward toward chasm center while staying strictly vertical (no tilt upward like a pylon)
+    const inwardAngle = Math.atan2(CHASM_PT.x - rx, CHASM_PT.z - rz);
+    sheet.rotation.set(0, inwardAngle, 0);
     scene.add(sheet);
-
-    const mist = new THREE.Mesh(new THREE.PlaneGeometry(210, 160), mistMat);
-    mist.rotation.x = -Math.PI/2;
-    mist.position.set(fx, floorY + 25, fz);
-    scene.add(mist);
   }
 }
 
@@ -918,23 +919,23 @@ const cloudPts=new THREE.Points(cloudGeo,new THREE.ShaderMaterial({
 cloudPts.frustumCulled=false;
 scene.add(cloudPts);
 
-// Sculpted 3D Cumulus Cloud Clusters
+// Plush 3D Cumulus Cloud Clusters (soft sunlit towers with blue-tinted undersides)
 const cumulusGroup = new THREE.Group();
 {
-  const puffGeo = new THREE.DodecahedronGeometry(1, 2);
+  const puffGeo = new THREE.DodecahedronGeometry(1, 3);
   const puffMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff, emissive: new THREE.Color(0xdbeafe), emissiveIntensity: 0.22, roughness: 0.78
+    color: 0xf8fafc, emissive: new THREE.Color(0xbae6fd), emissiveIntensity: 0.25, roughness: 0.85, metalness: 0.0
   });
-  for(let c=0;c<36;c++){
-    const ang = (c/36)*Math.PI*2 + (c%3)*0.11;
-    const dist = 24000 + (c%5)*3000;
-    const baseY = 5800 + (c%4)*1300;
+  for(let c=0;c<44;c++){
+    const ang = (c/44)*Math.PI*2 + (c%3)*0.09;
+    const dist = 22000 + (c%5)*2800;
+    const baseY = 5400 + (c%4)*1200;
     const cx = Math.cos(ang)*dist, cz = Math.sin(ang)*dist;
-    for(let k=0;k<6+(c%4);k++){
+    for(let k=0;k<7+(c%4);k++){
       const m = new THREE.Mesh(puffGeo, puffMat);
-      const rScale = 1400 + ((k*537+c*193)%1700);
-      m.scale.set(rScale*1.25, rScale*0.72, rScale);
-      m.position.set(cx+Math.cos(k*1.9+c)*rScale*1.15, baseY+(k%3)*400, cz+Math.sin(k*1.9+c)*rScale*1.15);
+      const rScale = 1500 + ((k*537+c*193)%1800);
+      m.scale.set(rScale*1.3, rScale*0.76, rScale*1.05);
+      m.position.set(cx+Math.cos(k*1.9+c)*rScale*1.1, baseY+(k%3)*380, cz+Math.sin(k*1.9+c)*rScale*1.1);
       cumulusGroup.add(m);
     }
   }
@@ -986,10 +987,10 @@ function cloudShockwave(center, radius, strength){
 /* ============================== PLUSH ANIME CEL TOGGLE [V] ============================== */
 let animeOn = true;
 const softRampData = new Uint8Array([
-  122, 134, 164, 255,
-  178, 188, 210, 255,
-  228, 232, 238, 255,
-  255, 252, 244, 255
+  132, 144, 174, 255,
+  184, 194, 214, 255,
+  232, 235, 240, 255,
+  255, 253, 246, 255
 ]);
 const softRamp = new THREE.DataTexture(softRampData, 4, 1, THREE.RGBAFormat);
 softRamp.minFilter = THREE.NearestFilter;
@@ -1123,7 +1124,7 @@ function updateTrain(dt){
   winMat.emissiveIntensity = 0.4 + nightFactor*1.8;
 }
 
-/* ============================== RAIL SPARKS + VAPOR + SHOCK RINGS ============================== */
+/* ============================== RAIL SPARKS + SUBTLE VAPOR + SHOCK RINGS ============================== */
 const SPARK_N=90;
 const sparkPos=new Float32Array(SPARK_N*3);
 const sparkData=[];
@@ -1151,12 +1152,13 @@ function updateSparks(dt){
   sparkGeo.attributes.position.needsUpdate=true;
 }
 
-const VAP_N=260;
+// Keep vapor compact & off to the sides so FPV chase view stays crystal clear (no windshield-wiper mist wall)
+const VAP_N=120;
 const vapor=[];
 for(let i=0;i<VAP_N;i++){
   const m=new THREE.SpriteMaterial({map:smokeTex,transparent:true,opacity:0,depthWrite:false,color:0xeaf4ff});
   const s=new THREE.Sprite(m); s.visible=false; scene.add(s);
-  vapor.push({s,active:false,p:new THREE.Vector3(),v:new THREE.Vector3(),life:0,max:1,size:10,peakA:0.55});
+  vapor.push({s,active:false,p:new THREE.Vector3(),v:new THREE.Vector3(),life:0,max:1,size:5,peakA:0.22});
 }
 function emitVapor(n, burst){
   let cnt=0;
@@ -1166,30 +1168,30 @@ function emitVapor(n, burst){
   for(let i=0;i<VAP_N && cnt<n;i++){
     const v=vapor[i]; if(v.active) continue;
     v.active=true; cnt++;
-    const along = burst ? (11 - Math.random()*16) : (12 - Math.random()*24);
+    const along = 8 - Math.random()*28;
     const ang = Math.random()*6.283;
-    const rad = (along > 5 ? 1.8 : 3.5 + (5 - along)*0.32) + Math.random()*3.2;
+    const rad = 3.2 + Math.random()*2.5;
     const rx = Math.cos(ang), ry = Math.sin(ang);
-    v.p.copy(trainPos).addScaledVector(fwd, along).addScaledVector(sideV, rx*rad).addScaledVector(upV, ry*rad + 2.2);
-    const blastOut = (burst ? 48 : 26) * (0.7 + Math.random()*0.6);
-    v.v.set((sideV.x*rx + upV.x*ry)*blastOut - fwd.x*mach*52, (sideV.y*rx + upV.y*ry)*blastOut - fwd.y*mach*52 + 6, (sideV.z*rx + upV.z*ry)*blastOut - fwd.z*mach*52);
-    v.max=v.life = (burst?0.75:0.42) + Math.random()*0.32;
-    v.size = (burst?18:11) + Math.random()*11;
-    v.peakA = burst ? 0.72 : (mach>=1.8 ? 0.56 : 0.48);
+    v.p.copy(trainPos).addScaledVector(fwd, along).addScaledVector(sideV, rx*rad).addScaledVector(upV, ry*rad + 1.8);
+    const blastOut = (burst ? 26 : 14) * (0.7 + Math.random()*0.5);
+    v.v.set((sideV.x*rx + upV.x*ry)*blastOut - fwd.x*mach*36, (sideV.y*rx + upV.y*ry)*blastOut - fwd.y*mach*36 + 3, (sideV.z*rx + upV.z*ry)*blastOut - fwd.z*mach*36);
+    v.max=v.life = (burst?0.5:0.28) + Math.random()*0.18;
+    v.size = (burst?9:5.5) + Math.random()*4.5;
+    v.peakA = burst ? 0.32 : 0.16;
     v.s.visible=true;
   }
 }
 function updateVapor(dt){
-  if(mach>=0.92) emitVapor(mach>=1.85 ? 9 : 6, false);
+  if(mach>=0.92) emitVapor(3, false);
   for(let i=0;i<VAP_N;i++){
     const v=vapor[i]; if(!v.active) continue;
     v.life-=dt;
     if(v.life<=0){ v.active=false; v.s.visible=false; v.s.material.opacity=0; continue; }
     v.p.addScaledVector(v.v,dt);
-    v.v.multiplyScalar(Math.exp(-dt*2.4));
+    v.v.multiplyScalar(Math.exp(-dt*2.6));
     const t=1-v.life/v.max;
     v.s.position.copy(v.p);
-    const sc=v.size*(0.55+t*1.9);
+    const sc=v.size*(0.5+t*1.1);
     v.s.scale.set(sc,sc,1);
     v.s.material.opacity=v.peakA*Math.sin(Math.PI*t);
   }
@@ -1273,7 +1275,7 @@ function boomAt(pos, strength){
   const d=camera.position.distanceTo(pos);
   spawnRing(pos,1); spawnRing(pos,1.25);
   cloudShockwave(pos, 550, 90*strength);
-  emitVapor(26,true);
+  emitVapor(18,true);
   shake+=clamp(1200/(d+180),0.1,1.0)*strength;
   playBoom(pos);
 }
@@ -1367,7 +1369,7 @@ function updateSky(dt){
   const fogC=bot.clone().lerp(new THREE.Color(0x8899aa), weather==='fog'?0.5:(weather==='storm'?0.45:0.12));
   if(weather==='storm') fogC.multiplyScalar(0.55);
   scene.fog.color.copy(fogC);
-  if(weather==='clear'){ scene.fog.near=400; scene.fog.far=(camMode===3 ? 68000 : 48000); fogBoost+=(0-fogBoost)*dt; }
+  if(weather==='clear'){ scene.fog.near=600; scene.fog.far=(camMode===3 ? 68000 : 48000); fogBoost+=(0-fogBoost)*dt; }
   else if(weather==='fog'){ scene.fog.near=30; scene.fog.far=1500; fogBoost+=(1-fogBoost)*dt*0.7; }
   else { scene.fog.near=60; scene.fog.far=3600; fogBoost+=(0.25-fogBoost)*dt; }
 
@@ -1388,7 +1390,7 @@ function updateSky(dt){
   windZ=lerp(windZ,Math.sin(time*0.23)*gust*0.4,dt*0.5);
 }
 
-/* ============================== CAMERAS (SINGLE NON-BOUNCING LOOP) ============================== */
+/* ============================== CAMERAS (PULLBACK & DOWNWARD FRAMING, ZERO BOUNCE) ============================== */
 let camMode=0;
 const camDesired=new THREE.Vector3();
 const lookTarget=new THREE.Vector3();
@@ -1405,43 +1407,74 @@ let smoothCamLook = null;
 
 function updateCamera(dt){
   camera.up.set(0, 1, 0);
-  const fovTarget = camMode===2 ? (function(){ const d=camera.position.distanceTo(trainPos); return d>4000?11:(d>1500?26:45); })() : 60;
+  const fovTarget = camMode===2 ? (function(){ const d=camera.position.distanceTo(trainPos); return d>4000?11:(d>1500?26:45); })() : 62;
   camera.fov+=(fovTarget-camera.fov)*Math.min(1,dt*2.5);
   camera.updateProjectionMatrix();
 
   if(camMode===0){
     const sideV = new THREE.Vector3().crossVectors(trainTan, UP).normalize();
-    if (uHead >= 0.75 && uHead <= 0.88) {
+    const isChasm = (uHead >= 0.75 && uHead <= 0.855);
+    const isEverestClimb = (uHead > 0.855 && uHead <= 0.942);
+    const isEverestDescent = (uHead > 0.942 || uHead < 0.04);
+
+    if (isChasm) {
+      // Back out wide & high over the chasm, looking down into the abyss & rim waterfalls
       camDesired.set(
-        trainPos.x - trainTan.x * 165 + sideV.x * 95,
-        trainPos.y + 230,
-        trainPos.z - trainTan.z * 165 + sideV.z * 95
+        trainPos.x - trainTan.x * 260 + sideV.x * 160,
+        trainPos.y + 260,
+        trainPos.z - trainTan.z * 260 + sideV.z * 160
       );
       lookTarget.set(
-        trainPos.x * 0.65 + CHASM_PT.x * 0.35,
-        trainPos.y - 210,
-        trainPos.z * 0.65 + CHASM_PT.z * 0.35
+        trainPos.x * 0.55 + CHASM_PT.x * 0.45,
+        trainPos.y - 240,
+        trainPos.z * 0.55 + CHASM_PT.z * 0.45
+      );
+    } else if (isEverestClimb) {
+      // Back away up/out from the mountain climb so the train & steep slope below stay in full view
+      camDesired.set(
+        trainPos.x - trainTan.x * 220 + sideV.x * 95,
+        trainPos.y + 115,
+        trainPos.z - trainTan.z * 220 + sideV.z * 95
+      );
+      lookTarget.set(
+        trainPos.x + trainTan.x * 75,
+        trainPos.y - 55,
+        trainPos.z + trainTan.z * 75
+      );
+    } else if (isEverestDescent) {
+      // Sweeping downhill chase view looking down the mountain grade toward the valley & castle
+      camDesired.set(
+        trainPos.x - trainTan.x * 195 + sideV.x * 75,
+        trainPos.y + 95,
+        trainPos.z - trainTan.z * 195 + sideV.z * 75
+      );
+      lookTarget.set(
+        trainPos.x + trainTan.x * 90,
+        trainPos.y - 65,
+        trainPos.z + trainTan.z * 90
       );
     } else if ((uHead >= 0.25 && uHead <= 0.44) || (uHead >= 0.56 && uHead <= 0.74)) {
+      // City sector: pulled back slightly above the 3rd car back with clean building clearance
       camDesired.set(
-        trainPos.x - trainTan.x * 78 + sideV.x * 8,
-        trainPos.y + 16,
-        trainPos.z - trainTan.z * 78 + sideV.z * 8
+        trainPos.x - trainTan.x * 105 + sideV.x * 14,
+        trainPos.y + 24,
+        trainPos.z - trainTan.z * 105 + sideV.z * 14
       );
       lookTarget.set(
-        trainPos.x + trainTan.x * 80,
-        trainPos.y + 4,
-        trainPos.z + trainTan.z * 80
+        trainPos.x + trainTan.x * 85,
+        trainPos.y - 4,
+        trainPos.z + trainTan.z * 85
       );
     } else {
+      // Default scenic chase: backed out and angled downward over the terrain below
       camDesired.set(
-        trainPos.x - trainTan.x * 115 + sideV.x * 22,
-        trainPos.y + 42,
-        trainPos.z - trainTan.z * 115 + sideV.z * 22
+        trainPos.x - trainTan.x * 155 + sideV.x * 42,
+        trainPos.y + 62,
+        trainPos.z - trainTan.z * 155 + sideV.z * 42
       );
       lookTarget.set(
         trainPos.x + trainTan.x * 95,
-        trainPos.y - 16,
+        trainPos.y - 28,
         trainPos.z + trainTan.z * 95
       );
     }
@@ -1551,6 +1584,7 @@ function animate(){
   const dt=clamp(clock.getDelta(),0.0001,0.05);
   time+=dt;
   if (castleFlag) castleFlag.rotation.y = Math.sin(time * 4.5) * 0.22;
+  if (typeof streakTex !== 'undefined') streakTex.offset.y = (streakTex.offset.y - dt * 0.85) % 1;
   updateTrain(dt);
   updateSparks(dt);
   updateVapor(dt);
