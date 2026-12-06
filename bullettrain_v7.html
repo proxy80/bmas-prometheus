@@ -683,12 +683,63 @@
     trainCars.push(car);
   }
 
-  const vaporConeGeo = new THREE.ConeGeometry(16, 42, 32, 1, true);
-  vaporConeGeo.rotateX(-Math.PI / 2);
-  const vaporMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+  // Crushed-Air Mach 1-2 Vapor Cone (Nose-First +Z) + Wispy Mist Trail
+  const vaporGroup = new THREE.Group();
+  const vaporConeGeo = new THREE.ConeGeometry(13.5, 38, 40, 1, true);
+  vaporConeGeo.rotateX(Math.PI / 2); // Tip points +Z (nose-first), flares backward
+  const vaporUniforms = {
+    uTime: { value: 0 },
+    uOpacity: { value: 0.0 }
+  };
+  const vaporMat = new THREE.ShaderMaterial({
+    uniforms: vaporUniforms,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform float uOpacity;
+      varying vec2 vUv;
+      void main() {
+        float noseFade = smoothstep(1.0, 0.72, vUv.y);
+        float tailFade = smoothstep(0.0, 0.55, vUv.y);
+        float ripple = 0.72 + 0.28 * sin(vUv.y * 28.0 - uTime * 22.0 + sin(vUv.x * 18.85) * 2.0);
+        float wisp = 0.75 + 0.25 * cos(vUv.x * 37.7 + uTime * 6.0);
+        float alpha = noseFade * tailFade * ripple * wisp * uOpacity;
+        vec3 col = mix(vec3(0.72, 0.90, 1.0), vec3(1.0, 1.0, 1.0), vUv.y);
+        gl_FragColor = vec4(col, alpha);
+      }
+    `
+  });
   const vaporMesh = new THREE.Mesh(vaporConeGeo, vaporMat);
-  vaporMesh.position.set(0, 2.6, -2);
-  trainCars[0].add(vaporMesh);
+  vaporMesh.position.set(0, 2.2, -4);
+  vaporGroup.add(vaporMesh);
+
+  // Soft Condensation Collar & Swirling Mist Billboards
+  const mistPuffs = [];
+  for (let i = 0; i < 28; i++) {
+    const mMat = new THREE.SpriteMaterial({
+      map: cloudTex,
+      color: 0xeaf6ff,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    const sp = new THREE.Sprite(mMat);
+    sp.userData = { phase: Math.random() * Math.PI * 2 };
+    vaporGroup.add(sp);
+    mistPuffs.push(sp);
+  }
+  trainCars[0].add(vaporGroup);
 
   // =========================================================================
   // 8. SUPERSONIC WEB AUDIO ENGINE (Zone of Silence + N-Wave Boom + Tunnel + Chime)
@@ -1073,9 +1124,22 @@
 
     // 6. Vapor Cone + Shockwave-Reactive Clouds + High-Speed Snow
     const vaporStr = Math.max(0, Math.min(1, (currentMach - 0.92) * 2.2));
-    vaporMat.opacity = vaporStr * 0.34;
-    const cScale = currentMach > 1.0 ? Math.max(0.55, 1.3 / currentMach) : 1.3;
-    vaporMesh.scale.set(cScale, cScale, 1.0 + vaporStr * 0.45);
+    vaporUniforms.uTime.value = elapsed;
+    vaporUniforms.uOpacity.value = vaporStr * 0.42;
+    const cScale = currentMach > 1.0 ? Math.max(0.55, 1.25 / currentMach) : 1.25;
+    vaporMesh.scale.set(cScale, cScale, 1.0 + vaporStr * 0.35);
+
+    for (let i = 0; i < mistPuffs.length; i++) {
+      const mp = mistPuffs[i];
+      const ud = mp.userData;
+      const cycle = ((elapsed * 2.4 + ud.phase) % 1.0);
+      const ang = ud.phase * 3.0 + elapsed * 3.5;
+      const r = (2.0 + cycle * 11.5) * cScale;
+      mp.position.set(Math.cos(ang) * r, 2.2 + Math.sin(ang) * r * 0.72, 11.0 - cycle * 48.0);
+      const sz = (7.0 + cycle * 18.0) * (0.7 + vaporStr * 0.5);
+      mp.scale.set(sz, sz, 1);
+      mp.material.opacity = vaporStr * Math.sin(cycle * Math.PI) * 0.34;
+    }
 
     clouds.forEach((c) => {
       c.sp.position.addScaledVector(leadFrame.tan, -speedMS * dt * 0.35);
