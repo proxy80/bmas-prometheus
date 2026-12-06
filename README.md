@@ -2,6 +2,8 @@
 
 <p align="center"><strong>Click the simulation above to launch the <a href="https://proxy80.github.io/bmas-prometheus/demo.html">Full-Screen Interactive Prometheus Sandbox (demo.html)</a></strong> — test /dev/shm staging, working-dir Auto-Fixer, 8-GPU switching, and the 3D P1–P4 MLP Reactor.</p>
 
+<p align="center">Also see: <a href="#mach-20-shinkansen--local-35b--human-in-the-loop-webgl-benchmark"><strong>Mach 2.0 Shinkansen WebGL Benchmark (bullettrain_v7.html)</strong></a> &amp; <a href="./assets/bullettrain_mach2_banner.svg">Animated SVG Banner</a>.</p>
+
 # BMAS Project Prometheus (`bmas-prometheus`) v1.2.2 — Sovereign Telemetry & Oxmini Copilot
 **Cython-Compiled (`.so`) Bare-Metal Mixture-of-Experts (MoE) `/dev/shm` Zero-Copy Orchestrator, PKI/mTLS Gateway & Live Silicon Telemetry Suite**
 
