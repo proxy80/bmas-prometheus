@@ -1920,90 +1920,6 @@ animate();
 })();
 
 
-/* v8-anime-coastal-vista */
-(function(){
-  if (typeof scene === 'undefined' || typeof camera === 'undefined') return;
-  let animeMode = true;
-
-  // Billowing cumulus cloud dome for bright anime sky backdrop
-  const skyGeo = new THREE.SphereGeometry(62000, 32, 24);
-  const skyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    uniforms: {
-      uTime: { value: 0 },
-      uActive: { value: 1.0 }
-    },
-    vertexShader: `
-      varying vec3 vPos;
-      void main() {
-        vPos = position;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: `
-      varying vec3 vPos;
-      uniform float uTime;
-      uniform float uActive;
-      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
-      float noise(vec2 p) {
-        vec2 i = floor(p), f = fract(p);
-        vec2 u = f * f * (3.0 - 2.0 * f);
-        return mix(
-          mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
-          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-          u.y
-        );
-      }
-      float fbmC(vec2 p) {
-        float v = 0.0, a = 0.5;
-        for (int i = 0; i < 5; i++) {
-          v += a * noise(p);
-          p = p * 2.03 + vec2(13.7, 7.1);
-          a *= 0.5;
-        }
-        return v;
-      }
-      void main() {
-        vec3 dir = normalize(vPos);
-        float h = clamp(dir.y * 1.6 + 0.15, 0.0, 1.0);
-        vec3 skyLow = vec3(0.45, 0.76, 0.96);
-        vec3 skyHigh = vec3(0.09, 0.36, 0.76);
-        vec3 col = mix(skyLow, skyHigh, pow(h, 0.75));
-
-        vec2 uv = dir.xz / (max(dir.y, 0.14) + 0.22) * 1.4 + vec2(uTime * 0.012, -uTime * 0.006);
-        float c = fbmC(uv * 2.2);
-        float puffs = smoothstep(0.46, 0.74, c) * smoothstep(-0.05, 0.35, dir.y);
-        vec3 cloudLit = vec3(0.99, 0.99, 1.0);
-        vec3 cloudShadow = vec3(0.56, 0.71, 0.88);
-        float sunShade = clamp(0.4 + 0.6 * fbmC(uv * 4.5 + 2.0), 0.0, 1.0);
-        vec3 cloudCol = mix(cloudShadow, cloudLit, sunShade);
-        col = mix(col, cloudCol, puffs * 0.92);
-
-        gl_FragColor = vec4(col, uActive * 0.85);
-      }
-    `,
-    transparent: true
-  });
-  const skyDome = new THREE.Mesh(skyGeo, skyMat);
-  scene.add(skyDome);
-
-  // Toggle button for Anime Coastal Vista [V]
-  const btn = document.createElement('button');
-  btn.textContent = 'Anime Vista: ON [V]';
-  btn.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:999;padding:6px 10px;border-radius:8px;border:1px solid rgba(125,211,252,0.45);background:rgba(8,14,26,0.78);color:#e0f2fe;font-family:monospace;font-size:11px;cursor:pointer;';
-  function toggleVista() {
-    animeMode = !animeMode;
-    skyMat.uniforms.uActive.value = animeMode ? 1.0 : 0.0;
-    btn.textContent = 'Anime Vista: ' + (animeMode ? 'ON' : 'OFF') + ' [V]';
-  }
-  btn.addEventListener('click', toggleVista);
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'v' || e.key === 'V') toggleVista();
-  });
-  document.body.appendChild(btn);
-
-})();
 
 
 /* v8-mach2-grade-physics */
@@ -2028,6 +1944,175 @@ animate();
     const du = (speedUnitsPerSec * dtStep) / Math.max(1, curveLen);
     u = (u + du) % 1.0;
   }, 50);
+})();
+
+
+/* v8-real-anime-cel-pass */
+(function(){
+  if (typeof scene === 'undefined' || typeof camera === 'undefined') return;
+
+  // 4-step toon gradient map for crisp anime light/shadow bands
+  const rampData = new Uint8Array([
+    75,  75,  75,  255,
+    145, 145, 145, 255,
+    215, 215, 215, 255,
+    255, 255, 255, 255
+  ]);
+  const toonRamp = new THREE.DataTexture(rampData, 4, 1, THREE.RGBAFormat);
+  toonRamp.minFilter = THREE.NearestFilter;
+  toonRamp.magFilter = THREE.NearestFilter;
+  toonRamp.needsUpdate = true;
+
+  let animeEnabled = true;
+  const convertedMaterials = [];
+
+  function convertToAnimeToon() {
+    scene.traverse((obj) => {
+      if (!obj.isMesh || !obj.material) return;
+      if (obj.userData && obj.userData.isAnimeSky) return;
+
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      const nextMats = mats.map((m) => {
+        if (m.userData && m.userData.toonClone) return m.userData.toonClone;
+        if (m.isMeshBasicMaterial) return m;
+
+        const baseCol = m.color ? m.color.clone() : new THREE.Color(0xffffff);
+        // Boost saturation/contrast slightly for that illustrated coastal look
+        baseCol.offsetHSL(0, 0.08, 0.03);
+
+        const toon = new THREE.MeshToonMaterial({
+          color: baseCol,
+          map: m.map || null,
+          gradientMap: toonRamp,
+          vertexColors: !!m.vertexColors,
+          emissive: m.emissive ? m.emissive.clone() : new THREE.Color(0x000000),
+          emissiveMap: m.emissiveMap || null,
+          emissiveIntensity: m.emissiveIntensity || 0,
+          side: m.side,
+          transparent: !!m.transparent,
+          opacity: m.opacity !== undefined ? m.opacity : 1.0,
+          wireframe: !!m.wireframe
+        });
+        m.userData = m.userData || {};
+        m.userData.toonClone = toon;
+        convertedMaterials.push({ orig: m, toon: toon, mesh: obj, origArr: Array.isArray(obj.material) });
+        return toon;
+      });
+
+      if (animeEnabled) {
+        obj.material = Array.isArray(obj.material) ? nextMats : nextMats[0];
+      }
+    });
+  }
+
+  function applyAnimeToggle(state) {
+    animeEnabled = state;
+    scene.traverse((obj) => {
+      if (!obj.isMesh || (obj.userData && obj.userData.isAnimeSky)) return;
+      if (Array.isArray(obj.material)) {
+        obj.material = obj.material.map((m) =>
+          state ? (m.userData && m.userData.toonClone ? m.userData.toonClone : m)
+                : (m.userData && m.userData.origMat ? m.userData.origMat : m)
+        );
+      } else if (obj.material) {
+        if (state && obj.material.userData && obj.material.userData.toonClone) {
+          const orig = obj.material;
+          orig.userData.toonClone.userData.origMat = orig;
+          obj.material = orig.userData.toonClone;
+        } else if (!state && obj.material.userData && obj.material.userData.origMat) {
+          obj.material = obj.material.userData.origMat;
+        }
+      }
+    });
+    if (skyDome) skyDome.visible = state;
+    if (btn) btn.textContent = 'Anime Cel Look: ' + (state ? 'ON' : 'OFF') + ' [V]';
+  }
+
+  // Towering anime cumulus cloud dome
+  const skyGeo = new THREE.SphereGeometry(68000, 36, 24);
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: {
+      uTime: { value: 0 }
+    },
+    vertexShader: `
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vDir;
+      uniform float uTime;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+      float fbm(vec2 p) {
+        float v = 0.0, a = 0.52;
+        for (int i = 0; i < 5; i++) {
+          v += a * vnoise(p);
+          p = p * 2.05 + vec2(11.3, 19.7);
+          a *= 0.5;
+        }
+        return v;
+      }
+      void main() {
+        vec3 d = normalize(vDir);
+        float elev = clamp(d.y * 1.55 + 0.12, 0.0, 1.0);
+        vec3 horizonBlue = vec3(0.46, 0.80, 0.99);
+        vec3 zenithBlue  = vec3(0.07, 0.34, 0.78);
+        vec3 col = mix(horizonBlue, zenithBlue, pow(elev, 0.72));
+
+        vec2 uv = d.xz / (max(d.y, 0.12) + 0.24) * 1.25 + vec2(uTime * 0.01, -uTime * 0.005);
+        float n = fbm(uv * 2.1);
+        float cloudMask = smoothstep(0.42, 0.70, n) * smoothstep(-0.04, 0.28, d.y);
+        float shade = clamp(0.35 + 0.65 * fbm(uv * 4.8 + 3.4), 0.0, 1.0);
+        vec3 shadowCol = vec3(0.55, 0.72, 0.90);
+        vec3 litCol    = vec3(1.00, 0.99, 0.98);
+        col = mix(col, mix(shadowCol, litCol, shade), cloudMask * 0.96);
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  });
+  const skyDome = new THREE.Mesh(skyGeo, skyMat);
+  skyDome.userData = { isAnimeSky: true };
+  scene.add(skyDome);
+
+  const btn = document.createElement('button');
+  btn.textContent = 'Anime Cel Look: ON [V]';
+  btn.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:999;padding:6px 10px;border-radius:8px;border:1px solid rgba(125,211,252,0.5);background:rgba(8,14,26,0.82);color:#e0f2fe;font-family:monospace;font-size:11px;cursor:pointer;';
+  btn.addEventListener('click', () => applyAnimeToggle(!animeEnabled));
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'v' || e.key === 'V') applyAnimeToggle(!animeEnabled);
+  });
+  document.body.appendChild(btn);
+
+  // Convert scene meshes after initial build & keep sky dome/uniforms synced each frame
+  setTimeout(convertToAnimeToon, 100);
+
+  const origAnimate = window.requestAnimationFrame;
+  let lastT = performance.now();
+  function syncAnimeFrame() {
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - lastT) * 0.001);
+    lastT = now;
+    if (animeEnabled && skyDome) {
+      skyMat.uniforms.uTime.value += dt;
+      skyDome.position.copy(camera.position);
+    }
+    origAnimate(syncAnimeFrame);
+  }
+  origAnimate(syncAnimeFrame);
 })();
 
 </body>
