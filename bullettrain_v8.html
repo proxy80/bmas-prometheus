@@ -223,6 +223,39 @@ function terrainH(x,z){
       h = lerp(h, deepFloor, chasmMask * 0.97);
     }
   }
+  /* v8-everest-solid-mass-and-chasm */
+  if (typeof curve !== 'undefined') {
+    const tunStart = curve.getPointAt(0.805);
+    const dTun = Math.hypot(x - tunStart.x, z - tunStart.z);
+    const chasmFactor = 1.0 - smoothstep(550, 4200, dTun);
+    if (chasmFactor > 0.004) {
+      const wallTerrace = Math.sin(dTun * 0.012) * 85 + Math.cos(dTun * 0.025) * 32;
+      h = lerp(h, -4300 + wallTerrace, chasmFactor * 0.97);
+    }
+
+    // Solid physical mountain body directly beneath and flanking the climb & descent (u = 0.83..0.995)
+    let nearClimbY = null, bestClimbD2 = 1e14;
+    for (let i = 0; i < trackPts.length; i += 2) {
+      const frac = i / trackPts.length;
+      if (frac >= 0.83 && frac <= 0.995) {
+        const dx = x - trackPts[i].x, dz = z - trackPts[i].z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < bestClimbD2) { bestClimbD2 = d2; nearClimbY = trackPts[i].y; }
+      }
+    }
+    if (nearClimbY !== null) {
+      const distMtn = Math.sqrt(bestClimbD2);
+      const mtnMask = 1.0 - smoothstep(90, 5600, distMtn);
+      if (mtnMask > 0.004) {
+        const naturalSlope = Math.max(0, (distMtn - 90) * 0.36);
+        const crag = fbm(x * 0.0014 + 11, z * 0.0014 - 7) * 240 * (1.0 - smoothstep(90, 2600, distMtn));
+        const solidMountainH = (nearClimbY - 26) - naturalSlope + crag;
+        if (solidMountainH > h) {
+          h = lerp(h, solidMountainH, mtnMask);
+        }
+      }
+    }
+  }
   // Strict corridor clearance so hills & ridges never poke through or clip the viaduct
   let minD2 = 1e12, trackY = 9999;
   for(let i=0;i<trackPts.length;i++){
@@ -2009,6 +2042,31 @@ animate();
       prevY = trainPos.y;
     }
   }, 40);
+})();
+
+
+/* v8-mach2-grade-physics */
+(function(){
+  if (typeof curve === 'undefined' || typeof curveLen === 'undefined') return;
+  let gradeMachBoost = 0;
+  setInterval(() => {
+    if (typeof u === 'undefined' || typeof mach === 'undefined' || typeof trainPos === 'undefined') return;
+    const dtStep = 0.05;
+    const uAhead = ((u + 0.004) % 1 + 1) % 1;
+    const pAhead = curve.getPointAt(uAhead);
+    const horizDist = Math.max(1, Math.hypot(pAhead.x - trainPos.x, pAhead.z - trainPos.z));
+    const slope = (pAhead.y - trainPos.y) / horizDist; // negative = downhill, positive = uphill
+
+    // Downhill mountain slope builds speed (roller-coaster / gravity assist); uphill climb applies moderate drag
+    const targetBoost = clamp(-slope * 1.45, -0.35, 0.65);
+    gradeMachBoost += (targetBoost - gradeMachBoost) * 0.12;
+
+    const effectiveMach = Math.max(1.15, mach + gradeMachBoost);
+    // 1 world unit = 2 meters; Mach 1 = 343 m/s = 171.5 units/s; Mach 2 = 343 units/s
+    const speedUnitsPerSec = effectiveMach * 171.5;
+    const du = (speedUnitsPerSec * dtStep) / Math.max(1, curveLen);
+    u = (u + du) % 1.0;
+  }, 50);
 })();
 
 </body>
