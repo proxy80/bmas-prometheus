@@ -252,7 +252,7 @@ Open `summer_palace.html` directly in any modern WebGL-enabled browser (or serve
 
 Built on a bare-metal **NVIDIA RTX 3070 (8 GB VRAM)** using **Prometheus** running **Qwen4-35B** behind our transparent **Smart Proxy (`:8000` front door / `:8085` control plane)**—then refined through human-in-the-loop engineering.
 
-- **Live Single-File WebGL Simulation:** [`bullettrain_v7.html` (Launch Live Demo)](https://proxy80.github.io/bmas-prometheus/bullettrain_v7.html)
+- **Live Single-File WebGL Simulation:** [`bullettrain_v7.html` (Launch Live Demo)](https://proxy80.github.io/bmas-prometheus/bullettrain_v8.html)
 - **What Qwen4-35B + Smart Proxy Generated:** Full 20-mile closed-loop spline viaduct, procedural smoke/mist billboards, Web Audio API speed-of-sound acoustic delay (`343 m/s`) for sonic booms and lightning, Fresnel lake shader, and 4 dynamic cameras—verified through the Smart Proxy static syntax gate.
 - **What Human Engineering Refined:** Fixed runtime WebGL `InstancedMesh` binding, flipped forward train kinematics, built the continuous Mach 1–2 crushed-air bow cushion, added night forward spotlights, carved a clean mountain-pass corridor, and upgraded the viaduct to a 3D textured concrete deck with ballast, sleepers, and wheel-aligned steel rails.
 
