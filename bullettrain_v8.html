@@ -209,8 +209,8 @@ inDir.normalize();
   }
 }
 
-/* Snow/ridge guard: >0 when very close to the track corridor (used to keep
-   snow banks & crags off the deck so the train never clips terrain). */
+/* Snow/ridge guard: >0 when close to the track corridor (used to keep snow
+   banks & crags off the deck so the train never clips terrain). */
 let _trackNear = 0;
 
 function terrainH(x,z){
@@ -284,8 +284,10 @@ function terrainH(x,z){
   const ld = Math.sqrt((x-LAKE.x)*(x-LAKE.x)+(z-LAKE.z)*(z-LAKE.z));
   h = lerp(h, -14, 1-smoothstep(330,660,ld));
 
-  /* STRICT TRACK CORRIDOR CLEARANCE: wide + deep carve so no hill, ridge,
-     Everest peak or snow bank can ever intersect the deck/viaduct. */
+  /* STRICT TRACK CORRIDOR CLEARANCE (applied LAST, after all mountain/ridge/
+     snow elevation): within 650 units of ANY track point terrain is held
+     STRICTLY at or below (trackY - 65), ramping smoothly out to 1300 units.
+     The train and viaduct therefore ride cleanly above terrain and snow. */
   let minD2 = 1e12, trackY = 9999;
   for(let i=0;i<trackPts.length;i+=2){
     const dx=x-trackPts[i].x, dz=z-trackPts[i].z;
@@ -293,10 +295,10 @@ function terrainH(x,z){
     if(d2<minD2){ minD2=d2; trackY=trackPts[i].y; }
   }
   const td = Math.sqrt(minD2);
-  _trackNear = 1.0 - smoothstep(420, 900, td);
-  if(td < 1100){
-    const maxH = trackY - 55;
-    if(h > maxH) h = lerp(maxH, h, smoothstep(520, 1100, td));
+  _trackNear = 1.0 - smoothstep(650, 1300, td);
+  if(td < 1300){
+    const maxH = trackY - 65;
+    if(h > maxH) h = lerp(maxH, h, smoothstep(650, 1300, td));
   }
   return h;
 }
@@ -392,6 +394,30 @@ const starMat = new THREE.PointsMaterial({color:0xffffff,size:1.6,sizeAttenuatio
 scene.add(new THREE.Points(starGeo, starMat));
 
 /* ============================== TERRAIN & TURQUOISE BAY ============================== */
+/* Ocean shader with a chasm hole: fragments within uR of the chasm center are
+   DISCARDED so the deep basin stays an open empty abyss — no flat water sheet
+   ever covers or sits across the canyon. */
+function makeWaterPlaneMat(colHex, alphaBase, holeR){
+  return new THREE.ShaderMaterial({
+    uniforms:{
+      uCol:{value:new THREE.Color(colHex)},
+      uChasm:{value:new THREE.Vector2(CHASM_PT.x, CHASM_PT.z)},
+      uR:{value:holeR},
+      uA:{value:alphaBase}
+    },
+    transparent:true, depthWrite:false,
+    vertexShader:'varying vec3 vW; void main(){ vec4 wp=modelMatrix*vec4(position,1.0); vW=wp.xyz; gl_Position=projectionMatrix*viewMatrix*wp; }',
+    fragmentShader:[
+      'uniform vec3 uCol; uniform vec2 uChasm; uniform float uR; uniform float uA; varying vec3 vW;',
+      'void main(){',
+      ' float d=distance(vW.xz,uChasm);',
+      ' if(d<uR) discard;',
+      ' float fade=smoothstep(uR,uR+900.0,d);',
+      ' vec3 col=mix(vec3(0.45,0.95,0.88),uCol,fade);',
+      ' gl_FragColor=vec4(col,uA*(0.45+0.55*fade)); }'
+    ].join('\n')
+  });
+}
 {
   const seg=180, size=52000;
   const geo=new THREE.PlaneGeometry(size,size,seg,seg);
@@ -421,11 +447,11 @@ scene.add(new THREE.Points(starGeo, starMat));
     else if(h < 10) tmp.copy(cSand).lerp(cGrass, smoothstep(-5, 10, h));
     else if(h > 640){
       tmp.copy(cSnow);
-      /* Snow clearance near the track corridor: blend to rock so no snow
-         banks visually bury the deck on climbs / crests. */
-      if(_trackNear > 0.02) tmp.lerp(cRock, _trackNear * 0.85);
+      /* Snow clearance in the track corridor: blend to rock so no snow cap
+         visually buries the deck on the Everest climb / crest / descent. */
+      if(_trackNear > 0.02) tmp.lerp(cRock, _trackNear * 0.9);
     }
-    else if(h > 380) tmp.copy(cRock).lerp(cSnow, smoothstep(380,640,h)*(0.4+0.6*nv)*(1-_trackNear*0.6));
+    else if(h > 380) tmp.copy(cRock).lerp(cSnow, smoothstep(380,640,h)*(0.4+0.6*nv)*(1-_trackNear*0.7));
     else if(h > 140) tmp.copy(cGrass).lerp(cRock, smoothstep(140,380,h));
     else {
       tmp.copy(cGrass).lerp(cDry, nv*0.65);
@@ -439,19 +465,19 @@ scene.add(new THREE.Points(starGeo, starMat));
   geo.computeVertexNormals();
   scene.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({vertexColors:true})));
 
-  /* Bright turquoise/blue ocean bay with shoreline contrast */
+  /* Bright turquoise ocean — chasm punched open (no water over the abyss) */
   const oceanMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(54000, 54000),
-    new THREE.MeshLambertMaterial({color:0x14c8de, transparent:true, opacity:0.85})
+    makeWaterPlaneMat(0x14c8de, 0.85, 2400.0)
   );
   oceanMesh.rotation.x = -Math.PI / 2;
   oceanMesh.position.y = -4.5;
   scene.add(oceanMesh);
 
-  /* Shallow shoreline ring for turquoise-to-sapphire contrast */
+  /* Shallow shoreline ring for turquoise-to-sapphire contrast (also chasm-aware) */
   const shoreMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(54000, 54000),
-    new THREE.MeshLambertMaterial({color:0x5fe8d8, transparent:true, opacity:0.35})
+    makeWaterPlaneMat(0x5fe8d8, 0.35, 2560.0)
   );
   shoreMesh.rotation.x = -Math.PI / 2;
   shoreMesh.position.y = -4.2;
@@ -493,7 +519,7 @@ water.position.copy(LAKE); water.position.y=-2;
 water.rotation.x=-Math.PI/2;
 scene.add(water);
 
-/* ============================== VIADUCT DECK / RAILS / PIERS / CATENARY ============================== */
+/* ============================== VIADUCT DECK / RAILS / PIERS ============================== */
 function buildRibbon(off, halfW, yOff, mat){
   const S=1600;
   const pos=new Float32Array((S+1)*2*3);
@@ -549,36 +575,30 @@ for(const rx of [-1.35, 1.35]){
   scene.add(buildRibbon(rx, 0.24, 0.28, railMat));
 }
 
-/* Overhead catenary / contact wires along the whole corridor */
-const wireMat=new THREE.MeshBasicMaterial({color:0x37414f});
-scene.add(buildRibbon( 2.9, 0.13, 9.8, wireMat));
-scene.add(buildRibbon(-2.9, 0.13, 9.8, wireMat));
-scene.add(buildRibbon( 0.0, 0.11, 8.4, wireMat));
+/* Night route lighting: glowing cyan trackside lights + red power/guide
+   beacons along the deck edges. Replaces the old telephone-pole catenary
+   masts entirely — the route is clearly illuminated at night with no clutter. */
+const trackLightsMat = new THREE.PointsMaterial({color:0x9fe8ff, size:15, map:glowTex, transparent:true, opacity:0.3, depthWrite:false, blending:THREE.AdditiveBlending});
+const beaconMat = new THREE.PointsMaterial({color:0xff3b30, size:11, map:glowTex, transparent:true, opacity:0.25, depthWrite:false, blending:THREE.AdditiveBlending});
 {
-  /* Grounded masts + crossarms every ~30 m of track */
-  const mastG=new THREE.CylinderGeometry(0.35,0.45,11.5,6); mastG.translate(0,5.75,0);
-  const armG=new THREE.BoxGeometry(7.2,0.45,0.45); armG.translate(0,10.55,0);
-  const mastM=new THREE.MeshLambertMaterial({color:0x4b5563});
-  const N=520;
-  const masts=new THREE.InstancedMesh(mastG,mastM,N);
-  const arms=new THREE.InstancedMesh(armG,mastM,N);
-  const d=new THREE.Object3D();
-  const p=new THREE.Vector3(),t=new THREE.Vector3(),s=new THREE.Vector3();
-  const m4=new THREE.Matrix4();
+  const N=340;
+  const tp=new Float32Array(N*2*3), bp=new Float32Array(N*2*3);
+  const p=new THREE.Vector3(), t=new THREE.Vector3(), s=new THREE.Vector3();
   for(let i=0;i<N;i++){
     const u=i/N;
     curve.getPointAt(u,p); curve.getTangentAt(u,t);
     s.crossVectors(t,UP).normalize();
-    m4.makeBasis(s,UP,t);
-    d.position.set(p.x,p.y+0.3,p.z);
-    d.quaternion.setFromRotationMatrix(m4);
-    d.updateMatrix();
-    masts.setMatrixAt(i,d.matrix);
-    arms.setMatrixAt(i,d.matrix);
+    const o=i*6;
+    tp[o]=p.x+s.x*7.0;  tp[o+1]=p.y+1.6; tp[o+2]=p.z+s.z*7.0;
+    tp[o+3]=p.x-s.x*7.0; tp[o+4]=p.y+1.6; tp[o+5]=p.z-s.z*7.0;
+    bp[o]=p.x+s.x*7.4;  bp[o+1]=p.y+4.4; bp[o+2]=p.z+s.z*7.4;
+    bp[o+3]=p.x-s.x*7.4; bp[o+4]=p.y+4.4; bp[o+5]=p.z-s.z*7.4;
   }
-  masts.instanceMatrix.needsUpdate=true;
-  arms.instanceMatrix.needsUpdate=true;
-  scene.add(masts, arms);
+  const tg=new THREE.BufferGeometry(); tg.setAttribute('position',new THREE.BufferAttribute(tp,3));
+  const bg=new THREE.BufferGeometry(); bg.setAttribute('position',new THREE.BufferAttribute(bp,3));
+  const tPts=new THREE.Points(tg,trackLightsMat); tPts.frustumCulled=false;
+  const bPts=new THREE.Points(bg,beaconMat); bPts.frustumCulled=false;
+  scene.add(tPts,bPts);
 }
 
 {
@@ -654,10 +674,11 @@ let castleFlag = null;
   scene.add(trunk); scene.add(leaf);
 }
 
-/* ============================== TWIN CITIES + SHORELINE VILLAGE + LIT WINDOWS + BRIDGES + KARST + FALLS ============================== */
+/* ============================== TWIN CITIES + VILLAGE + GLOW + BRIDGES + KARST + FALLS ============================== */
 const CITY_BUILDINGS = [];
 const karstMistGroup = new THREE.Group();
 const fallsMistGroup = [];
+const cityGlowSprites = [];
 {
   /* Darker facade material so the lit windows always read clearly */
   const bMat=new THREE.MeshLambertMaterial({color:0x2b3648});
@@ -746,6 +767,41 @@ const fallsMistGroup = [];
       beaconInst.instanceMatrix.needsUpdate=true;
       scene.add(beaconInst);
     }
+
+    /* Night city ambience: warm/cool glow auras on the towers plus a broad
+       horizon light spread over the urban basin, so at night the city reads
+       as a glowing skyline across the dark horizon (Albuquerque-style),
+       not black obelisks with pinpricks. Opacity is driven by nightFactor. */
+    const tallForGlow = CITY_BUILDINGS.filter(b=>!b.house);
+    if (tallForGlow.length > 0) {
+      for (let i = 0; i < Math.min(tallForGlow.length, 14); i++) {
+        const b = tallForGlow[Math.floor(i * tallForGlow.length / 14)];
+        const warmGlow = (i % 2 === 0);
+        const gm = new THREE.SpriteMaterial({
+          map: glowTex, color: warmGlow ? 0xffa85c : 0x66d9ff,
+          transparent: true, opacity: 0, depthWrite: false,
+          blending: THREE.AdditiveBlending
+        });
+        const sp = new THREE.Sprite(gm);
+        sp.position.set(b.x, b.baseY + (b.topY - b.baseY) * 0.55, b.z);
+        const gs = 900 + h2(i, 3.3) * 900;
+        sp.scale.set(gs * 1.6, gs, 1);
+        sp.userData = { base: 0.30 + h2(i, 9.1) * 0.22 };
+        cityGlowSprites.push(sp);
+        scene.add(sp);
+      }
+      const cx = tallForGlow.reduce((s,b)=>s+b.x,0)/tallForGlow.length;
+      const cz = tallForGlow.reduce((s,b)=>s+b.z,0)/tallForGlow.length;
+      const hg = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glowTex, color: 0xffb46a, transparent: true, opacity: 0,
+        depthWrite: false, blending: THREE.AdditiveBlending
+      }));
+      hg.position.set(cx, 300, cz);
+      hg.scale.set(9500, 3800, 1);
+      hg.userData = { base: 0.20 };
+      cityGlowSprites.push(hg);
+      scene.add(hg);
+    }
   }
 
   /* ALWAYS-LIT CITY + VILLAGE WINDOWS: additive glow points on all four
@@ -795,7 +851,7 @@ const fallsMistGroup = [];
     }
   }
 
-  // Bridge towers & downward stay cables (straight, deck-plane aligned)
+  /* Bridge towers & stay cables — straight, deck-plane aligned, no canting */
   const pMat = new THREE.MeshLambertMaterial({color:0xcbd5e1});
   const cMat = new THREE.MeshBasicMaterial({color:0x38bdf8});
   [0.462, 0.488, 0.512, 0.538, 0.785, 0.805, 0.825].forEach((bu) => {
@@ -842,8 +898,8 @@ const fallsMistGroup = [];
     scene.add(tower);
   });
 
-  /* Niagara-scale curtain waterfalls: wide sheets spilling over the rim from
-     the bay/ocean side down into the deep canyon floor, with base mist. */
+  /* Wide cascading curtain waterfalls: broad sheets spilling from the true
+     canyon rim down to the deep canyon floor (~-1290), with plunge mist. */
   const wfMat = new THREE.MeshBasicMaterial({
     map: streakTex, color: 0xdff4ff, transparent: true, opacity: 0.82,
     side: THREE.DoubleSide, depthWrite: false
@@ -856,18 +912,18 @@ const fallsMistGroup = [];
   const fallDir = new THREE.Vector3(bayPt.x - CHASM_PT.x, 0, bayPt.z - CHASM_PT.z).normalize();
   for(let c=0;c<3;c++){
     const dirA = fallDir.clone().applyAxisAngle(UP, (c-1)*0.38);
-    const rimR = 1180 + (c%2)*280;
+    const rimR = 2650 + (c%2)*300;
     const rx = CHASM_PT.x + dirA.x*rimR;
     const rz = CHASM_PT.z + dirA.z*rimR;
-    const rimY = 165 + c*35;
+    const rimY = Math.max(60, terrainH(rx, rz) + 30);
     const botY = -1290;
     const H = rimY - botY;
     const perp = new THREE.Vector3(-dirA.z, 0, dirA.x);
     const faceAng = Math.atan2(CHASM_PT.x - rx, CHASM_PT.z - rz);
     /* Two nested sheets per cluster = broad curtain, not thin lines */
     for(let s=0;s<2;s++){
-      const w = 330 - s*100;
-      const off = (s - 0.5) * 150;
+      const w = 420 - s*130;
+      const off = (s - 0.5) * 180;
       const sheet = new THREE.Mesh(new THREE.PlaneGeometry(w, H, 1, 6), s===0?wfMatSoft:wfMat);
       sheet.position.set(rx + perp.x*off, rimY - H*0.5, rz + perp.z*off);
       sheet.rotation.set(0, faceAng, 0);
@@ -878,8 +934,8 @@ const fallsMistGroup = [];
       const mist=new THREE.Sprite(new THREE.SpriteMaterial({
         map:smokeTex, color:0xf2fbff, transparent:true, opacity:0.4, depthWrite:false
       }));
-      mist.position.set(rx + (Math.random()-0.5)*280, botY + 130 + Math.random()*180, rz + (Math.random()-0.5)*280);
-      const ms = 420 + Math.random()*240;
+      mist.position.set(rx + (Math.random()-0.5)*320, botY + 130 + Math.random()*180, rz + (Math.random()-0.5)*320);
+      const ms = 460 + Math.random()*260;
       mist.scale.set(ms, ms*0.7, 1);
       mist.userData={baseY:mist.position.y, phase:Math.random()*6.283};
       fallsMistGroup.push(mist);
@@ -887,12 +943,13 @@ const fallsMistGroup = [];
     }
   }
 
-  // Zhangjiajie karst pillars & mist (u = 0.64..0.76)
+  /* Zhangjiajie karst pillars, hanging vines, valley mist (u = 0.64..0.76) */
   const pillarCount = 64;
   const pGeo = new THREE.CylinderGeometry(34, 72, 1, 9, 4, false);
   pGeo.translate(0, 0.5, 0);
   const pInst = new THREE.InstancedMesh(pGeo, new THREE.MeshLambertMaterial({color: 0x7c8a78}), pillarCount);
   const kd = new THREE.Object3D();
+  const pillarData = [];
   let placed = 0;
   for (let i = 0; i < pillarCount * 3 && placed < pillarCount; i++) {
     const uP = 0.645 + ((i * 0.11) % 0.11);
@@ -912,6 +969,7 @@ const fallsMistGroup = [];
     kd.rotation.set(0, h2(i, 7.7) * Math.PI * 2, 0);
     kd.updateMatrix();
     pInst.setMatrixAt(placed, kd.matrix);
+    pillarData.push({px, pz, gY, spireH, radScale});
 
     if (placed % 2 === 0) {
       const mist = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -923,11 +981,56 @@ const fallsMistGroup = [];
       mist.userData = { baseX: mist.position.x, baseZ: mist.position.z, phase: placed * 0.8 };
       karstMistGroup.add(mist);
     }
+    /* Low drifting valley mist between the spires */
+    const lm = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: smokeTex, color: 0xdfeef8, transparent: true, opacity: 0.32, depthWrite: false
+    }));
+    lm.position.set(px + Math.cos(i*2.1)*180, gY + 100 + (i%3)*70, pz + Math.sin(i*1.7)*180);
+    lm.scale.set(580, 250, 1);
+    lm.userData = { baseX: lm.position.x, baseZ: lm.position.z, phase: i * 1.3 };
+    karstMistGroup.add(lm);
     placed++;
   }
   pInst.count = placed;
   pInst.instanceMatrix.needsUpdate = true;
   scene.add(pInst, karstMistGroup);
+
+  /* Hanging / draping vine & foliage accents on the karst spires */
+  const VINES_PER = 6;
+  const vineG = new THREE.CylinderGeometry(1.6, 0.4, 1, 5); vineG.translate(0, -0.5, 0);
+  const vineM = new THREE.MeshLambertMaterial({color: 0x3f7d33});
+  const vineLeafG = new THREE.ConeGeometry(7, 16, 5); vineLeafG.translate(0, -8, 0);
+  const vineLeafM = new THREE.MeshLambertMaterial({color: 0x4f9440});
+  const vineInst = new THREE.InstancedMesh(vineG, vineM, pillarCount * VINES_PER);
+  const leafInst = new THREE.InstancedMesh(vineLeafG, vineLeafM, pillarCount * VINES_PER);
+  const vd = new THREE.Object3D();
+  let vPlaced = 0;
+  for (let p = 0; p < pillarData.length; p++) {
+    const pd = pillarData[p];
+    for (let v = 0; v < VINES_PER && vPlaced < pillarCount * VINES_PER; v++) {
+      const a = h2(p*7.1+v*3.7, 11.3) * Math.PI * 2;
+      const rr = pd.radScale * (42 + h2(p, v*1.9) * 26);
+      const vx = pd.px + Math.cos(a) * rr;
+      const vz = pd.pz + Math.sin(a) * rr;
+      const vy = pd.gY + pd.spireH * (0.5 + h2(v*2.2, p) * 0.42);
+      const vlen = 70 + h2(v*5.1, p*1.3) * 150;
+      vd.position.set(vx, vy, vz);
+      vd.scale.set(0.9 + h2(p, v)*0.9, vlen, 0.9 + h2(p, v)*0.9);
+      vd.rotation.set((h2(v, p)-0.5)*0.22, 0, (h2(p*2, v)-0.5)*0.22);
+      vd.updateMatrix();
+      vineInst.setMatrixAt(vPlaced, vd.matrix);
+      vd.position.set(vx, vy - vlen, vz);
+      vd.scale.set(1, 1, 1);
+      vd.rotation.set((h2(v, p*3)-0.5)*0.3, 0, (h2(p*4, v)-0.5)*0.3);
+      vd.updateMatrix();
+      leafInst.setMatrixAt(vPlaced, vd.matrix);
+      vPlaced++;
+    }
+  }
+  vineInst.count = leafInst.count = vPlaced;
+  vineInst.instanceMatrix.needsUpdate = true;
+  leafInst.instanceMatrix.needsUpdate = true;
+  scene.add(vineInst, leafInst);
 }
 
 /* ============================== BIRDS ============================== */
@@ -966,8 +1069,8 @@ function updateBirds(){
   birdMesh.instanceMatrix.needsUpdate=true;
 }
 
-/* ============================== HORIZON CUMULUS BANKS (soft sprite puffs) ============================== */
-const PUFF_N=260;
+/* ============================== THICKER VOLUMINOUS CUMULUS CLOUDS ============================== */
+const PUFF_N=420;
 const puff={ pos:new Float32Array(PUFF_N*3), vel:new Float32Array(PUFF_N*3),
   home:new Float32Array(PUFF_N*3), size:new Float32Array(PUFF_N),
   rot:new Float32Array(PUFF_N), rotV:new Float32Array(PUFF_N),
@@ -975,25 +1078,25 @@ const puff={ pos:new Float32Array(PUFF_N*3), vel:new Float32Array(PUFF_N*3),
 const cloudGeo=new THREE.BufferGeometry();
 {
   let idx=0;
-  for(let cI=0;cI<36 && idx<PUFF_N;cI++){
-    const isHorizon = (cI < 14);
-    const a = (cI / 14) * Math.PI * 2;
+  for(let cI=0;cI<52 && idx<PUFF_N;cI++){
+    const isHorizon = (cI < 18);
+    const a = (cI / 18) * Math.PI * 2;
     const p = isHorizon
       ? new THREE.Vector3(Math.cos(a)*21000, 4200 + (cI%3)*1100, Math.sin(a)*21000)
       : curve.getPointAt(Math.random());
     const cx = isHorizon ? p.x : p.x + (Math.random()-0.5)*600;
     const cz = isHorizon ? p.z : p.z + (Math.random()-0.5)*600;
     const cy = isHorizon ? p.y : (p.y + 80 + Math.random()*300);
-    const n = isHorizon ? 5 : (6 + Math.floor(Math.random()*4));
+    const n = isHorizon ? 8 : (9 + Math.floor(Math.random()*5));
     for(let k=0;k<n && idx<PUFF_N;k++,idx++){
       const o=idx*3;
-      puff.pos[o]=puff.home[o]=cx + (k - 2) * (isHorizon ? 850 : 90);
-      puff.pos[o+1]=puff.home[o+1]=cy + (isHorizon ? (k%2)*140 : (Math.random()-0.5)*80);
-      puff.pos[o+2]=puff.home[o+2]=cz + (Math.random()-0.5)*(isHorizon ? 360 : 220);
-      puff.size[idx]= isHorizon ? (2400 + (k%3)*700) : (70 + Math.random()*140);
+      puff.pos[o]=puff.home[o]=cx + (k - 3) * (isHorizon ? 950 : 110);
+      puff.pos[o+1]=puff.home[o+1]=cy + (isHorizon ? (k%3)*160 : (Math.random()-0.5)*100);
+      puff.pos[o+2]=puff.home[o+2]=cz + (Math.random()-0.5)*(isHorizon ? 420 : 260);
+      puff.size[idx]= isHorizon ? (3200 + (k%3)*950) : (115 + Math.random()*195);
       puff.rot[idx]=Math.random()*6.28;
       puff.rotV[idx]=(Math.random()-0.5)*0.08;
-      puff.baseA[idx]= isHorizon ? 0.36 : 0.24;
+      puff.baseA[idx]= isHorizon ? 0.52 : 0.36;
       puff.alpha[idx]=puff.baseA[idx];
       puff.low[idx]=0;
     }
@@ -1011,7 +1114,7 @@ const cloudPts=new THREE.Points(cloudGeo,new THREE.ShaderMaterial({
     'varying float vR; varying float vA;',
     'void main(){ vR=aRot; vA=aAlpha;',
     ' vec4 mv=modelViewMatrix*vec4(position,1.0);',
-    ' gl_PointSize=min(aSize*(1400.0/-mv.z), 900.0);',
+    ' gl_PointSize=min(aSize*(1400.0/-mv.z), 1200.0);',
     ' gl_Position=projectionMatrix*mv; }'
   ].join('\n'),
   fragmentShader:[
@@ -1050,7 +1153,7 @@ function updateClouds(dt){
     let a=puff.baseA[i];
     if(puff.low[i]) a*= (1+fogBoost*2.5);
     if(weather==='storm') a*=1.5;
-    a=Math.min(a,0.52); /* cap so plush tint / storm can never whiteout the sky */
+    a=Math.min(a,0.66); /* safe cap: plush tint / storm can never whiteout the sky */
     puff.alpha[i]+= (a-puff.alpha[i])*dt*1.5;
   }
   cloudGeo.attributes.position.needsUpdate=true;
@@ -1070,7 +1173,7 @@ function cloudShockwave(center, radius, strength){
   }
 }
 
-/* ============================== PLUSH / CEL-SHADE TOGGLE [V] (soft-light grade — no whiteout) ============================== */
+/* ============================== PLUSH / CEL-SHADE TOGGLE [V] ============================== */
 let animeOn = true;
 function setAnimeLook(on){
   animeOn = on;
@@ -1289,14 +1392,11 @@ function ensureAudio(){
     noiseBuf=actx.createBuffer(1,len,actx.sampleRate);
     const d=noiseBuf.getChannelData(0);
     for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
-    /* Continuous rushing-air bed (band-passed noise) — deliberately soft,
-       Doppler/pressure modulated per frame; never a constant blaring roar. */
     rushSrc=actx.createBufferSource(); rushSrc.buffer=noiseBuf; rushSrc.loop=true;
     rushFilter=actx.createBiquadFilter(); rushFilter.type='bandpass'; rushFilter.frequency.value=800; rushFilter.Q.value=0.5;
     rushGain=actx.createGain(); rushGain.gain.value=0;
     rushSrc.connect(rushFilter); rushFilter.connect(rushGain); rushGain.connect(master);
     rushSrc.start();
-    /* Turbine hum oscillator */
     turbOsc=actx.createOscillator(); turbOsc.type='sawtooth'; turbOsc.frequency.value=90;
     const turbFilter=actx.createBiquadFilter(); turbFilter.type='lowpass'; turbFilter.frequency.value=700;
     turbGain=actx.createGain(); turbGain.gain.value=0;
@@ -1310,33 +1410,27 @@ function ensureAudio(){
 }
 function distMeters(pos){ return camera.position.distanceTo(pos)*UNITS_TO_M; }
 
-/* Per-frame physics: propagation delay, Mach-cone containment, Doppler pitch shift */
 const _acDir=new THREE.Vector3(), _acBack=new THREE.Vector3();
 function updateAcoustics(){
   if(!actx||!audioOn) return;
   const t=actx.currentTime;
   const dM=Math.max(20,distMeters(trainPos));
-  /* Acoustic propagation delay: t = distance_meters / 343 */
   lastDelay=dM/C_SOUND_MS;
   const speedMS=Math.max(1.0, mach*C_SOUND_MS);
   _acDir.subVectors(camera.position, trainPos);
   const dLen=Math.max(1,_acDir.length()); _acDir.multiplyScalar(1/dLen);
-  /* Radial closing velocity of the train toward the listener (+ = approaching) */
   const vRadial=speedMS*clamp(trainTan.dot(_acDir),-1,1);
-  /* Doppler: f_obs = f_src * (c / (c - v_radial)), clamped for stability */
   const doppler=clamp(C_SOUND_MS/Math.max(40,C_SOUND_MS-vRadial),0.35,3.2);
-  /* Mach-cone geometry: half-angle mu = asin(1/M); listener inside cone near the shock front */
   let inCone=false, edge=0;
   if(mach>1.0){
     const mu=Math.asin(1.0/mach);
-    _acBack.copy(trainTan).multiplyScalar(-1); /* trail axis behind the train */
+    _acBack.copy(trainTan).multiplyScalar(-1);
     const ang=_acBack.angleTo(_acDir);
     inCone=ang<mu;
-    edge=clamp(1.0-Math.abs(ang-mu)/(mu+0.001),0,1); /* strongest at the cone edge */
+    edge=clamp(1.0-Math.abs(ang-mu)/(mu+0.001),0,1);
   }
   const near=clamp(2800/(dM+350),0,1);
   const pressure=(mach/2)*near;
-  /* Soft, shaped air rush — capped low so it never blares behind the train */
   if(rushGain) rushGain.gain.setTargetAtTime(clamp(pressure*0.13+(inCone?(0.03+0.09*edge):0),0,0.26),t,0.12);
   if(rushFilter) rushFilter.frequency.setTargetAtTime(clamp((300+mach*800)*doppler*(inCone?1.25:1.0),80,8000),t,0.12);
   if(turbGain) turbGain.gain.setTargetAtTime(clamp(pressure*0.032,0,0.055),t,0.15);
@@ -1345,13 +1439,11 @@ function updateAcoustics(){
 
 function playBoom(pos){
   const dM=distMeters(pos);
-  /* Sound arrives only after t_delay = d / 343 */
   const delay=dM/C_SOUND_MS;
   lastDelay=delay;
   if(!actx) return;
   const vol=clamp(2600/(dM+140),0.06,1.1);
   const t0=actx.currentTime+delay;
-  /* Initial shock "crack" — short high-passed noise snap */
   const crack=actx.createBufferSource(); crack.buffer=noiseBuf;
   const cf=actx.createBiquadFilter(); cf.type='highpass'; cf.frequency.value=1400;
   const cg=actx.createGain();
@@ -1359,7 +1451,6 @@ function playBoom(pos){
   cg.gain.exponentialRampToValueAtTime(Math.max(vol*0.7,0.001),t0+0.012);
   cg.gain.exponentialRampToValueAtTime(0.0001,t0+0.09);
   crack.connect(cf); cf.connect(cg); cg.connect(master); crack.start(t0); crack.stop(t0+0.12);
-  /* Double N-wave pressure thump at t0 and t0 + 0.12 s */
   for(const pair of [[t0,vol*0.95],[t0+0.12,vol*0.75]]){
     const tt=pair[0], vv=pair[1];
     const o=actx.createOscillator(); o.type='sine';
@@ -1479,7 +1570,6 @@ function updateSky(dt){
   sunSprite.material.opacity=0.25+dl*0.7;
   moonSprite.material.opacity=nightFactor*0.9;
 
-  /* Deep azure cel-shade day sky; rich mid-tones so nothing washes out */
   const top=new THREE.Color(0x050a18).lerp(new THREE.Color(0x1e6ee6),dl).lerp(new THREE.Color(0x2a3568),sunsetAmt*0.85);
   const bot=new THREE.Color(0x111a30).lerp(new THREE.Color(0x9ed2ff),dl).lerp(new THREE.Color(0xf2925c),sunsetAmt*0.9);
   skyUni.top.value.copy(top); skyUni.bottom.value.copy(bot);
@@ -1498,6 +1588,16 @@ function updateSky(dt){
   if(weather==='fog') ct.lerp(new THREE.Color(0xcfd8e2),0.5);
   tint.lerp(ct,Math.min(1,dt*2));
 
+  /* Night route beacons glow brighter after dark */
+  trackLightsMat.opacity = 0.20 + nightFactor * 0.80;
+  beaconMat.opacity = 0.16 + nightFactor * 0.84;
+
+  /* Night city glow auras + horizon spread fade in after dark */
+  for(let i=0;i<cityGlowSprites.length;i++){
+    const sp=cityGlowSprites[i];
+    sp.material.opacity = sp.userData.base * clamp(nightFactor*1.05 + sunsetAmt*0.3, 0, 1) * (animeOn?1.08:1.0);
+  }
+
   waterUni.uSunDir.value.copy(sun.position).normalize();
   waterUni.uSunCol.value.copy(sun.color).multiplyScalar(0.3+dl*0.9);
   waterUni.uSky.value.copy(bot);
@@ -1508,9 +1608,10 @@ function updateSky(dt){
   windZ=lerp(windZ,Math.sin(time*0.23)*gust*0.4,dt*0.5);
 }
 
-/* ============================== CAMERAS (orbiting FPV chase drone) ============================== */
+/* ============================== CAMERAS (orbit-ahead FPV chase drone) ============================== */
 let camMode=0;
 const camDesired=new THREE.Vector3();
+const camAnchor=new THREE.Vector3();
 const lookTarget=new THREE.Vector3();
 const CHASM_LOOK=new THREE.Vector3(CHASM_PT.x, CHASM_PT.y-170, CHASM_PT.z);
 const castleCamPos=new THREE.Vector3(CASTLE.x + inDir.x*95, terrainH(CASTLE.x,CASTLE.z)+145, CASTLE.z + inDir.z*95);
@@ -1531,35 +1632,42 @@ function updateCamera(dt){
   camera.updateProjectionMatrix();
 
   if(camMode===0){
-    /* ORBITING / PANNING CINEMATIC CHASE DRONE: smoothly circles the train
-       while panning across the landscape — never stuck on one rear view. */
+    /* FPV CHASE DRONE — orbits AHEAD of the train and sweeps/panns around it
+       while always keeping the train in frame, with wide cinematic depth of
+       the mountain climb, chasm, karst pillars and coastal landscape. */
     const sideV = new THREE.Vector3().crossVectors(trainTan, UP).normalize();
     const isChasm = (uHead >= 0.76 && uHead <= 0.855);
 
-    const orbitPhase = time * 0.30 + Math.sin(time * 0.11) * 0.9;
-    const orbitRad = 195 + Math.sin(time * 0.17) * 55;
-    const orbitH = 72 + Math.sin(time * 0.13) * 36;
+    /* Forward anchor ~450 units ahead on the track */
+    const anchorU = (((uHead + 0.0055) % 1) + 1) % 1;
+    curve.getPointAt(anchorU, camAnchor);
+
+    const orbitPhase = time * 0.26 + Math.sin(time * 0.12) * 0.9;
+    const orbitRad = 250 + Math.sin(time * 0.17) * 70;
+    const orbitH = 100 + Math.sin(time * 0.13) * 45;
     const ca = Math.cos(orbitPhase), sa = Math.sin(orbitPhase);
 
     camDesired.set(
-      trainPos.x + ca * orbitRad - trainTan.x * 40,
-      trainPos.y + orbitH,
-      trainPos.z + sa * orbitRad - trainTan.z * 40
+      camAnchor.x + ca * orbitRad - trainTan.x * 90,
+      camAnchor.y + orbitH,
+      camAnchor.z + sa * orbitRad - trainTan.z * 90
     );
 
-    /* Slow lateral pan so the hills, coast, karst, falls and peaks all get seen */
-    const pan = Math.sin(time * 0.21) * 55;
+    /* Pan the look target between train and forward anchor so the train is
+       never lost while peaks / chasm / karst / coast sweep through frame */
+    const pan = Math.sin(time * 0.19) * 70;
+    const lookMix = 0.45 + 0.25 * Math.sin(time * 0.15);
     lookTarget.set(
-      trainPos.x + trainTan.x * 45 + sideV.x * pan,
-      trainPos.y - 10 + Math.sin(time * 0.09) * 16,
-      trainPos.z + trainTan.z * 45 + sideV.z * pan
+      lerp(trainPos.x, camAnchor.x, lookMix) + sideV.x * pan,
+      lerp(trainPos.y, camAnchor.y, lookMix) - 14 + Math.sin(time * 0.09) * 14,
+      lerp(trainPos.z, camAnchor.z, lookMix) + sideV.z * pan
     );
-    if (isChasm) lookTarget.lerp(CHASM_LOOK, 0.35);
+    if (isChasm) lookTarget.lerp(CHASM_LOOK, 0.30);
 
     if (!smoothCamPos) smoothCamPos = camDesired.clone();
     if (!smoothCamLook) smoothCamLook = lookTarget.clone();
 
-    /* Non-bouncing critically-damped chase: slow Y smoothing prevents bounce */
+    /* Non-bouncing critically-damped chase */
     const kXZ = 1 - Math.exp(-4.5 * dt);
     const kY  = 1 - Math.exp(-1.7 * dt);
     const kL  = 1 - Math.exp(-5.0 * dt);
@@ -1572,7 +1680,7 @@ function updateCamera(dt){
     smoothCamLook.y += (lookTarget.y - smoothCamLook.y) * kL;
     smoothCamLook.z += (lookTarget.z - smoothCamLook.z) * kL;
 
-    /* HARD TERRAIN FLOOR: camera never dips below terrainH + 55 */
+    /* HARD TERRAIN FLOOR: camera.position.y >= terrainH(x,z) + 55 */
     const floorY = terrainH(smoothCamPos.x, smoothCamPos.z) + 55;
     if (smoothCamPos.y < floorY) {
       smoothCamPos.y += (floorY - smoothCamPos.y) * Math.min(1, dt * 8);
