@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MACH 2.0 SHINKANSEN — Coastal Cel World</title>
+<title>MACH 1–100 SHINKANSEN — Plasma Edition</title>
 <style>
   html,body{margin:0;padding:0;overflow:hidden;background:#091322;font-family:'Segoe UI',Arial,sans-serif;}
   canvas{display:block;}
@@ -41,6 +41,7 @@
   }
   #bar button:hover{background:rgba(30,70,120,0.85);color:#fff;}
   #bar button.on{background:rgba(40,110,200,0.9);color:#fff;border-color:#7fd0ff;box-shadow:0 0 10px rgba(90,180,255,0.5);}
+  #bar button.machHot{background:rgba(200,80,30,0.9);color:#fff;border-color:#ffb066;box-shadow:0 0 12px rgba(255,150,60,0.55);}
   #hint{position:absolute;top:58px;left:50%;transform:translateX(-50%);color:rgba(190,220,255,0.55);font-size:11px;}
 
 body.v8-hud-hidden > *:not(canvas):not(#v8-hud-restore) { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.3s ease; }
@@ -68,19 +69,21 @@ body.v8-hud-hidden #v8-hud-restore { opacity: 0.8; pointer-events: auto; }
 <div id="plushOverlay"></div>
 <div id="hud">
   <div id="tele">
-    <span class="mach">M <span id="tMach">2.00</span></span>
-    <span><b>KM/H</b> <span id="tKmh">2470</span></span>
+    <span class="mach">M <span id="tMach">1.00</span></span>
+    <span><b>KM/H</b> <span id="tKmh">1235</span></span>
     <span><b>ALT</b> <span id="tAlt">—</span></span>
     <span><b>ZONE</b> <span id="tZone">—</span></span>
     <span><b>WX</b> <span id="tWx">CLEAR</span></span>
+    <span><b>HEAT</b> <span id="tHeat">0%</span></span>
     <span><b>LAST ACOUSTIC DELAY</b> <span id="tDel">—</span></span>
   </div>
-  <div id="hint">Keys: [1-4] cameras &nbsp; [B] boom &nbsp; [M] audio &nbsp; [N] day/night &nbsp; [W] weather &nbsp; [V] plush tint &nbsp; [H] hide HUD</div>
+  <div id="hint">Keys: [1-4] cameras &nbsp; [B] boom &nbsp; [M] audio &nbsp; [N] day/night &nbsp; [W] weather &nbsp; [V] plush tint &nbsp; [H] hide HUD &nbsp; [<] / [>] Mach down/up</div>
   <div id="bar">
     <button data-cam="0" class="on">1 FPV Chase Drone</button>
     <button data-cam="1">2 Castle Overlook</button>
     <button data-cam="2">3 Valley Low-Pass</button>
     <button data-cam="3">4 High Orbit</button>
+    <button id="btnMach">Mach 1-100: M1</button>
     <button id="btnDayNight">Day / Night</button>
     <button id="btnWeather">Weather: Clear</button>
     <button id="btnBoom">Trigger Sonic Boom [B]</button>
@@ -1251,12 +1254,12 @@ for(let k=1;k<7;k++) cars.push(buildCar(false,false));
 cars.push(buildCar(false,true));
 const CAR_DU=13.2/curveLen;
 
-let uHead=0, mach=2.0, boomFlag1=false, boomFlag2=false, shake=0;
+let uHead=0, mach=1.0, boomFlag1=false, boomFlag2=false, shake=0;
 const trainPos=new THREE.Vector3(), trainTan=new THREE.Vector3();
 
 function updateTrain(dt){
   const prev=mach;
-  if(mach<2.0){ mach=Math.min(2.0, mach+0.08*dt); }
+  /* Natural barrier crossings (kept for robustness; toggle booms handled in cycleMach) */
   if(prev<1.0 && mach>=1.0){ boomFlag1=true; boomAt(trainPos,1.1); }
   if(prev<2.0 && mach>=2.0){ boomFlag2=true; boomAt(trainPos,1.4); }
 
@@ -1265,7 +1268,11 @@ function updateTrain(dt){
   const dh = Math.max(1, Math.hypot(p1.x - p0.x, p1.z - p0.z));
   const slope = (p1.y - p0.y) / dh;
   const gradeBoost = clamp(-slope * 1.1, -0.22, 0.55);
-  const effMach = Math.max(1.2, mach + gradeBoost);
+  /* REAL PHYSICS: speed = Mach x speed of sound (343 m/s); 1 world unit = 2 m,
+     so units/sec = Mach * 343 / 2 = Mach * 171.5. Maglev track-lock is
+     preserved: every car position/orientation below is sampled directly from
+     the curve at its own u (curve.getPointAt / curve.getTangentAt). */
+  const effMach = Math.max(1.0, mach + gradeBoost);
   const speed = effMach * 171.5;
 
   uHead = (uHead + (speed * dt) / Math.max(1, curveLen)) % 1.0;
@@ -1298,7 +1305,8 @@ sparkGeo.setAttribute('position',new THREE.BufferAttribute(sparkPos,3));
 const sparks=new THREE.Points(sparkGeo,new THREE.PointsMaterial({color:0xffc266,size:2.4,map:glowTex,transparent:true,opacity:0.9,depthWrite:false,blending:THREE.AdditiveBlending}));
 sparks.frustumCulled=false; scene.add(sparks);
 function updateSparks(dt){
-  let spawnN = mach>0.5? 3:0;
+  /* Aerodynamic friction sparks scale with Mach */
+  let spawnN = mach>1.02 ? Math.min(6, 1 + Math.floor(mach*0.12)) : 0;
   for(let i=0;i<SPARK_N;i++){
     const s=sparkData[i];
     if(s.life>0){
@@ -1344,7 +1352,7 @@ function emitVapor(n, burst){
   }
 }
 function updateVapor(dt){
-  if(mach>=0.92) emitVapor(3, false);
+  if(mach>=0.92) emitVapor(mach>4?5:3, false);
   for(let i=0;i<VAP_N;i++){
     const v=vapor[i]; if(!v.active) continue;
     v.life-=dt;
@@ -1357,6 +1365,129 @@ function updateVapor(dt){
     v.s.scale.set(sc,sc,1);
     v.s.material.opacity=v.peakA*Math.sin(Math.PI*t);
   }
+}
+
+/* ============================== MACH-SCALED PLASMA / THERMAL FX ==============================
+   Additive-blended particles + glow sprites along the nose, body edges, and
+   wake. Intensity, size, and color (deep blue friction glow -> cyan -> orange
+   -> white-hot plasma) scale smoothly from Mach 1 to Mach 100. All effects use
+   fixed-size pooled buffers so WebGL memory is stable and the screen never
+   goes blank. */
+const PLASMA_N=300;
+const plasmaPos=new Float32Array(PLASMA_N*3);
+const plasmaCol=new Float32Array(PLASMA_N*3);
+const plasmaD=[];
+for(let i=0;i<PLASMA_N;i++){
+  plasmaD.push({life:0,max:1,p:new THREE.Vector3(),v:new THREE.Vector3()});
+  plasmaPos[i*3]=0; plasmaPos[i*3+1]=-99999; plasmaPos[i*3+2]=0;
+  plasmaCol[i*3]=0; plasmaCol[i*3+1]=0; plasmaCol[i*3+2]=0;
+}
+const plasmaGeo=new THREE.BufferGeometry();
+plasmaGeo.setAttribute('position',new THREE.BufferAttribute(plasmaPos,3));
+plasmaGeo.setAttribute('color',new THREE.BufferAttribute(plasmaCol,3));
+const plasmaPts=new THREE.Points(plasmaGeo,new THREE.PointsMaterial({
+  size:8, map:glowTex, vertexColors:true, transparent:true, opacity:0.95,
+  depthWrite:false, blending:THREE.AdditiveBlending
+}));
+plasmaPts.frustumCulled=false; scene.add(plasmaPts);
+
+/* Per-car body-edge glow sprites (2 per car) + a big nose plasma sheath */
+const plasmaEdgeSprites=[];
+let plasmaNose=null;
+{
+  for(let k=0;k<8;k++){
+    for(let e=0;e<2;e++){
+      const m=new THREE.SpriteMaterial({map:glowTex,color:0x66ccff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
+      const s=new THREE.Sprite(m); s.scale.set(6,6,1); scene.add(s);
+      plasmaEdgeSprites.push({s, car:k, side:(e===0?-1:1)});
+    }
+  }
+  const nm=new THREE.SpriteMaterial({map:glowTex,color:0xaaddff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
+  plasmaNose=new THREE.Sprite(nm); plasmaNose.scale.set(10,10,1); scene.add(plasmaNose);
+}
+
+/* Color ramp for thermal state: h in [0,1] */
+const _pcCold=new THREE.Color(0x18264f);
+const _pcCyan=new THREE.Color(0x38d9ff);
+const _pcHot=new THREE.Color(0xffa63d);
+const _pcWhite=new THREE.Color(0xfff3c4);
+const _plasmaC=new THREE.Color();
+function plasmaColAt(h,out){
+  if(h<0.25) out.copy(_pcCold).lerp(_pcCyan, h/0.25);
+  else if(h<0.6) out.copy(_pcCyan).lerp(_pcHot,(h-0.25)/0.35);
+  else out.copy(_pcHot).lerp(_pcWhite,(h-0.6)/0.4);
+  return out;
+}
+function machHeat(){
+  const heat=clamp((mach-1.0)/99.0, 0, 1);
+  return heat*heat*(3-2*heat); /* smoothstep-like scaling */
+}
+let plasmaAcc=0;
+const _psSide=new THREE.Vector3();
+function updatePlasmaFx(dt){
+  const hS=machHeat();
+  plasmaColAt(hS,_plasmaC);
+  _psSide.crossVectors(trainTan,UP).normalize();
+
+  /* Body-edge thermal glow sheaths */
+  for(let i=0;i<plasmaEdgeSprites.length;i++){
+    const ps=plasmaEdgeSprites[i];
+    const car=cars[ps.car];
+    if(!car) continue;
+    ps.s.position.copy(car.position);
+    ps.s.position.y+=2.6;
+    ps.s.position.addScaledVector(_psSide, ps.side*1.9);
+    ps.s.material.color.copy(_plasmaC);
+    const flick=0.55+0.45*Math.sin(time*30+ps.car*2.0+ps.side*1.3);
+    ps.s.material.opacity=clamp(hS*0.65,0,0.65)*flick;
+    const sc=5+hS*30;
+    ps.s.scale.set(sc,sc,1);
+  }
+  /* Nose plasma sheath / stagnation glow */
+  plasmaNose.position.copy(trainPos);
+  plasmaNose.position.addScaledVector(trainTan, 9.0);
+  plasmaNose.position.y+=2.6;
+  plasmaNose.material.color.copy(_plasmaC).lerp(_pcWhite, hS*0.55);
+  plasmaNose.material.opacity=clamp(hS*0.95, 0, 0.95);
+  const ns=10+hS*160;
+  plasmaNose.scale.set(ns,ns,1);
+
+  /* Wake + streak particles */
+  plasmaAcc+=dt*(mach>1.05 ? (6+hS*280) : 0);
+  let budget=Math.min(Math.floor(plasmaAcc), 42);
+  plasmaAcc-=Math.floor(plasmaAcc);
+  for(let i=0;i<PLASMA_N;i++){
+    const d=plasmaD[i];
+    if(d.life>0){
+      d.life-=dt;
+      d.p.addScaledVector(d.v,dt);
+      d.v.multiplyScalar(Math.exp(-dt*1.4));
+      const t=1-d.life/d.max;
+      const fade=(1-t)*(1-t);
+      plasmaPos[i*3]=d.p.x; plasmaPos[i*3+1]=d.p.y; plasmaPos[i*3+2]=d.p.z;
+      plasmaCol[i*3]=_plasmaC.r*fade;
+      plasmaCol[i*3+1]=_plasmaC.g*fade;
+      plasmaCol[i*3+2]=_plasmaC.b*fade;
+      if(d.life<=0){ plasmaPos[i*3+1]=-99999; }
+    } else if(budget>0){
+      budget--;
+      d.life=d.max=0.25+Math.random()*0.55;
+      const k=Math.floor(Math.random()*8);
+      d.p.copy(cars[k].position);
+      if(k===0) d.p.addScaledVector(trainTan, 8.5);       /* nose stagnation */
+      else d.p.addScaledVector(trainTan, (Math.random()-0.5)*10);
+      d.p.addScaledVector(_psSide, (Math.random()<0.5?-1:1)*(1.2+Math.random()*1.6)); /* body edges */
+      d.p.y+=1.2+Math.random()*2.8;
+      /* Streak rearward (relative airflow) + lateral shear off the edges */
+      d.v.copy(trainTan).multiplyScalar(-(mach*32+Math.random()*90+hS*120));
+      d.v.addScaledVector(_psSide, (Math.random()-0.5)*(8+hS*50));
+      d.v.y+=Math.random()*12;
+      plasmaPos[i*3]=d.p.x; plasmaPos[i*3+1]=d.p.y; plasmaPos[i*3+2]=d.p.z;
+      plasmaCol[i*3]=_plasmaC.r; plasmaCol[i*3+1]=_plasmaC.g; plasmaCol[i*3+2]=_plasmaC.b;
+    }
+  }
+  plasmaGeo.attributes.position.needsUpdate=true;
+  plasmaGeo.attributes.color.needsUpdate=true;
 }
 
 const rings=[];
@@ -1447,6 +1578,7 @@ function updateAcoustics(){
 
 function playBoom(pos){
   const dM=distMeters(pos);
+  /* t_delay = distance_meters / 343.0 — surfaced in the HUD via #tDel */
   const delay=dM/C_SOUND_MS;
   lastDelay=delay;
   if(!actx) return;
@@ -1459,6 +1591,7 @@ function playBoom(pos){
   cg.gain.exponentialRampToValueAtTime(Math.max(vol*0.7,0.001),t0+0.012);
   cg.gain.exponentialRampToValueAtTime(0.0001,t0+0.09);
   crack.connect(cf); cf.connect(cg); cg.connect(master); crack.start(t0); crack.stop(t0+0.12);
+  /* Delayed double-crack + low-end rumble */
   for(const pair of [[t0,vol*0.95],[t0+0.12,vol*0.75]]){
     const tt=pair[0], vv=pair[1];
     const o=actx.createOscillator(); o.type='sine';
@@ -1642,12 +1775,15 @@ function updateCamera(dt){
   if(camMode===0){
     /* FPV CHASE DRONE — orbits AHEAD of the train and sweeps/panns around it
        while always keeping the train in frame, with wide cinematic depth of
-       the mountain climb, chasm, karst pillars and coastal landscape. */
+       the mountain climb, chasm, karst pillars and coastal landscape.
+       The forward anchor distance scales with Mach so the drone stays ahead
+       of even a Mach-100 consist. */
     const sideV = new THREE.Vector3().crossVectors(trainTan, UP).normalize();
     const isChasm = (uHead >= 0.76 && uHead <= 0.855);
 
-    /* Forward anchor ~450 units ahead on the track */
-    const anchorU = (((uHead + 0.0055) % 1) + 1) % 1;
+    /* Forward anchor ~450+ units ahead on the track, scaled with Mach */
+    const anchorOff = (450 + mach*38) / Math.max(1, curveLen);
+    const anchorU = (((uHead + anchorOff) % 1) + 1) % 1;
     curve.getPointAt(anchorU, camAnchor);
 
     const orbitPhase = time * 0.26 + Math.sin(time * 0.12) * 0.9;
@@ -1719,10 +1855,39 @@ function updateCamera(dt){
   }
 }
 
+/* ============================== MACH 1-100 TOGGLE ============================== */
+/* Cycles through the step table from M1 up to M100, then wraps back to M1.
+   EVERY increase fires a full sonic boom (shock rings, vapor burst, camera
+   shake, delayed double-crack + low rumble at t_delay = distance/343). */
+const MACH_STEPS=[1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 75, 90, 100];
+let machIdx=0; /* index into MACH_STEPS (starts at M1) */
+function updateMachBtn(){
+  const b=document.getElementById('btnMach');
+  if(!b) return;
+  b.textContent='Mach 1-100: M'+(mach<10?mach.toFixed(1):Math.round(mach));
+  b.classList.toggle('machHot', mach>=20);
+  b.classList.toggle('on', mach>1.0 && mach<20);
+}
+function cycleMach(dir){
+  const prevM=mach;
+  if(dir===undefined) dir=1;
+  machIdx=(machIdx+dir*MACH_STEPS.length)%MACH_STEPS.length;
+  if(machIdx<0) machIdx+=MACH_STEPS.length;
+  const newM=MACH_STEPS[machIdx];
+  mach=newM;
+  updateMachBtn();
+  /* BOOM ON EVERY INCREASE in the Mach setting/value */
+  if(newM>prevM){
+    const strength=clamp(0.9+newM*0.016, 1.0, 2.6);
+    boomAt(trainPos, strength);
+  }
+}
+
 /* ============================== HUD + ROUTE MAP ============================== */
 const elMach=document.getElementById('tMach'), elKmh=document.getElementById('tKmh'),
       elAlt=document.getElementById('tAlt'), elZone=document.getElementById('tZone'),
       elWx=document.getElementById('tWx'), elDel=document.getElementById('tDel'),
+      elHeat=document.getElementById('tHeat'),
       elMSector=document.getElementById('mSector'), elMPos=document.getElementById('mPos'),
       elMHdg=document.getElementById('mHdg'), elMDot=document.getElementById('mDot');
 let hudTimer=0;
@@ -1744,13 +1909,14 @@ function updateHUD(dt){
   if(hudTimer>0) return;
   hudTimer=0.1;
   elMach.textContent=mach.toFixed(2);
-  elKmh.textContent=Math.round(mach*1234.8);
+  elKmh.textContent=Math.round(mach*1234.8); /* Mach x 343 m/s in km/h */
   const alt=trainPos.y*2;
   elAlt.textContent = alt>1000 ? (alt/1000).toFixed(2)+' km' : Math.round(alt)+' m';
   const zName = getZone(uHead);
   elZone.textContent=zName;
   elWx.textContent=weather.toUpperCase();
   elDel.textContent=lastDelay===null?'—':lastDelay.toFixed(2)+' s';
+  if(elHeat) elHeat.textContent=Math.round(machHeat()*100)+'%';
 
   if (elMSector) elMSector.textContent = zName.toUpperCase();
   if (elMPos) elMPos.textContent = 'u=' + uHead.toFixed(2) + ' • ' + (uHead * 20).toFixed(1) + ' mi';
@@ -1769,6 +1935,7 @@ function setCam(i){
 document.querySelectorAll('[data-cam]').forEach(b=>{
   b.addEventListener('pointerdown',()=>{ ensureAudio(); setCam(+b.dataset.cam); });
 });
+document.getElementById('btnMach').addEventListener('pointerdown',()=>{ ensureAudio(); cycleMach(1); });
 document.getElementById('btnDayNight').addEventListener('pointerdown',()=>{ ensureAudio(); cycleT = (nightFactor>0.5)? 0.03 : 0.52; });
 document.getElementById('btnWeather').addEventListener('pointerdown',()=>{
   ensureAudio();
@@ -1787,6 +1954,8 @@ window.addEventListener('keydown',(e)=>{
   else if(k==='n'){ cycleT=(nightFactor>0.5)?0.03:0.52; }
   else if(k==='w'){ const i=WEATHERS.indexOf(weather); setWeather(WEATHERS[(i+1)%WEATHERS.length]); }
   else if(k==='v'){ setAnimeLook(!animeOn); }
+  else if(k==='>'||k===']'){ ensureAudio(); cycleMach(1); }
+  else if(k==='<'||k==='['){ ensureAudio(); cycleMach(-1); }
 });
 window.addEventListener('resize',()=>{
   camera.aspect=window.innerWidth/window.innerHeight;
@@ -1797,6 +1966,7 @@ window.addEventListener('resize',()=>{
 /* ============================== MAIN LOOP ============================== */
 setAnimeLook(true);
 setWeather('clear');
+updateMachBtn();
 curve.getPointAt(0,trainPos);
 function animate(){
   requestAnimationFrame(animate);
@@ -1821,6 +1991,7 @@ function animate(){
   }
   streakTex.offset.y = (streakTex.offset.y - dt * 0.85) % 1;
   updateTrain(dt);
+  updatePlasmaFx(dt);
   updateSparks(dt);
   updateVapor(dt);
   updateRings(dt);
