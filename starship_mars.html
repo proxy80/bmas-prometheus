@@ -39,6 +39,14 @@
   .hbar{width:70px;height:4px;background:#12222e;border-radius:2px;overflow:hidden;margin-top:2px}
   .hbar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#ffd166,#ff5a3c,#ff2050);transition:width .15s}
 
+  /* ---------- ENGINE IGNITION INDICATOR ---------- */
+  .engTag{font-size:8px;letter-spacing:2px;color:#8fd8ea;margin-top:4px}
+  .engTag b{color:#eafcff}
+  .egrid{display:flex;gap:3px;margin-top:2px;flex-wrap:wrap;max-width:96px}
+  .edot{width:7px;height:7px;border-radius:50%;background:#152530;border:1px solid #24404f;transition:all .1s}
+  .edot.lit{background:#ffb347;box-shadow:0 0 8px rgba(255,170,60,.95);border-color:#ffd08a}
+  .egrid.cy .edot.lit{background:#6ee7ff;box-shadow:0 0 8px rgba(110,231,255,.95);border-color:#bdf3ff}
+
   /* ---------- GPU / FPS PILL ---------- */
   #v8-gpu-pill{position:fixed;top:10px;right:12px;z-index:60;background:rgba(8,14,22,.78);
     border:1px solid rgba(110,231,255,.28);border-radius:20px;padding:6px 14px;font-size:11px;color:#7fd6ee;
@@ -59,6 +67,14 @@
   .rmBar{height:4px;background:#12222e;border-radius:2px;margin-top:10px;overflow:hidden}
   .rmBar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#2f9dc4,#6ee7ff);transition:width .2s}
 
+  /* ---------- GOD'S-EYE SOLAR TRANSFER MAP ---------- */
+  #solarMap{position:fixed;left:12px;bottom:12px;z-index:60;background:rgba(8,14,22,.82);
+    border:1px solid rgba(110,231,255,.32);border-radius:12px;padding:10px 12px;width:238px;
+    backdrop-filter:blur(8px);box-shadow:0 6px 30px rgba(0,0,0,.5)}
+  #solarCv{display:block;width:212px;height:132px}
+  #solarInfo{font-size:9px;letter-spacing:1px;color:#8fd8ea;margin-top:6px;text-align:center;
+    border-top:1px solid rgba(110,231,255,.15);padding-top:6px}
+
   /* ---------- BOTTOM CONTROL BAR ---------- */
   #bar{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:60;display:flex;gap:6px;
     background:rgba(8,14,22,.8);border:1px solid rgba(110,231,255,.28);border-radius:12px;padding:8px 10px;
@@ -72,10 +88,15 @@
   #bar button.on{background:#1c4257;color:#6ee7ff;border-color:#6ee7ff}
   #bar button kbd{color:#4d7a8f;font-size:9px}
 
-  /* ---------- SPLIT VIEW / PIP ---------- */
+  /* ---------- SPLIT VIEW / PIP — DISTINCT OUTLINE FRAME ---------- */
   #pipFrame{position:fixed;display:none;z-index:55;pointer-events:none;
-    border:1px solid rgba(110,231,255,.65);border-radius:10px;
-    box-shadow:0 0 0 1px rgba(0,0,0,.6),0 8px 30px rgba(0,0,0,.6),0 0 18px rgba(110,231,255,.25) inset}
+    border:2px solid #8ff2ff;border-radius:10px;
+    box-shadow:0 0 0 3px rgba(0,0,0,.75),0 8px 30px rgba(0,0,0,.65),
+      0 0 26px rgba(110,231,255,.75),0 0 60px rgba(110,231,255,.25),
+      inset 0 0 24px rgba(110,231,255,.30)}
+  /* outer halo ring so the inset reads clearly against the main viewport */
+  #pipFrame::before{content:'';position:absolute;inset:-7px;border:1px solid rgba(110,231,255,.5);
+    border-radius:14px;pointer-events:none}
   #pipLabel{position:absolute;top:6px;left:8px;font-size:9px;letter-spacing:2px;color:#6ee7ff;
     text-shadow:0 0 8px rgba(110,231,255,.8);background:rgba(5,10,16,.6);padding:2px 8px;border-radius:6px}
   #viewTag{position:fixed;top:68px;left:50%;transform:translateX(-50%);z-index:55;pointer-events:none;
@@ -88,8 +109,9 @@
     filter:saturate(1.2)}
 
   body.hud-hidden #tele,body.hud-hidden #bar,body.hud-hidden #routeMap,body.hud-hidden #v8-gpu-pill,
-  body.hud-hidden #pipFrame,body.hud-hidden #viewTag,body.hud-hidden #evtFlash{display:none!important}
-  @media(max-width:820px){#routeMap{display:none}.tcell{min-width:72px;padding:6px 10px}.tcell span{font-size:12px}}
+  body.hud-hidden #pipFrame,body.hud-hidden #viewTag,body.hud-hidden #evtFlash,body.hud-hidden #solarMap{display:none!important}
+  @media(max-width:820px){#routeMap{display:none}#solarMap{display:none}
+    .tcell{min-width:72px;padding:6px 10px}.tcell span{font-size:12px}}
 </style>
 </head>
 <body>
@@ -105,6 +127,12 @@
   <div class="tcell"><label>VEL</label><span id="tVel">0 m/s</span><em id="tVel2">0 km/h</em></div>
   <div class="tcell"><label>ALT</label><span id="tAlt">0 m</span></div>
   <div class="tcell"><label>HEAT</label><span id="tHeat">0%</span><div class="hbar"><i id="tHeatBar"></i></div></div>
+  <div class="tcell"><label>ENGINES</label>
+    <span class="engTag">BOOSTER <b id="engBCount">0/13</b></span>
+    <div class="egrid" id="egBoost"></div>
+    <span class="engTag">SHIP <b id="engSCount">0/6</b></span>
+    <div class="egrid cy" id="egShip"></div>
+  </div>
   <div class="tcell"><label>ACOUSTIC / SHOCK DELAY</label><span id="tDelay">0.00 s</span></div>
   <div class="tcell"><label>MISSION TIMER</label><span id="tMet">T+00:00</span></div>
 </div>
@@ -122,6 +150,12 @@
   <div class="rmStep" id="rm4"><span class="dot"></span>🥞 BELLY FLOP</div>
   <div class="rmStep" id="rm5"><span class="dot"></span>🛬 FLIP &amp; LAND</div>
   <div class="rmBar"><i id="rmFill"></i></div>
+</div>
+
+<div id="solarMap">
+  <div class="rmTitle">GOD'S-EYE · EARTH → MARS TRANSFER</div>
+  <canvas id="solarCv" width="212" height="132"></canvas>
+  <div id="solarInfo">PRE-TRANSFER</div>
 </div>
 
 <div id="bar">
@@ -187,10 +221,49 @@ var boostAttached=true, sepFx=true, tmiFx=true, landFx=true, catchFx=true;
 var plasmaAcc=0, sparkAcc=0, dustAcc=0, padAcc=0;
 var hudAcc=0, pillAcc=0, pillFrames=0, ringTimer=0, crackleRnd=0;
 var camSnap=true;
-/* MECO / ignition / flip callout flags + thrust-vector gimbal state */
+/* MECO / ignition / flip / aerobrake callout flags + thrust-vector gimbal state */
 var mecoCut=false, ignFx=false, flipFx=false, tvGimbal=0;
+var brakeFx=false, steepFx=false;               // 45° aerobrake + steepen callouts
+var boostEngLit=0, shipEngLit=0;                // engine ignition HUD state
 /* Mechazilla catch-arm pivots + fin deploy angle */
 var catchArms=[], FLAP_DEPLOY_ANG=Math.PI/2+0.10;
+
+/* ---------- PRE-LAUNCH COUNTDOWN (synthetic female voice + Web Audio beeps) ---- */
+var CD={active:false,t:0,next:11,voice:null};
+function pickVoice(){
+  try{
+    if(!window.speechSynthesis)return null;
+    var vs=speechSynthesis.getVoices(); if(!vs||!vs.length)return null;
+    var prefs=['female','zira','samantha','victoria','karen','serena','moira','tessa','fiona',
+               'allison','ava','susan','catherine','google uk english female','microsoft speech evolution online'];
+    for(var p=0;p<prefs.length;p++){
+      for(var i=0;i<vs.length;i++){
+        if((vs[i].name||'').toLowerCase().indexOf(prefs[p])>=0||
+           (vs[i].voiceURI||'').toLowerCase().indexOf(prefs[p])>=0)return vs[i];
+      }
+    }
+    for(i=0;i<vs.length;i++){ if(/^en(-|_)?(US|GB|AU)/i.test(vs[i].lang||''))return vs[i]; }
+    return vs[0];
+  }catch(e){return null;}
+}
+if(window.speechSynthesis){
+  CD.voice=pickVoice();
+  try{ speechSynthesis.onvoiceschanged=function(){CD.voice=pickVoice();}; }catch(e){}
+}
+function cdSpeak(n){
+  try{
+    if(!window.speechSynthesis)return;               // graceful fallback: beeps only
+    var u=new SpeechSynthesisUtterance(n===0?'Zero':String(n));
+    if(CD.voice)u.voice=CD.voice;
+    u.rate=0.95; u.pitch=1.15; u.volume=1; u.lang=(CD.voice&&CD.voice.lang)||'en-US';
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+function cdBeep(final){
+  /* Web Audio fallback tick — active whenever audio is enabled */
+  if(AU.on&&AU.ctx){ auBurst(final?880:520,final?0.4:0.12,final?0.4:0.22,'bandpass'); }
+}
+function startCountdown(){ CD.active=true; CD.t=0; CD.next=10; }
 
 var PHASES=[
   {name:'LAUNCH & LIFTOFF',   dur:28},
@@ -369,6 +442,28 @@ marsGlow.scale.set(460,460,1); marsGlow.position.copy(marsSphere.position); tran
 var sunSpr=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xfff4d8,transparent:true,opacity:0.95,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
 sunSpr.position.set(6000,2200,-8000); sunSpr.scale.set(1600,1600,1); transitGroup.add(sunSpr);
 
+/* --- 3D Earth→Mars transfer arc (Hohmann-style curve, drawn in space) --- */
+var transPath=(function(){
+  var a=new THREE.Vector3(-350,-160,-3400), b=new THREE.Vector3(60,30,-9500),
+      c=new THREE.Vector3(-180,140,-5200);          // control point sunward → curved arc
+  var pts=[];
+  for(var i=0;i<=72;i++){
+    var t=i/72,u=1-t;
+    pts.push(new THREE.Vector3(
+      u*u*a.x+2*u*t*c.x+t*t*b.x,
+      u*u*a.y+2*u*t*c.y+t*t*b.y,
+      u*u*a.z+2*u*t*c.z+t*t*b.z));
+  }
+  var g=new THREE.BufferGeometry().setFromPoints(pts);
+  var L=new THREE.Line(g,new THREE.LineBasicMaterial({color:0x6ee7ff,transparent:true,opacity:0.45,fog:false}));
+  transitGroup.add(L); return L;
+})();
+var pathMarker=(function(){                          // glowing marker sliding along the arc
+  var m=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0x8ff2ff,transparent:true,opacity:0.95,
+    blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
+  m.scale.set(260,260,1); transitGroup.add(m); return m;
+})();
+
 /* --- Mars world --- */
 marsGroup.add(makeTerrain(4600,120,marsH,function(h,c){
   var t=s01((h+60)/170); c.setRGB(0.60+0.28*t,0.33+0.22*t,0.17+0.16*t);
@@ -444,7 +539,10 @@ var flapPivots=[], legPivots=[];
      outward) and swings about a TANGENTIAL hinge axis (local x).
      Stowed   (flapAngle=0): fin lies flush against the hull.
      Deployed (flapAngle=1): the fin rotates ~100° so it stands PERPENDICULAR
-     to the body — the real Starship belly-flop / guidance configuration.   */
+     to the body — the real Starship belly-flop / guidance configuration.
+     NOTE: aft fins now use the IDENTICAL geometry, orientation, hinge frame
+     and deploy angle as the forward fins (all built with fwd=true), so the
+     rear pair matches the front pair exactly instead of hanging inverted. */
   function flap(py,ang,len,w,fwd){
     var dir=fwd?1:-1;                 // +1: fin extends toward nose, −1: toward base
     var R=4.55;
@@ -462,10 +560,10 @@ var flapPivots=[], legPivots=[];
     flapPivots.push({p:piv,dir:dir,fwd:fwd,
       amp:0.10+Math.random()*0.08,spd:1.6+Math.random()*1.6,ph:Math.random()*6.283});
   }
-  flap(41.0,  Math.PI/2,  9.0,3.6,true);    // forward flaps (nose)  · ±Z sides
+  flap(41.0,  Math.PI/2,  9.0,3.6,true);   // forward flaps (nose)   · ±Z sides
   flap(41.0, -Math.PI/2,  9.0,3.6,true);
-  flap(12.0,  0,          11.0,4.6,false);  // aft flaps (base)      · ±X sides
-  flap(12.0,  Math.PI,    11.0,4.6,false);
+  flap(12.0,  0,          9.0,3.6,true);   // aft flaps (base) · ±X sides — MATCH forward fins
+  flap(12.0,  Math.PI,    9.0,3.6,true);
 })();
 
 /* ============================== FLAME UNITS ============================== */
@@ -687,13 +785,16 @@ function setPhase(i){
   camSnap=true;                    // hard cut on phase jump instead of flying across
   sepFx=false; tmiFx=false; landFx=false; catchFx=false;
   mecoCut=false; ignFx=false; flipFx=false; tvGimbal=0;
+  brakeFx=false; steepFx=false;
   for(var cai=0;cai<catchArms.length;cai++){ catchArms[cai].p.rotation.y=catchArms[cai].z*0.22; } // arms idle OPEN
   if(phase===0){
     attachBooster();
     rocketGroup.position.set(0,LAUNCH_Y0,0);
     rocketGroup.rotation.set(0,0,0);
     flapTarget=0; flapAngle=0; legDeploy=0;
+    startCountdown();              // 10 → 9 → … → 0 synthetic voice countdown
   }else if(phase===1){
+    CD.active=false;               // skip countdown if jumping past launch
     if(boostAttached)detachBooster();
     rocketGroup.position.set(0,LAUNCH_Y0+500,0);
     rocketGroup.rotation.set(0,0,-0.3);
@@ -704,6 +805,7 @@ function setPhase(i){
     apexV.set(19,sepPosV.y+850,-35);
     flapTarget=0;
   }else{
+    CD.active=false;
     if(boostAttached)detachBooster();
     boosterGroup.visible=false;
     /* flaps deploy for entry (3), belly flop (4) and the flip (5) */
@@ -745,6 +847,7 @@ function updateEnvironment(){
 
 /* ============================== FLIGHT MODEL ============================== */
 var qEntry=new THREE.Quaternion().setFromEuler(new THREE.Euler(0.15,0,1.05));
+var qAoA45=new THREE.Quaternion().setFromEuler(new THREE.Euler(0.10,0,Math.PI/4)); // 45° aero-brake
 var qBelly=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,Math.PI/2-0.12));
 var qLand=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,0));
 var qW=new THREE.Quaternion(), eW=new THREE.Euler(), tmpQ=new THREE.Quaternion(), tmpV=new THREE.Vector3();
@@ -759,17 +862,25 @@ function quadBez(a,b,c,t,out){
 function computeFlight(dt){
   var P=PHASES[phase], tN=clamp(phaseT/P.dur,0,1);
   shake*=Math.exp(-dt*2.5);
+  /* ---- PRE-LAUNCH HOLD: rocket stays on the pad while the voice counts down ---- */
+  if(CD.active&&phase===0){
+    rocketGroup.position.set(0,LAUNCH_Y0,0);
+    rocketGroup.rotation.set(0,0,0);
+    throttle=0; heat=0; hudVel=0; hudAlt=0;
+    return;
+  }
   /* ---- FLIPPER FIN DEPLOYMENT + ACTIVE ACTUATION ----
      Deploy rotates each fin FLAP_DEPLOY_ANG (~100°) about its tangential
-     hinge so it stands PERPENDICULAR to the hull. Forward and aft fins
-     counter-deflect (differential steer) for guidance during entry, belly
-     flop and the flip — then the fins smoothly STOW for the landing burn.  */
+     hinge so it stands PERPENDICULAR to the hull. Forward and aft fins use
+     identical hinges/geometry now, so they deflect in perfect unison for
+     guidance during entry, belly flop and the flip — then the fins smoothly
+     STOW for the landing burn.                                               */
   flapTarget=(phase>=3)?((phase===5&&tN>0.34)?0:1):0;   // fold/stow for landing burn
   flapAngle+=(flapTarget-flapAngle)*Math.min(1,dt*2.6);
   var actGain=(phase===3)?1.0:(phase===4)?1.3:(phase===5)?0.7:0;
   for(var i=0;i<flapPivots.length;i++){
     var fp=flapPivots[i];
-    var steer=Math.sin(clockT*fp.spd+fp.ph)*fp.amp*actGain*(fp.fwd?1:-1)*flapAngle;
+    var steer=Math.sin(clockT*fp.spd+fp.ph)*fp.amp*actGain*fp.dir*flapAngle;
     var buzz=Math.sin(clockT*7+fp.ph*2)*0.02*flapAngle;   // hydraulic actuator buzz
     fp.p.rotation.x=fp.dir*flapAngle*FLAP_DEPLOY_ANG+steer+buzz;
   }
@@ -868,7 +979,7 @@ function computeFlight(dt){
     }
   }
   else if(phase===2){ /* ---------- TRANS-MARS COAST ---------- */
-    if(!tmiFx){ tmiFx=true; auBurst(90,0.7,0.7); spawnRing(0,-10,0,40,0.8,0xffcf90,0); }
+    if(!tmiFx){ tmiFx=true; auBurst(90,0.7,0.7); spawnRing(0,-10,0,40,0.8,0xffcf90,0); flashEvent('TRANS-MARS INJECTION ✓'); }
     throttle=(tN<0.22)?1:0; heat=0;
     rocketGroup.position.set(0,Math.sin(clockT*0.25)*6,0);
     eW.set(Math.sin(clockT*0.2)*0.1,clockT*0.04,-0.15);
@@ -880,12 +991,24 @@ function computeFlight(dt){
     else{ hudVel=11200-(11200-7400)*((tN-0.22)/0.78); }
     hudAlt=lerp(1.8e8,1.1e8,tN);
   }
-  else if(phase===3){ /* ---------- MARS ENTRY / AEROBRAKING ---------- */
+  else if(phase===3){ /* ---------- MARS ENTRY: 45° AEROBRAKE → STEEPENING ---------- */
+    /* First ~5 s: hold a shallow ~45° angle of attack for lift-modulated
+       aerobraking (peak heating). Then SMOOTHLY steepen toward the ~60°
+       entry attitude so the vehicle builds into descent instead of dropping
+       straight down.                                                         */
     var alt3=2050+6950*Math.exp(-2.6*tN);
     rocketGroup.position.set(220-150*tN,alt3,-130+60*tN);
+    if(!brakeFx){
+      brakeFx=true;
+      flashEvent('AEROBRAKE ▸ 45° ANGLE OF ATTACK');
+    }
+    var steepK=s01((phaseT-5)/4.5);           // 4.5 s smooth steepen after the 5 s brake
+    tmpQ.copy(qAoA45);
+    if(phaseT>5)tmpQ.copy(qAoA45).slerp(qEntry,steepK);
+    if(!steepFx&&phaseT>5){ steepFx=true; flashEvent('AEROBRAKE COMPLETE ▸ STEEPENING FOR DESCENT'); }
     eW.set(Math.sin(clockT*2.1)*0.05,0,Math.sin(clockT*1.6)*0.06);
     qW.setFromEuler(eW);
-    rocketGroup.quaternion.copy(qEntry).multiply(qW);
+    rocketGroup.quaternion.copy(tmpQ).multiply(qW);
     throttle=0; tvGimbal=0;
     heat=0.92*Math.exp(-2.0*tN)+0.06;
     hudVel=320+7080*Math.exp(-3.0*tN);
@@ -900,7 +1023,7 @@ function computeFlight(dt){
   else if(phase===4){ /* ---------- BELLY FLOP (+ FLIP-PREP TV BURN) ---------- */
     var alt4=400+1650*Math.pow(1-tN,1.6);
     rocketGroup.position.set(70-30*tN,alt4,-70+50*tN);
-    var k4=s01(tN/0.25);
+    var k4=s01(tN/0.35);                       // smoother roll from steep entry → broadside
     tmpQ.copy(qEntry).slerp(qBelly,k4);
     eW.set(Math.sin(clockT*1.8)*0.06*k4,0,Math.sin(clockT*1.3)*0.07*k4);
     qW.setFromEuler(eW);
@@ -1004,6 +1127,7 @@ function updateEffects(dt){
     shipUpWorld(_sUp);                        // real ship axis
     flamePosV.addScaledVector(_sUp,-1.5);
     placeFlame(shipFlame,flamePosV,shipThr,_sUp);
+    shipEngLit=6;
     shipGroup.getWorldQuaternion(_wq);
     /* gimbal the plume about the ship's transverse axis — the nozzle visibly
        deflects while TV drives the flip / landing burn */
@@ -1025,15 +1149,16 @@ function updateEffects(dt){
         -_sUp.z*(140+Math.random()*130)+(Math.random()-0.5)*35+_axisV.z,
         0.45+Math.random()*0.5, 1,0.55+Math.random()*0.35,0.18+Math.random()*0.2);
     }
-  }else shipFlame.g.visible=false;
+  }else{ shipFlame.g.visible=false; shipEngLit=0; }
 
   /* --- booster flame --- */
-  var bThr=(phase===0)?1:(phase===1?boostRelight:0);
+  var bThr=(phase===0)?(CD.active?0:1):(phase===1?boostRelight:0);
   if(bThr>0.03){
     boostBellWorld(flamePosV);               // attached OR free-flight — same anchor
     boostUpWorld(_bUp);
     flamePosV.addScaledVector(_bUp,-1.5);
     placeFlame(boostFlame,flamePosV,bThr,_bUp);
+    boostEngLit=13;
     boosterGroup.getWorldQuaternion(_wq);
     var nB=Math.round(bThr*10);
     for(var b=0;b<nB;b++){
@@ -1044,10 +1169,10 @@ function updateEffects(dt){
         (Math.random()-0.5)*35,-(120+Math.random()*120)*bThr,(Math.random()-0.5)*35,
         0.4+Math.random()*0.45,1,0.6+Math.random()*0.3,0.2);
     }
-  }else boostFlame.g.visible=false;
+  }else{ boostFlame.g.visible=false; boostEngLit=0; }
 
   /* --- BONUS: plasma wash / sparks recirculating around the engines --- */
-  if(phase<=1){
+  if(phase<=1&&!(phase===0&&CD.active)){
     var wash=clamp(1-(rp.y-LAUNCH_Y0-8)/300,0,1);
     if(wash>0.02){
       boostBellWorld(flamePosV);
@@ -1064,8 +1189,8 @@ function updateEffects(dt){
     }
   }
 
-  /* --- launch pad smoke & vapor — MUCH heavier --- */
-  if(phase===0){
+  /* --- launch pad smoke & vapor — MUCH heavier (skipped during countdown) --- */
+  if(phase===0&&!CD.active){
     var low=clamp(1-(rp.y-LAUNCH_Y0)/380,0,1);
     padAcc+=low*300*dt;
     while(padAcc>=1){
@@ -1188,12 +1313,16 @@ function updateCamGeneric(cam,lookV,tgt,mode,ang,dt,withShake,frameH){
   }
 }
 function splitActive(){
-  return splitOverride!==null ? splitOverride : (phase===1);
+  return splitOverride!==null ? splitOverride : (phase===1||phase===2);
+}
+function pipOn(){
+  /* PiP inset active — in SEP the booster must still be on screen */
+  return splitActive()&&(phase!==1||boosterGroup.visible);
 }
 var tmpTgt1=new THREE.Vector3(), tmpTgt2=new THREE.Vector3();
 function updateCameras(dt){
   camAngle+=dt*0.3; pipAngle+=dt*0.47;
-  var split=splitActive()&&boosterGroup.visible;
+  var split=pipOn();
   var f=frameParams();
 
   // main subject = CENTRE OF THE STACK (never the raw origin = booster base)
@@ -1202,22 +1331,27 @@ function updateCameras(dt){
   tmpTgt2.copy(tmpTgt1);
 
   var mainMode=camMode;
-  if(split){
+  if(split&&phase===1){
     boosterGroup.getWorldPosition(boostWorld);
     mainMode=0;
     tmpTgt1.copy(boostWorld); tmpTgt1.y+=32;   // main watches the booster / the catch
     fh=104;                                    // booster is ~72 m tall
-  }
-  updateCamGeneric(camera,lookMain,tmpTgt1,mainMode,camAngle,dt,true,fh);
-  if(split){
+    updateCamGeneric(camera,lookMain,tmpTgt1,mainMode,camAngle,dt,true,fh);
     tmpTgt2.set(0,f.cy,0).applyQuaternion(rocketGroup.quaternion).add(rocketGroup.position);
     updateCamGeneric(pipCam,lookPip,tmpTgt2,0,pipAngle,dt,false,f.ch);  // PiP = Starship
+  }else if(split&&phase===2){
+    /* TRANSIT SPLIT: main = wide coasting view, PiP = vehicle close-up */
+    updateCamGeneric(camera,lookMain,tmpTgt1,mainMode,camAngle,dt,false,f.ch*1.35);
+    tmpTgt2.copy(tmpTgt1);
+    updateCamGeneric(pipCam,lookPip,tmpTgt2,0,pipAngle,dt,false,f.ch*0.4); // tight close-up
+  }else{
+    updateCamGeneric(camera,lookMain,tmpTgt1,mainMode,camAngle,dt,true,fh);
   }
   camSnap=false;
 }
 function renderScene(){
   var w=window.innerWidth,h=window.innerHeight;
-  var split=splitActive()&&boosterGroup.visible;
+  var split=pipOn();
   if(!split){
     renderer.setScissorTest(false);
     renderer.setViewport(0,0,w,h);
@@ -1237,11 +1371,69 @@ function renderScene(){
   pipFrame.style.display='block';
   pipFrame.style.left=px+'px'; pipFrame.style.top=py+'px';
   pipFrame.style.width=pw+'px'; pipFrame.style.height=ph+'px';
-  pipLabel.textContent=phase===1?'STARSHIP ▸ CLIMB':'STARSHIP';
+  if(phase===2){
+    pipLabel.textContent='STARSHIP ▸ TRANS-MARS';
+    viewTag.textContent='MAIN: TRANS-MARS COAST ▸ GOD\u2019S-EYE MAP (LOWER-LEFT)   ·   INSET: VEHICLE CLOSE-UP';
+  }else{
+    pipLabel.textContent='STARSHIP ▸ CLIMB';
+    viewTag.textContent='MAIN: BOOSTBACK ▸ MECHAZILLA CATCH   ·   INSET: STARSHIP CONTINUING TO MARS';
+  }
   viewTag.style.display='block';
-  viewTag.textContent=phase===1
-    ? 'MAIN: BOOSTBACK ▸ MECHAZILLA CATCH   ·   INSET: STARSHIP CONTINUING TO MARS'
-    : 'SPLIT VIEW [S]';
+}
+
+/* ============================== GOD'S-EYE SOLAR MAP ============================== */
+var smCv=document.getElementById('solarCv'), smCtx=smCv.getContext('2d'), smInfo=document.getElementById('solarInfo');
+function transferProgress(){
+  if(CD.active||phase<=1)return 0;
+  if(phase===2)return s01(clamp(phaseT/PHASES[2].dur,0,1));
+  return 1;
+}
+function drawSolar(){
+  var w=smCv.width,h=smCv.height;
+  smCtx.clearRect(0,0,w,h);
+  var cx=w*0.5,cy=h*0.52,rE=38,rM=60;
+  /* orbits */
+  smCtx.lineWidth=1;
+  smCtx.strokeStyle='rgba(110,231,255,.3)';
+  smCtx.beginPath();smCtx.arc(cx,cy,rE,0,6.283);smCtx.stroke();
+  smCtx.strokeStyle='rgba(255,150,90,.32)';
+  smCtx.beginPath();smCtx.arc(cx,cy,rM,0,6.283);smCtx.stroke();
+  /* sun */
+  var g=smCtx.createRadialGradient(cx,cy,0,cx,cy,10);
+  g.addColorStop(0,'#fff3c0');g.addColorStop(1,'rgba(255,180,60,0)');
+  smCtx.fillStyle=g;smCtx.beginPath();smCtx.arc(cx,cy,10,0,6.283);smCtx.fill();
+  /* planets */
+  var aE=Math.PI*0.85, aM=Math.PI*0.85+Math.PI*0.6;
+  var ex=cx+Math.cos(aE)*rE, ey=cy+Math.sin(aE)*rE;
+  var mx=cx+Math.cos(aM)*rM, my=cy+Math.sin(aM)*rM;
+  /* transfer arc — quadratic bezier pulled sunward (Hohmann-like) */
+  var qx=(ex+mx)*0.5+(cx-(ex+mx)*0.5)*0.45, qy=(ey+my)*0.5+(cy-(ey+my)*0.5)*0.45;
+  smCtx.strokeStyle='rgba(140,255,190,.55)';smCtx.setLineDash([3,3]);
+  smCtx.beginPath();smCtx.moveTo(ex,ey);
+  var pp=transferProgress();
+  var upto=Math.max(1,Math.round(40*pp));
+  for(var i=1;i<=upto;i++){
+    var t=i/40,u=1-t;
+    smCtx.lineTo(u*u*ex+2*u*t*qx+t*t*mx,u*u*ey+2*u*t*qy+t*t*my);
+  }
+  smCtx.stroke();smCtx.setLineDash([]);
+  /* bodies */
+  smCtx.fillStyle='#4f8fe8';smCtx.beginPath();smCtx.arc(ex,ey,4,0,6.283);smCtx.fill();
+  smCtx.fillStyle='#e07038';smCtx.beginPath();smCtx.arc(mx,my,4.5,0,6.283);smCtx.fill();
+  smCtx.font='7px monospace';
+  smCtx.fillStyle='#8fd8ea';smCtx.fillText('EARTH',ex-12,ey+13);
+  smCtx.fillStyle='#ffb080';smCtx.fillText('MARS',mx-10,my-9);
+  smCtx.fillStyle='#ffe9a0';smCtx.fillText('SUN',cx-8,cy-13);
+  /* ship marker riding the arc */
+  var u2=1-pp;
+  var sx=u2*u2*ex+2*u2*pp*qx+pp*pp*mx, sy=u2*u2*ey+2*u2*pp*qy+pp*pp*my;
+  smCtx.fillStyle='#6ee7ff';
+  smCtx.beginPath();smCtx.moveTo(sx,sy-4.5);smCtx.lineTo(sx-3,sy+3);smCtx.lineTo(sx+3,sy+3);smCtx.closePath();smCtx.fill();
+  smCtx.strokeStyle='rgba(110,231,255,.85)';
+  smCtx.beginPath();smCtx.arc(sx,sy,6.5+1.8*Math.sin(clockT*4),0,6.283);smCtx.stroke();
+  /* info readout */
+  var dMkm=(1-pp)*78.0;
+  smInfo.textContent=(CD.active?'T-MINUS COUNTDOWN':(phase<=1?'PRE-TRANSFER':(phase===2?'IN TRANSIT ▸ '+Math.round(pp*100)+'%':'AT MARS ▸ ENTRY')))+' · '+dMkm.toFixed(1)+'M KM';
 }
 
 /* ============================== HUD ============================== */
@@ -1250,7 +1442,21 @@ var elPhase=document.getElementById('tPhase'),elVel=document.getElementById('tVe
     elHeat=document.getElementById('tHeat'),elHeatBar=document.getElementById('tHeatBar'),
     elDelay=document.getElementById('tDelay'),elMet=document.getElementById('tMet'),
     elFill=document.getElementById('rmFill'),elPill=document.getElementById('v8-gpu-pill');
+var egBoost=document.getElementById('egBoost'),egShip=document.getElementById('egShip'),
+    engBCount=document.getElementById('engBCount'),engSCount=document.getElementById('engSCount');
 var rmEls=[]; for(var ri=0;ri<6;ri++)rmEls.push(document.getElementById('rm'+ri));
+/* build engine ignition dot grids */
+(function(){
+  for(var i=0;i<13;i++){ var d=document.createElement('span'); d.className='edot'; egBoost.appendChild(d); }
+  for(i=0;i<6;i++){ var d2=document.createElement('span'); d2.className='edot'; egShip.appendChild(d2); }
+})();
+function setEgrid(el,lit){
+  var kids=el.children;
+  for(var i=0;i<kids.length;i++){
+    var want=i<lit?' lit':'';
+    if(kids[i].className!==('edot'+want))kids[i].className='edot'+want;
+  }
+}
 function fmtAlt(a){
   if(a>=1e6)return (a/1000).toLocaleString('en-US',{maximumFractionDigits:0})+' km';
   return Math.round(a).toLocaleString('en-US')+' m';
@@ -1260,12 +1466,17 @@ function updateHUD(dt){
   if(hudAcc<0.12)return;
   hudAcc=0;
   var P=PHASES[phase],tN=clamp(phaseT/P.dur,0,1);
-  elPhase.textContent=(phase===5&&landed)?'TOUCHDOWN ✓':P.name;
+  elPhase.textContent=CD.active?('T\u2212'+Math.max(0,CD.next)):((phase===5&&landed)?'TOUCHDOWN ✓':P.name);
   elVel.textContent=Math.round(hudVel).toLocaleString('en-US')+' m/s';
   elVel2.textContent=Math.round(hudVel*3.6).toLocaleString('en-US')+' km/h';
   elAlt.textContent=fmtAlt(hudAlt);
   elHeat.textContent=Math.round(heat*100)+'%';
   elHeatBar.style.width=Math.round(heat*100)+'%';
+  /* engine ignition indicator */
+  setEgrid(egBoost,boostEngLit);
+  setEgrid(egShip,shipEngLit);
+  engBCount.textContent=boostEngLit+'/13';
+  engSCount.textContent=shipEngLit+'/6';
   var dist=camera.position.distanceTo(rocketGroup.position);
   var sndSpeed=phase<=1?343:240;
   elDelay.textContent=(dist/sndSpeed).toFixed(2)+' s';
@@ -1276,6 +1487,7 @@ function updateHUD(dt){
     rmEls[i].classList.toggle('active',i===phase);
     rmEls[i].classList.toggle('done',i<phase||(phase===5&&landed&&i===5));
   }
+  drawSolar();
 }
 function updatePill(dt){
   pillFrames++; pillAcc+=dt;
@@ -1317,7 +1529,9 @@ document.getElementById('bCoast').onclick=function(){setPhase(2);};
 document.getElementById('bEntry').onclick=function(){setPhase(3);};
 document.getElementById('bBelly').onclick=function(){setPhase(4);};
 document.getElementById('bLand').onclick=function(){setPhase(5);};
-document.getElementById('bNext').onclick=function(){setPhase((phase+1)%PHASES.length);};
+document.getElementById('bNext').onclick=function(){
+  if(CD.active){ CD.active=false; flashEvent('LIFTOFF'); }   // skip countdown
+  else setPhase((phase+1)%PHASES.length); };
 document.getElementById('bCam1').onclick=function(){setCam(0);};
 document.getElementById('bCam2').onclick=function(){setCam(1);};
 document.getElementById('bCam3').onclick=function(){setCam(2);};
@@ -1332,7 +1546,10 @@ document.getElementById('bSplit').onclick=toggleSplit;
 
 window.addEventListener('keydown',function(e){
   var k=(e.key||'').toLowerCase();
-  if(k==='p')setPhase((phase+1)%PHASES.length);
+  if(k==='p'){
+    if(CD.active){ CD.active=false; flashEvent('LIFTOFF'); }  // skip countdown
+    else setPhase((phase+1)%PHASES.length);
+  }
   else if(k>='1'&&k<='4')setCam(+k-1);
   else if(k==='c'){fpvShot=(fpvShot+1)%4;setCam(0);}
   else if(k==='s')toggleSplit();
@@ -1360,10 +1577,27 @@ function animate(){
     var dt=clamp((now-lastT)/1000,0,0.05);
     lastT=now;
     clockT+=dt;
+    /* ---- PRE-LAUNCH COUNTDOWN tick (10 → 9 → … → 0, female voice + beeps) ---- */
+    if(CD.active){
+      CD.t+=dt;
+      if(CD.t>=1){
+        CD.t-=1;
+        if(CD.next>=0){
+          cdSpeak(CD.next);
+          cdBeep(CD.next===0);
+          if(CD.next===3&&AU.on&&AU.ctx)auBurst(220,0.5,0.3);   // engine-start rumble cue
+          CD.next--;
+        }else{
+          CD.active=false;               // countdown complete → liftoff
+        }
+      }
+    }
     if(!landed)met+=dt;
     if(phase<PHASES.length-1){
-      phaseT+=dt;
-      if(phaseT>=PHASES[phase].dur)setPhase(phase+1);
+      if(!CD.active){
+        phaseT+=dt;
+        if(phaseT>=PHASES[phase].dur)setPhase(phase+1);
+      }
     }else phaseT=Math.min(phaseT+dt,PHASES[phase].dur);
 
     computeFlight(dt);
