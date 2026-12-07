@@ -99,7 +99,6 @@ body.v8-hud-hidden #v8-hud-restore { opacity: 0.8; pointer-events: auto; }
 </div>
 <button id="v8-hud-restore" onclick="document.body.classList.toggle('v8-hud-hidden')">Show HUD [H]</button>
 
-<!-- FIX: surface any runtime JS error instead of a silent black screen -->
 <script>
 window.addEventListener('error', function(e){
   var d = document.getElementById('v8-err') || document.createElement('div');
@@ -186,8 +185,6 @@ const CASTLE = curve.getPointAt(0.015).clone().addScaledVector(sideEdge, 760);
 const LAKE = new THREE.Vector3(150,-2,650);
 const CHASM_PT = curve.getPointAt(0.805);
 
-/* FIX: `inDir` was referenced by castleCamPos but never declared -> ReferenceError killed the whole scene.
-   It is the flat unit vector from the castle toward the track (used by the Castle Overlook camera). */
 const inDir = new THREE.Vector3().subVectors(curve.getPointAt(0.015), CASTLE);
 inDir.y = 0;
 inDir.normalize();
@@ -276,6 +273,9 @@ function terrainH(x,z){
   const ld = Math.sqrt((x-LAKE.x)*(x-LAKE.x)+(z-LAKE.z)*(z-LAKE.z));
   h = lerp(h, -14, 1-smoothstep(330,660,ld));
 
+  /* STRICT TRACK CORRIDOR CLEARANCE:
+     Widen + deepen the carve so no hill, ridge or Everest peak can ever
+     intersect or bury the deck/viaduct anywhere along the curve. */
   let minD2 = 1e12, trackY = 9999;
   for(let i=0;i<trackPts.length;i+=2){
     const dx=x-trackPts[i].x, dz=z-trackPts[i].z;
@@ -283,9 +283,9 @@ function terrainH(x,z){
     if(d2<minD2){ minD2=d2; trackY=trackPts[i].y; }
   }
   const td = Math.sqrt(minD2);
-  if(td < 620){
-    const maxH = trackY - 38;
-    if(h > maxH) h = lerp(maxH, h, smoothstep(260, 620, td));
+  if(td < 950){
+    const maxH = trackY - 46;
+    if(h > maxH) h = lerp(maxH, h, smoothstep(430, 950, td));
   }
   return h;
 }
@@ -380,7 +380,7 @@ const starGeo = new THREE.BufferGeometry();
 const starMat = new THREE.PointsMaterial({color:0xffffff,size:1.6,sizeAttenuation:false,transparent:true,opacity:0,depthWrite:false});
 scene.add(new THREE.Points(starGeo, starMat));
 
-/* ============================== TERRAIN & BAY WATER ============================== */
+/* ============================== TERRAIN & TURQUOISE BAY ============================== */
 {
   const seg=180, size=52000;
   const geo=new THREE.PlaneGeometry(size,size,seg,seg);
@@ -423,9 +423,10 @@ scene.add(new THREE.Points(starGeo, starMat));
   geo.computeVertexNormals();
   scene.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({vertexColors:true})));
 
+  /* Bright turquoise/blue ocean bay with shoreline contrast */
   const oceanMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(54000, 54000),
-    new THREE.MeshLambertMaterial({color:0x0ea5e9, transparent:true, opacity:0.8})
+    new THREE.MeshLambertMaterial({color:0x17c3d9, transparent:true, opacity:0.82})
   );
   oceanMesh.rotation.x = -Math.PI / 2;
   oceanMesh.position.y = -4.5;
@@ -467,7 +468,7 @@ water.position.copy(LAKE); water.position.y=-2;
 water.rotation.x=-Math.PI/2;
 scene.add(water);
 
-/* ============================== VIADUCT DECK / RAILS / PIERS ============================== */
+/* ============================== VIADUCT DECK / RAILS / PIERS / CATENARY ============================== */
 function buildRibbon(off, halfW, yOff, mat){
   const S=1600;
   const pos=new Float32Array((S+1)*2*3);
@@ -521,6 +522,38 @@ scene.add(buildWall( 7.45, 1.15, 1.38, guideMat));
 scene.add(buildWall(-7.45, 1.15, 1.38, guideMat));
 for(const rx of [-1.35, 1.35]){
   scene.add(buildRibbon(rx, 0.24, 0.28, railMat));
+}
+
+/* Overhead catenary / contact wires along the whole corridor */
+const wireMat=new THREE.MeshBasicMaterial({color:0x37414f});
+scene.add(buildRibbon( 2.9, 0.13, 9.8, wireMat));
+scene.add(buildRibbon(-2.9, 0.13, 9.8, wireMat));
+scene.add(buildRibbon( 0.0, 0.11, 8.4, wireMat));
+{
+  /* Grounded masts + crossarms every ~30 m of track */
+  const mastG=new THREE.CylinderGeometry(0.35,0.45,11.5,6); mastG.translate(0,5.75,0);
+  const armG=new THREE.BoxGeometry(7.2,0.45,0.45); armG.translate(0,10.55,0);
+  const mastM=new THREE.MeshLambertMaterial({color:0x4b5563});
+  const N=520;
+  const masts=new THREE.InstancedMesh(mastG,mastM,N);
+  const arms=new THREE.InstancedMesh(armG,mastM,N);
+  const d=new THREE.Object3D();
+  const p=new THREE.Vector3(),t=new THREE.Vector3(),s=new THREE.Vector3();
+  const m4=new THREE.Matrix4();
+  for(let i=0;i<N;i++){
+    const u=i/N;
+    curve.getPointAt(u,p); curve.getTangentAt(u,t);
+    s.crossVectors(t,UP).normalize();
+    m4.makeBasis(s,UP,t);
+    d.position.set(p.x,p.y+0.3,p.z);
+    d.quaternion.setFromRotationMatrix(m4);
+    d.updateMatrix();
+    masts.setMatrixAt(i,d.matrix);
+    arms.setMatrixAt(i,d.matrix);
+  }
+  masts.instanceMatrix.needsUpdate=true;
+  arms.instanceMatrix.needsUpdate=true;
+  scene.add(masts, arms);
 }
 
 {
@@ -596,11 +629,12 @@ let castleFlag = null;
   scene.add(trunk); scene.add(leaf);
 }
 
-/* ============================== TWIN CITIES + BRIDGES + WATERFALLS + ZHANGJIAJIE KARST ============================== */
+/* ============================== TWIN CITIES + LIT WINDOWS + BRIDGES + KARST ============================== */
 const CITY_BUILDINGS = [];
 const karstMistGroup = new THREE.Group();
 {
-  const bMat=new THREE.MeshLambertMaterial({color:0x334155});
+  /* Darker facade material so the lit windows always read clearly */
+  const bMat=new THREE.MeshLambertMaterial({color:0x2b3648});
   const CN_B=280;
   const bGeo=new THREE.BoxGeometry(1,1,1); bGeo.translate(0,0.5,0);
   const bMesh=new THREE.InstancedMesh(bGeo, bMat, CN_B);
@@ -620,19 +654,19 @@ const karstMistGroup = new THREE.Group();
     if(h<6 || h>320) continue;
     const w=48+Math.random()*85, d=48+Math.random()*85;
     const bh=160+Math.pow(Math.random(),1.25)*650;
+    const rotY=Math.atan2(tt.x, tt.z);
     bd.position.set(x, h-6, z);
     bd.scale.set(w, bh, d);
-    bd.rotation.set(0, Math.atan2(tt.x, tt.z), 0);
+    bd.rotation.set(0, rotY, 0);
     bd.updateMatrix();
     bMesh.setMatrixAt(bPlaced, bd.matrix);
-    CITY_BUILDINGS.push({x, z, h: h + bh, r: Math.max(w, d) * 0.7});
+    CITY_BUILDINGS.push({x, z, baseY:h-6, topY:h+bh, w, d, rot:rotY, h: h + bh, r: Math.max(w, d) * 0.7});
     bPlaced++;
   }
   bMesh.count=bPlaced;
   bMesh.instanceMatrix.needsUpdate=true;
   scene.add(bMesh);
 
-  /* FIX: guard against zero placed buildings (undefined access crashed init) */
   if (CITY_BUILDINGS.length > 0) {
     const beaconCount = Math.min(CITY_BUILDINGS.length, 70);
     const beaconInst = new THREE.InstancedMesh(new THREE.BoxGeometry(10,10,10), new THREE.MeshBasicMaterial({color:0x38bdf8}), beaconCount);
@@ -643,6 +677,53 @@ const karstMistGroup = new THREE.Group();
     }
     beaconInst.instanceMatrix.needsUpdate=true;
     scene.add(beaconInst);
+  }
+
+  /* ALWAYS-LIT CITY WINDOWS: additive glow points on all four facades,
+     warm golden + cyan/white mix, ~58% of grid cells lit. */
+  {
+    const wPos=[], wCol=[];
+    const warm=new THREE.Color(0xffc36b), cool=new THREE.Color(0x9fe8ff);
+    const c=new THREE.Color();
+    CITY_BUILDINGS.forEach(b=>{
+      const hw=b.w*0.5+0.7, hd=b.d*0.5+0.7;
+      const rows=Math.min(24,Math.max(3,Math.floor((b.topY-b.baseY)/26)));
+      const stepY=(b.topY-b.baseY)/rows;
+      const cosR=Math.cos(b.rot), sinR=Math.sin(b.rot);
+      const colsX=Math.max(2,Math.floor(b.w/16));
+      const colsZ=Math.max(2,Math.floor(b.d/16));
+      for(let r=0;r<rows;r++){
+        const y=b.baseY+stepY*(r+0.55);
+        for(let side=0;side<4;side++){
+          const cols=(side%2===0)?colsX:colsZ;
+          for(let ci=0;ci<cols;ci++){
+            if(h2(ci*3.1+side*7+r*1.7, b.x*0.01+b.z*0.01)<0.42) continue;
+            let lx,lz;
+            const u0=-1+2*(ci+0.5)/cols;
+            if(side===0){ lx=u0*hw; lz=hd; }
+            else if(side===1){ lx=u0*hw; lz=-hd; }
+            else if(side===2){ lx=hw; lz=u0*hd; }
+            else { lx=-hw; lz=u0*hd; }
+            const wx=b.x+lx*cosR+lz*sinR;
+            const wz=b.z-lx*sinR+lz*cosR;
+            wPos.push(wx,y,wz);
+            c.copy(h2(ci*5.3+r,b.x)<0.7?warm:cool).multiplyScalar(0.85+h2(ci,r*2.2)*0.5);
+            wCol.push(c.r,c.g,c.b);
+          }
+        }
+      }
+    });
+    if(wPos.length){
+      const wg=new THREE.BufferGeometry();
+      wg.setAttribute('position',new THREE.Float32BufferAttribute(wPos,3));
+      wg.setAttribute('color',new THREE.Float32BufferAttribute(wCol,3));
+      const winCloud=new THREE.Points(wg,new THREE.PointsMaterial({
+        size:7.5, map:glowTex, vertexColors:true, transparent:true,
+        depthWrite:false, blending:THREE.AdditiveBlending
+      }));
+      winCloud.frustumCulled=false;
+      scene.add(winCloud);
+    }
   }
 
   // Bridge towers & downward stay cables
@@ -709,7 +790,7 @@ const karstMistGroup = new THREE.Group();
     scene.add(sheet);
   }
 
-  // Zhangjiajie karst pillars & mist after leaving the city before the chasm (u = 0.64..0.76)
+  // Zhangjiajie karst pillars & mist (u = 0.64..0.76)
   const pillarCount = 64;
   const pGeo = new THREE.CylinderGeometry(34, 72, 1, 9, 4, false);
   pGeo.translate(0, 0.5, 0);
@@ -788,7 +869,7 @@ function updateBirds(){
   birdMesh.instanceMatrix.needsUpdate=true;
 }
 
-/* ============================== SMOKE & HORIZON CUMULUS MIST ============================== */
+/* ============================== HORIZON CUMULUS BANKS (soft sprite puffs) ============================== */
 const PUFF_N=260;
 const puff={ pos:new Float32Array(PUFF_N*3), vel:new Float32Array(PUFF_N*3),
   home:new Float32Array(PUFF_N*3), size:new Float32Array(PUFF_N),
@@ -872,6 +953,7 @@ function updateClouds(dt){
     let a=puff.baseA[i];
     if(puff.low[i]) a*= (1+fogBoost*2.5);
     if(weather==='storm') a*=1.5;
+    a=Math.min(a,0.5); /* cap so plush tint / storm can never whiteout the sky */
     puff.alpha[i]+= (a-puff.alpha[i])*dt*1.5;
   }
   cloudGeo.attributes.position.needsUpdate=true;
@@ -891,11 +973,11 @@ function cloudShockwave(center, radius, strength){
   }
 }
 
-/* ============================== PLUSH TINT TOGGLE [V] ============================== */
+/* ============================== PLUSH TINT TOGGLE [V] (gentle — no whiteout) ============================== */
 let animeOn = true;
 function setAnimeLook(on){
   animeOn = on;
-  hemi.intensity = on ? 1.05 : 0.85;
+  hemi.intensity = on ? 0.96 : 0.85;
   sun.color.setHex(on ? 0xfff5e4 : 0xffffff);
   const b = document.getElementById('btnAnime');
   if (b) { b.textContent = 'Plush Tint: ' + (on ? 'ON' : 'OFF') + ' [V]'; b.classList.toggle('on', on); }
@@ -982,6 +1064,8 @@ function updateTrain(dt){
   curve.getPointAt(uHead,trainPos);
   curve.getTangentAt(uHead,trainTan);
   const p=new THREE.Vector3(), t=new THREE.Vector3();
+  /* Each car Y + pitch/orientation is derived exactly from the curve at its
+     own u, so the whole consist rides cleanly on top of the deck/viaduct. */
   for(let k=0;k<8;k++){
     const u=((uHead-k*CAR_DU)%1+1)%1;
     curve.getPointAt(u,p); curve.getTangentAt(u,t);
@@ -1093,8 +1177,12 @@ function updateRings(dt){
   }
 }
 
-/* ============================== AUDIO ============================== */
+/* ============================== TRUE SONIC ACOUSTICS (Web Audio) ============================== */
+const C_SOUND_MS = 343.0;   /* speed of sound, m/s */
+const UNITS_TO_M = 2.0;     /* 1 world unit = 2 meters (matches HUD altitude scaling) */
 let actx=null, master=null, noiseBuf=null, audioOn=false, lastDelay=null;
+let rushSrc=null, rushFilter=null, rushGain=null, turbOsc=null, turbGain=null;
+
 function ensureAudio(){
   if(!actx){
     actx=new (window.AudioContext||window.webkitAudioContext)();
@@ -1103,35 +1191,93 @@ function ensureAudio(){
     noiseBuf=actx.createBuffer(1,len,actx.sampleRate);
     const d=noiseBuf.getChannelData(0);
     for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
+    /* Continuous rushing-air bed (band-passed noise) — Doppler/pressure modulated per frame */
+    rushSrc=actx.createBufferSource(); rushSrc.buffer=noiseBuf; rushSrc.loop=true;
+    rushFilter=actx.createBiquadFilter(); rushFilter.type='bandpass'; rushFilter.frequency.value=900; rushFilter.Q.value=0.7;
+    rushGain=actx.createGain(); rushGain.gain.value=0;
+    rushSrc.connect(rushFilter); rushFilter.connect(rushGain); rushGain.connect(master);
+    rushSrc.start();
+    /* Turbine hum oscillator */
+    turbOsc=actx.createOscillator(); turbOsc.type='sawtooth'; turbOsc.frequency.value=90;
+    const turbFilter=actx.createBiquadFilter(); turbFilter.type='lowpass'; turbFilter.frequency.value=700;
+    turbGain=actx.createGain(); turbGain.gain.value=0;
+    turbOsc.connect(turbFilter); turbFilter.connect(turbGain); turbGain.connect(master);
+    turbOsc.start();
   }
   if(actx.state==='suspended') actx.resume();
   audioOn=true;
   const btn=document.getElementById('btnAudio');
   if(btn){ btn.textContent='Audio Enabled [M]'; btn.classList.add('on'); }
 }
-function distMeters(pos){ return camera.position.distanceTo(pos)*2.0; }
+function distMeters(pos){ return camera.position.distanceTo(pos)*UNITS_TO_M; }
+
+/* Per-frame physics: propagation delay, Mach-cone containment, Doppler pitch shift */
+const _acDir=new THREE.Vector3(), _acBack=new THREE.Vector3();
+function updateAcoustics(){
+  if(!actx||!audioOn) return;
+  const t=actx.currentTime;
+  const dM=Math.max(20,distMeters(trainPos));
+  /* Acoustic propagation delay: t = distance_meters / 343 */
+  lastDelay=dM/C_SOUND_MS;
+  const speedMS=Math.max(1.0, mach*C_SOUND_MS);
+  _acDir.subVectors(camera.position, trainPos);
+  const dLen=Math.max(1,_acDir.length()); _acDir.multiplyScalar(1/dLen);
+  /* Radial closing velocity of the train toward the listener (+ = approaching) */
+  const vRadial=speedMS*clamp(trainTan.dot(_acDir),-1,1);
+  /* Doppler: f_obs = f_src * (c / (c - v_radial)), clamped for stability */
+  const doppler=clamp(C_SOUND_MS/Math.max(40,C_SOUND_MS-vRadial),0.35,3.2);
+  /* Mach-cone geometry: half-angle mu = asin(1/M); listener inside cone near the shock front */
+  let inCone=false, edge=0;
+  if(mach>1.0){
+    const mu=Math.asin(1.0/mach);
+    _acBack.copy(trainTan).multiplyScalar(-1); /* trail axis behind the train */
+    const ang=_acBack.angleTo(_acDir);
+    inCone=ang<mu;
+    edge=clamp(1.0-Math.abs(ang-mu)/(mu+0.001),0,1); /* strongest at the cone edge */
+  }
+  const near=clamp(2800/(dM+350),0,1);
+  const pressure=(mach/2)*near;
+  if(rushGain) rushGain.gain.setTargetAtTime(clamp(pressure*0.24+(inCone?(0.05+0.16*edge):0),0,0.5),t,0.09);
+  if(rushFilter) rushFilter.frequency.setTargetAtTime(clamp((350+mach*950)*doppler*(inCone?1.3:1.0),80,9000),t,0.09);
+  if(turbGain) turbGain.gain.setTargetAtTime(clamp(pressure*0.05,0,0.09),t,0.12);
+  if(turbOsc) turbOsc.frequency.setTargetAtTime(clamp(85*doppler*(0.75+mach*0.28),30,900),t,0.09);
+}
+
 function playBoom(pos){
-  const d=distMeters(pos);
-  const delay=d/343.0;
+  const dM=distMeters(pos);
+  /* Sound arrives only after t_delay = d / 343 */
+  const delay=dM/C_SOUND_MS;
   lastDelay=delay;
   if(!actx) return;
-  const vol=clamp(2400/(d+140),0.06,1.1);
+  const vol=clamp(2600/(dM+140),0.06,1.1);
   const t0=actx.currentTime+delay;
-  const o=actx.createOscillator(); o.type='sine';
-  o.frequency.setValueAtTime(58,t0);
-  o.frequency.exponentialRampToValueAtTime(26,t0+1.6);
-  const og=actx.createGain();
-  og.gain.setValueAtTime(0.0001,t0);
-  og.gain.exponentialRampToValueAtTime(Math.max(vol*0.9,0.001),t0+0.05);
-  og.gain.exponentialRampToValueAtTime(0.0001,t0+2.0);
-  o.connect(og); og.connect(master); o.start(t0); o.stop(t0+2.1);
+  /* Initial shock "crack" — short high-passed noise snap */
+  const crack=actx.createBufferSource(); crack.buffer=noiseBuf;
+  const cf=actx.createBiquadFilter(); cf.type='highpass'; cf.frequency.value=1400;
+  const cg=actx.createGain();
+  cg.gain.setValueAtTime(0.0001,t0);
+  cg.gain.exponentialRampToValueAtTime(Math.max(vol*0.7,0.001),t0+0.012);
+  cg.gain.exponentialRampToValueAtTime(0.0001,t0+0.09);
+  crack.connect(cf); cf.connect(cg); cg.connect(master); crack.start(t0); crack.stop(t0+0.12);
+  /* Double N-wave pressure thump at t0 and t0 + 0.12 s */
+  for(const pair of [[t0,vol*0.95],[t0+0.12,vol*0.75]]){
+    const tt=pair[0], vv=pair[1];
+    const o=actx.createOscillator(); o.type='sine';
+    o.frequency.setValueAtTime(58,tt);
+    o.frequency.exponentialRampToValueAtTime(24,tt+1.5);
+    const og=actx.createGain();
+    og.gain.setValueAtTime(0.0001,tt);
+    og.gain.exponentialRampToValueAtTime(Math.max(vv,0.001),tt+0.05);
+    og.gain.exponentialRampToValueAtTime(0.0001,tt+1.9);
+    o.connect(og); og.connect(master); o.start(tt); o.stop(tt+2.0);
+  }
 }
 function playThunder(pos){
-  const d=distMeters(pos);
-  const delay=d/343.0;
+  const dM=distMeters(pos);
+  const delay=dM/C_SOUND_MS;
   lastDelay=delay;
   if(!actx) return;
-  const vol=clamp(3000/(d+250),0.08,1.3);
+  const vol=clamp(3000/(dM+250),0.08,1.3);
   const t0=actx.currentTime+delay;
   const s=actx.createBufferSource(); s.buffer=noiseBuf; s.loop=true;
   const f=actx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=260;
@@ -1228,12 +1374,12 @@ function updateSky(dt){
   sun.intensity=dl*1.15;
   moon.position.set(-sx*5000,-Math.min(sy,-0.1)*5000,1600);
   moon.intensity=nightFactor*0.22;
-  hemi.intensity=0.22+dl*0.68;
+  hemi.intensity=(0.22+dl*0.68)*(animeOn?1.06:1.0);
   starMat.opacity=nightFactor*0.9;
   sunSprite.material.opacity=0.25+dl*0.7;
   moonSprite.material.opacity=nightFactor*0.9;
 
-  const top=new THREE.Color(0x050a18).lerp(new THREE.Color(0x2563eb),dl).lerp(new THREE.Color(0x2a3568),sunsetAmt*0.85);
+  const top=new THREE.Color(0x050a18).lerp(new THREE.Color(0x1e5fe0),dl).lerp(new THREE.Color(0x2a3568),sunsetAmt*0.85);
   const bot=new THREE.Color(0x111a30).lerp(new THREE.Color(0x93c5fd),dl).lerp(new THREE.Color(0xf2925c),sunsetAmt*0.9);
   skyUni.top.value.copy(top); skyUni.bottom.value.copy(bot);
 
@@ -1260,7 +1406,7 @@ function updateSky(dt){
   windZ=lerp(windZ,Math.sin(time*0.23)*gust*0.4,dt*0.5);
 }
 
-/* ============================== CAMERAS ============================== */
+/* ============================== CAMERAS (FPV chase stays smooth & visible) ============================== */
 let camMode=0;
 const camDesired=new THREE.Vector3();
 const lookTarget=new THREE.Vector3();
@@ -1361,6 +1507,8 @@ function updateCamera(dt){
     if (!smoothCamPos) smoothCamPos = camDesired.clone();
     if (!smoothCamLook) smoothCamLook = lookTarget.clone();
 
+    /* Non-bouncing critically-damped chase: slow Y smoothing prevents bounce,
+       fast XZ keeps the train framed without clipping. */
     const kXZ = 1 - Math.exp(-4.5 * dt);
     const kY  = 1 - Math.exp(-1.7 * dt);
     const kL  = 1 - Math.exp(-5.0 * dt);
@@ -1500,6 +1648,7 @@ function animate(){
   updateLightning(dt);
   updateSky(dt);
   updateCamera(dt);
+  updateAcoustics();
   updateHUD(dt);
   renderer.render(scene,camera);
 }
