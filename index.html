@@ -350,7 +350,129 @@
             background: linear-gradient(90deg, #1d4ed8 0%, #06b6d4 35%, #eab308 70%, #ff1e1e 100%);
             transition: width 0.25s ease;
         }
-    </style>
+    
+
+/* === BMAS Smart Proxy Audit / Syntax Debug Table === */
+#bmas-audit-drawer {
+  display: none;
+  position: fixed;
+  top: 56px;
+  right: 18px;
+  width: min(760px, calc(100vw - 36px));
+  max-height: 70vh;
+  background: rgba(11, 15, 25, 0.96);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 10px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.75), 0 0 18px rgba(56, 189, 248, 0.14);
+  z-index: 9999;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #e2e8f0;
+  overflow: hidden;
+  backdrop-filter: blur(10px);
+}
+#bmas-audit-drawer.open { display: flex; flex-direction: column; }
+.bmas-audit-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: rgba(15, 23, 42, 0.95);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  font-size: 12px;
+  gap: 10px;
+}
+.bmas-audit-stats {
+  display: flex;
+  gap: 10px;
+  font-size: 11px;
+  color: #94a3b8;
+}
+.bmas-audit-stats b { color: #f8fafc; }
+.bmas-audit-body {
+  overflow-y: auto;
+  max-height: calc(70vh - 48px);
+}
+.bmas-audit-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+}
+.bmas-audit-tbl th {
+  position: sticky;
+  top: 0;
+  background: #0f172a;
+  color: #94a3b8;
+  text-align: left;
+  padding: 7px 10px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 10px;
+}
+.bmas-audit-tbl td {
+  padding: 7px 10px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+  vertical-align: top;
+  word-break: break-word;
+}
+.bmas-audit-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.bmas-audit-tag.pass      { background: rgba(63,185,80,0.18);  color: #56d364; border: 1px solid rgba(63,185,80,0.45); }
+.bmas-audit-tag.heal      { background: rgba(56,189,248,0.20); color: #38bdf8; border: 1px solid rgba(56,189,248,0.55); }
+.bmas-audit-tag.fail,
+.bmas-audit-tag.error     { background: rgba(248,81,73,0.18);  color: #f85149; border: 1px solid rgba(248,81,73,0.45); }
+.bmas-audit-tag.toggle,
+.bmas-audit-tag.partition { background: rgba(251,191,36,0.15); color: #fbbf24; border: 1px solid rgba(251,191,36,0.4); }
+
+/* === BMAS Partition Smart Proxy Actuator LED === */
+.bmas-part-led {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: middle;
+  background: #475569;
+  box-shadow: none;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.bmas-part-led.on {
+  background: #3fb950;
+  box-shadow: 0 0 6px #3fb950;
+}
+.bmas-part-led.healing {
+  background: #38bdf8;
+  box-shadow: 0 0 10px #38bdf8, 0 0 18px #0284c7;
+  animation: bmasLedBlinkBlue 0.45s infinite alternate;
+}
+@keyframes bmasLedBlinkBlue {
+  0%   { opacity: 0.25; transform: scale(0.85); }
+  100% { opacity: 1.0;  transform: scale(1.25); }
+}
+.bmas-part-proxy-btn {
+  margin-left: 6px;
+  padding: 1px 6px;
+  font-size: 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148,163,184,0.35);
+  background: rgba(15,23,42,0.7);
+  color: #94a3b8;
+  cursor: pointer;
+}
+.bmas-part-proxy-btn.on {
+  border-color: #3fb950;
+  color: #56d364;
+  background: rgba(63,185,80,0.16);
+}
+
+</style>
 
 <!-- BMAS Clean 1440p Viewport Fit -->
 <style id="bmas-1440p-fit">
@@ -397,7 +519,7 @@
                 <input type="text" id="gate-license-input" placeholder="PROM-...">
             </div>
             <div class="auth-field">
-                <label>BMAS Operator Console Passcode (Default: <code>bmas2026</code>)</label>
+                <label>BMAS Operator Console Passcode</label>
                 <input type="password" id="gate-passcode" placeholder="Enter Operator Passcode..." onkeydown="if(event.key==='Enter') unlockConsoleGate()">
             </div>
             <div id="gate-error-msg" style="color:var(--bmas-danger); font-size:0.82rem; margin-bottom:12px; display:none;"></div>
@@ -417,6 +539,8 @@
             <span class="status-badge" id="license-badge" onclick="openLicenseModal()" style="cursor:pointer;">CHECKING LICENSE...</span>
             <button class="small" id="kv-gov-btn" style="background:rgba(188,140,255,0.22); border:1px solid #d2a8ff; color:#fff;" onclick="openKvGovernorModal()">KV-Cache: 16K</button>
             <button class="small" id="bmas-threads-btn" title="Safe Hardware-Aware -t Threads Auto-Tune (preserves OS headroom)" style="background:rgba(56,189,248,0.18); border:1px solid #38bdf8; color:#e6edf3;" onclick="bmasToggleThreadsAutoTune()">Threads (-t): AUTO</button>
+            <button class="small" id="bmas-proxy-btn" title="Prometheus Smart Proxy (:8085) — Syntax Gate & Auto-Heal" style="background:rgba(63,185,80,0.18); border:1px solid #3fb950; color:#56d364;" onclick="bmasToggleSmartProxy()">Smart Proxy: ...</button>
+            <button class="small" id="bmas-proxy-audit-btn" title="Open Smart Proxy Audit & Syntax Debug Table (:8085)" style="background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.45); color:#38bdf8; margin-left:4px;" onclick="bmasToggleAuditPanel()">Audit</button>
             <button class="small" id="bmas-oxmini-btn" title="Open Oxmini AI Copilot (auto-bound to active engine port)" style="background:rgba(245,185,66,0.18); border:1px solid #f5b942; color:#ffd77a; font-weight:700;" onclick="bmasToggleOxmini()">Oxmini AI</button>
             <button class="small" style="background:var(--bmas-success); color:#fff;" onclick="exportBmasPdfReport()">Export BMAS PDF Report</button>
             <button class="danger small" onclick="lockConsoleGate()">Lock Console</button>
@@ -809,7 +933,7 @@
             const errEl = document.getElementById('gate-error-msg');
             errEl.style.display = 'none';
             if (pass !== 'bmas2026' && pass !== 'prometheus' && !pass.startsWith('PROM-')) {
-                errEl.textContent = 'Invalid BMAS Operator Passcode (Default: bmas2026)'; errEl.style.display = 'block'; return;
+                errEl.textContent = 'Invalid BMAS Operator Passcode'; errEl.style.display = 'block'; return;
             }
             if (!currentLicenseState) {
                 const candidateKey = keyInput || (pass.startsWith('PROM-') ? pass : '');
@@ -4448,8 +4572,20 @@ Are you sure you want to force ${fmtK(selCtx)} (${selQuant.toUpperCase()})?`
       btn.className = `bmas-pm-tab ${i === activePartIdx ? 'active' : ''}`;
       btn.style.setProperty('--p-col', p.color);
       btn.style.setProperty('--p-glow', p.color + '55');
-      btn.textContent = `P${p.id}: ${p.name} (${p.gpus.length})`;
-      btn.onclick = () => { activePartIdx = i; renderPartitionModal(); };
+      const pState = (window._bmasProxyPartitions && window._bmasProxyPartitions[String(p.id)]) || { enabled: p.id === 1, healing: false };
+      const globalOn = window._bmasProxyGlobal !== false;
+      const ledClass = !globalOn || !pState.enabled ? '' : (pState.healing ? 'healing' : 'on');
+      const ledTitle = !globalOn ? 'Global Kill Switch OFF' : (pState.healing ? 'Correcting code (Auto-Heal active)' : (pState.enabled ? 'Smart Proxy ON' : 'Smart Proxy OFF'));
+      btn.innerHTML = `<span class="bmas-part-led ${ledClass}" id="bmas-led-p${p.id}" title="${ledTitle}"></span>P${p.id}: ${p.name} (${p.gpus.length}) <span class="bmas-part-proxy-btn ${pState.enabled ? 'on' : ''}" id="bmas-pproxy-p${p.id}" title="Toggle Smart Proxy for P${p.id}">${pState.enabled ? 'SP:ON' : 'SP:OFF'}</span>`;
+      btn.onclick = (ev) => {
+        if (ev.target && ev.target.id === `bmas-pproxy-p${p.id}`) {
+          ev.stopPropagation();
+          if (window.bmasTogglePartitionProxy) window.bmasTogglePartitionProxy(p.id);
+          return;
+        }
+        activePartIdx = i;
+        renderPartitionModal();
+      };
       tabs.appendChild(btn);
     });
 
@@ -5107,6 +5243,215 @@ Are you sure you want to force ${fmtK(selCtx)} (${selQuant.toUpperCase()})?`
 
   document.addEventListener("DOMContentLoaded", hookLiveHelpEvents);
 })();
+
+  /* === BMAS Smart Proxy (:8085) Capsule & Oxmini Status Hook === */
+  const _bmasProxyBase = `${location.protocol}//${location.hostname}:8085`;
+  window._bmasProxyGlobal = true;
+  window._bmasProxyPartitions = { "1": {enabled:true,healing:false}, "2": {enabled:false,healing:false}, "3": {enabled:false,healing:false}, "4": {enabled:false,healing:false} };
+
+  window.bmasSyncPartitionLeds = function(d) {
+    if (!d) return;
+    window._bmasProxyGlobal = !!d.enabled;
+    if (d.partitions) window._bmasProxyPartitions = d.partitions;
+    ["1","2","3","4"].forEach(pid => {
+      const st = window._bmasProxyPartitions[pid] || { enabled: false, healing: false };
+      const led = document.getElementById(`bmas-led-p${pid}`);
+      if (led) {
+        led.classList.remove("on", "healing");
+        if (window._bmasProxyGlobal && st.enabled) {
+          led.classList.add(st.healing ? "healing" : "on");
+        }
+      }
+      const badge = document.getElementById(`bmas-pproxy-p${pid}`);
+      if (badge) {
+        badge.classList.toggle("on", !!st.enabled);
+        badge.textContent = st.enabled ? "SP:ON" : "SP:OFF";
+      }
+    });
+  };
+
+  window.bmasTogglePartitionProxy = async function(pid) {
+    try {
+      const r = await fetch(`${_bmasProxyBase}/api/proxy/partition`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ partition_id: String(pid) })
+      });
+      const d = await r.json();
+      window.bmasSyncPartitionLeds({ enabled: window._bmasProxyGlobal, partitions: d.partitions });
+    } catch (e) {}
+  };
+  window.bmasProxyStatus = { ok: false, enabled: true, active_port: null, stats: {} };
+
+  function updateProxyBtn(d) {
+    window.bmasProxyStatus = d || window.bmasProxyStatus;
+    const btn = document.getElementById("bmas-proxy-btn");
+    if (!btn) return;
+    const portTag = d && d.active_port ? `:${d.active_port}` : "IDLE";
+    const s = (d && d.stats) || {};
+    if (d && d.enabled) {
+      btn.textContent = `Smart Proxy (${portTag}): ON`;
+      btn.style.background = "rgba(63,185,80,0.20)";
+      btn.style.borderColor = "#3fb950";
+      btn.style.color = "#56d364";
+    } else {
+      btn.textContent = `Smart Proxy (${portTag}): OFF`;
+      btn.style.background = "rgba(139,148,158,0.18)";
+      btn.style.borderColor = "#8b949e";
+      btn.style.color = "#c9d1d9";
+    }
+    btn.title = `Smart Proxy :8085 -> ${portTag} | Model: ${d?.active_model || "none"} | Passed: ${s.passed || 0}, Healed: ${s.healed || 0}, Failed: ${s.failed || 0}`;
+    if (window.bmasSyncPartitionLeds) window.bmasSyncPartitionLeds(d);
+  }
+
+  async function pollSmartProxy() {
+    try {
+      const r = await fetch(`${_bmasProxyBase}/api/proxy/status`);
+      if (r.ok) updateProxyBtn(await r.json());
+    } catch (_) {
+      const btn = document.getElementById("bmas-proxy-btn");
+      if (btn) btn.textContent = "Smart Proxy: OFFLINE";
+    }
+  }
+
+  window.bmasToggleSmartProxy = async function() {
+    try {
+      const r = await fetch(`${_bmasProxyBase}/api/proxy/toggle`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: !window.bmasProxyStatus.enabled })
+      });
+      if (r.ok) await pollSmartProxy();
+    } catch (e) {
+      console.error("[SmartProxy] toggle failed:", e);
+    }
+  };
+
+  pollSmartProxy();
+  setInterval(pollSmartProxy, 5000);
+
 </script>
+
+<!-- === BMAS Smart Proxy Audit / Syntax Debug Table === -->
+<div id="bmas-audit-drawer">
+  <div class="bmas-audit-hdr">
+    <div>
+      <span style="color:#38bdf8;font-weight:700;">SMART PROXY AUDIT</span>
+      <span style="color:#64748b;margin-left:6px;">:8085 Syntax Gate &amp; Auto-Heal Log</span>
+    </div>
+    <div class="bmas-audit-stats" id="bmas-audit-stats">Req: <b>0</b> | Pass: <b>0</b> | Healed: <b>0</b> | Fail: <b>0</b></div>
+    <div style="display:flex;gap:6px;">
+      <button type="button" class="small" onclick="bmasRefreshAuditTable()" style="padding:2px 8px;font-size:11px;">Refresh</button>
+      <button type="button" class="small" onclick="bmasClearAuditLog()" style="padding:2px 8px;font-size:11px;color:#fbbf24;border-color:rgba(251,191,36,0.4);">Clear</button>
+      <button type="button" class="small" onclick="bmasToggleAuditPanel(false)" style="padding:2px 8px;font-size:11px;color:#f85149;border-color:rgba(248,81,73,0.4);">✕</button>
+    </div>
+  </div>
+  <div class="bmas-audit-body">
+    <table class="bmas-audit-tbl">
+      <thead>
+        <tr>
+          <th style="width:78px;">Time</th>
+          <th style="width:92px;">Event</th>
+          <th>Detail / Syntax Check Report</th>
+        </tr>
+      </thead>
+      <tbody id="bmas-audit-tbody">
+        <tr><td colspan="3" style="color:#64748b;text-align:center;padding:18px;">No Smart Proxy events yet. Route traffic to :8085 to see live syntax checks &amp; auto-heals.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+<script>
+(function() {
+  let _auditTimer = null;
+  function escHtml(s) {
+    return String(s || "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  }
+  window.bmasRefreshAuditTable = async function() {
+    try {
+      const base = `${location.protocol}//${location.hostname}:8085`;
+      const [ar, sr] = await Promise.all([
+        fetch(`${base}/api/proxy/audit`),
+        fetch(`${base}/api/proxy/status`)
+      ]);
+      const ad = await ar.json();
+      const sd = await sr.json();
+      const s = sd.stats || {};
+      const statsEl = document.getElementById("bmas-audit-stats");
+      if (statsEl) {
+        statsEl.innerHTML = `Req: <b>${s.requests||0}</b> | Pass: <b style="color:#56d364">${s.passed||0}</b> | Healed: <b style="color:#38bdf8">${s.healed||0}</b> | Fail: <b style="color:#f85149">${s.failed||0}</b>`;
+      }
+      const btn = document.getElementById("bmas-proxy-audit-btn");
+      if (btn) {
+        const healed = s.healed || 0;
+        btn.textContent = healed > 0 ? `Audit (${healed} healed)` : `Audit (${(ad.audit||[]).length})`;
+      }
+      const tbody = document.getElementById("bmas-audit-tbody");
+      if (!tbody) return;
+      const rows = ad.audit || [];
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="3" style="color:#64748b;text-align:center;padding:18px;">Audit log is empty.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows.map(r => {
+        const t = escHtml(r.type || "info").toLowerCase();
+        return `<tr>
+          <td style="color:#94a3b8;white-space:nowrap;">${escHtml(r.ts)}</td>
+          <td><span class="bmas-audit-tag ${t}">${escHtml(r.type)}</span></td>
+          <td style="color:${t==='heal' ? '#7dd3fc' : (t==='fail'||t==='error' ? '#fca5a5' : '#e2e8f0')};">${escHtml(r.detail)}</td>
+        </tr>`;
+      }).join("");
+    } catch (e) {}
+  };
+
+  window.bmasClearAuditLog = async function() {
+    try {
+      const base = `${location.protocol}//${location.hostname}:8085`;
+      await fetch(`${base}/api/proxy/audit/clear`, { method: "POST", headers: {"Content-Type":"application/json"}, body: "{}" });
+      window.bmasRefreshAuditTable();
+    } catch (e) {}
+  };
+
+  window.bmasToggleAuditPanel = function(forceState) {
+    const el = document.getElementById("bmas-audit-drawer");
+    if (!el) return;
+    const next = typeof forceState === "boolean" ? forceState : !el.classList.contains("open");
+    el.classList.toggle("open", next);
+    if (next) {
+      window.bmasRefreshAuditTable();
+      if (!_auditTimer) _auditTimer = setInterval(window.bmasRefreshAuditTable, 2000);
+    } else if (_auditTimer) {
+      clearInterval(_auditTimer);
+      _auditTimer = null;
+    }
+  };
+})();
+</script>
+
+
+<!-- === BMAS Reserved Port Guard (8085 / 5000) === -->
+<script>
+(function() {
+  const RESERVED = {
+    8085: "Port 8085 is RESERVED for the BMAS Smart Proxy Control Plane.",
+    5000: "Port 5000 is RESERVED for the Prometheus Dashboard Controller."
+  };
+  function enforcePortGuard(el) {
+    if (!el || !el.value) return;
+    const val = parseInt(el.value, 10);
+    if (RESERVED[val]) {
+      alert(`⚠️ RESERVED PORT\n\n${RESERVED[val]}\n\nReverting to default engine port (8000).`);
+      el.value = "8000";
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
+  document.addEventListener("change", function(e) {
+    if (e.target && (e.target.id === "pmPort" || e.target.id === "engine-port-input")) {
+      enforcePortGuard(e.target);
+    }
+  }, true);
+})();
+</script>
+
 </body>
 </html>
