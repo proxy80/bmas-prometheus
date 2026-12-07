@@ -26,6 +26,16 @@
     opacity:0;transition:opacity .25s,transform .25s}
   #evtFlash.show{opacity:1;transform:translateX(-50%) scale(1)}
 
+  /* ---------- SCRUB / WEATHER HOLD NOTICE ---------- */
+  #scrubNotice{position:fixed;top:186px;left:50%;transform:translateX(-50%);z-index:90;display:none;
+    background:rgba(58,14,22,.9);border:1px solid #ff7a4d;color:#ffdcc6;border-radius:12px;
+    padding:12px 24px;font-size:12px;letter-spacing:2px;text-align:center;line-height:1.8;
+    box-shadow:0 6px 30px rgba(255,90,60,.4);max-width:86vw}
+  #scrubNotice b{color:#ffb080}
+
+  /* ---------- LIGHTNING SCREEN FLASH ---------- */
+  #wxFlash{position:fixed;inset:0;background:#eaf4ff;opacity:0;pointer-events:none;z-index:40}
+
   /* ---------- TOP TELEMETRY BAR ---------- */
   #tele{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:60;display:flex;gap:0;
     background:rgba(8,14,22,.78);border:1px solid rgba(110,231,255,.28);border-radius:12px;
@@ -39,11 +49,23 @@
   .hbar{width:70px;height:4px;background:#12222e;border-radius:2px;overflow:hidden;margin-top:2px}
   .hbar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#ffd166,#ff5a3c,#ff2050);transition:width .15s}
 
-  /* ---------- ENGINE IGNITION INDICATOR ---------- */
+  /* ---------- BOTTOM ENGINE CLUSTER HUD (circular layouts, no lines) ---------- */
+  #engPanel{position:fixed;bottom:12px;right:12px;z-index:60;display:flex;gap:16px;align-items:flex-start;
+    background:rgba(8,14,22,.8);border:1px solid rgba(110,231,255,.28);border-radius:12px;padding:10px 16px;
+    backdrop-filter:blur(8px);box-shadow:0 6px 30px rgba(0,0,0,.5)}
+  .epBlock{display:flex;flex-direction:column;align-items:center;gap:5px}
+  .epBlock label{font-size:8px;letter-spacing:2px;color:#5fa8c2}
+  .epBlock .cnt{font-size:10px;font-weight:700;color:#eafcff}
+  .ecl{position:relative;width:84px;height:84px}          /* overrides .egrid flex layout */
+  .ecl .edot{position:absolute;transform:translate(-50%,-50%)}
+  #wxChip{font-size:9px;letter-spacing:1px;color:#8fd8ea;border-top:1px solid rgba(110,231,255,.15);
+    padding-top:6px;margin-top:2px;text-align:center;width:100%}
+
+  /* engine ignition dots (kept for compatibility, now absolutely placed in .ecl) */
   .engTag{font-size:8px;letter-spacing:2px;color:#8fd8ea;margin-top:4px}
   .engTag b{color:#eafcff}
   .egrid{display:flex;gap:3px;margin-top:2px;flex-wrap:wrap;max-width:96px}
-  .edot{width:7px;height:7px;border-radius:50%;background:#152530;border:1px solid #24404f;transition:all .1s}
+  .edot{width:8px;height:8px;border-radius:50%;background:#152530;border:1px solid #24404f;transition:all .1s}
   .edot.lit{background:#ffb347;box-shadow:0 0 8px rgba(255,170,60,.95);border-color:#ffd08a}
   .egrid.cy .edot.lit{background:#6ee7ff;box-shadow:0 0 8px rgba(110,231,255,.95);border-color:#bdf3ff}
 
@@ -78,7 +100,7 @@
   /* ---------- BOTTOM CONTROL BAR ---------- */
   #bar{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:60;display:flex;gap:6px;
     background:rgba(8,14,22,.8);border:1px solid rgba(110,231,255,.28);border-radius:12px;padding:8px 10px;
-    backdrop-filter:blur(8px);flex-wrap:wrap;justify-content:center;max-width:97vw;box-shadow:0 6px 30px rgba(0,0,0,.5)}
+    backdrop-filter:blur(8px);flex-wrap:wrap;justify-content:center;max-width:72vw;box-shadow:0 6px 30px rgba(0,0,0,.5)}
   .bgrp{display:flex;gap:4px;align-items:center;padding-right:8px;margin-right:2px;border-right:1px solid rgba(110,231,255,.15)}
   .bgrp:last-child{border-right:none;padding-right:0;margin-right:0}
   .blabel{font-size:8px;letter-spacing:2px;color:#4d7a8f;margin-right:4px}
@@ -94,7 +116,6 @@
     box-shadow:0 0 0 3px rgba(0,0,0,.75),0 8px 30px rgba(0,0,0,.65),
       0 0 26px rgba(110,231,255,.75),0 0 60px rgba(110,231,255,.25),
       inset 0 0 24px rgba(110,231,255,.30)}
-  /* outer halo ring so the inset reads clearly against the main viewport */
   #pipFrame::before{content:'';position:absolute;inset:-7px;border:1px solid rgba(110,231,255,.5);
     border-radius:14px;pointer-events:none}
   #pipLabel{position:absolute;top:6px;left:8px;font-size:9px;letter-spacing:2px;color:#6ee7ff;
@@ -109,8 +130,10 @@
     filter:saturate(1.2)}
 
   body.hud-hidden #tele,body.hud-hidden #bar,body.hud-hidden #routeMap,body.hud-hidden #v8-gpu-pill,
-  body.hud-hidden #pipFrame,body.hud-hidden #viewTag,body.hud-hidden #evtFlash,body.hud-hidden #solarMap{display:none!important}
+  body.hud-hidden #pipFrame,body.hud-hidden #viewTag,body.hud-hidden #evtFlash,body.hud-hidden #solarMap,
+  body.hud-hidden #engPanel,body.hud-hidden #scrubNotice{display:none!important}
   @media(max-width:820px){#routeMap{display:none}#solarMap{display:none}
+    #engPanel{transform:scale(.85);transform-origin:bottom right}
     .tcell{min-width:72px;padding:6px 10px}.tcell span{font-size:12px}}
 </style>
 </head>
@@ -121,18 +144,14 @@
 <div id="webglFallback"><div>⚠ WEBGL UNAVAILABLE<br><br>This simulation requires WebGL.<br>Please try a different browser or enable hardware acceleration.</div></div>
 
 <div id="evtFlash"></div>
+<div id="scrubNotice"></div>
+<div id="wxFlash"></div>
 
 <div id="tele">
   <div class="tcell"><label>PHASE</label><span id="tPhase" class="cy">LAUNCH</span></div>
   <div class="tcell"><label>VEL</label><span id="tVel">0 m/s</span><em id="tVel2">0 km/h</em></div>
   <div class="tcell"><label>ALT</label><span id="tAlt">0 m</span></div>
   <div class="tcell"><label>HEAT</label><span id="tHeat">0%</span><div class="hbar"><i id="tHeatBar"></i></div></div>
-  <div class="tcell"><label>ENGINES</label>
-    <span class="engTag">BOOSTER <b id="engBCount">0/13</b></span>
-    <div class="egrid" id="egBoost"></div>
-    <span class="engTag">SHIP <b id="engSCount">0/6</b></span>
-    <div class="egrid cy" id="egShip"></div>
-  </div>
   <div class="tcell"><label>ACOUSTIC / SHOCK DELAY</label><span id="tDelay">0.00 s</span></div>
   <div class="tcell"><label>MISSION TIMER</label><span id="tMet">T+00:00</span></div>
 </div>
@@ -158,6 +177,14 @@
   <div id="solarInfo">PRE-TRANSFER</div>
 </div>
 
+<div id="engPanel">
+  <div class="epBlock"><label>SUPER HEAVY</label><div class="ecl egrid" id="egBoost"></div><span class="cnt" id="engBCount">0/13</span></div>
+  <div class="epBlock"><label>STARSHIP</label><div class="ecl egrid cy" id="egShip"></div><span class="cnt" id="engSCount">0/6</span></div>
+  <div style="display:flex;flex-direction:column;justify-content:flex-end;height:100%">
+    <div id="wxChip">WX CLEAR</div>
+  </div>
+</div>
+
 <div id="bar">
   <div class="bgrp"><span class="blabel">PHASE</span>
     <button id="bLaunch">LAUNCH</button><button id="bSep">SEP</button><button id="bCoast">COAST</button>
@@ -167,6 +194,7 @@
   <div class="bgrp"><span class="blabel">CAM</span>
     <button id="bCam1">FPV <kbd>1</kbd></button><button id="bCam2">CHASE <kbd>2</kbd></button>
     <button id="bCam3">SIDE <kbd>3</kbd></button><button id="bCam4">TOWER <kbd>4</kbd></button>
+    <button id="bCam5">CROWD <kbd>5</kbd></button>
     <button id="bCamC">CYCLE <kbd>C</kbd></button>
   </div>
   <div class="bgrp"><span class="blabel">SYS</span>
@@ -221,12 +249,87 @@ var boostAttached=true, sepFx=true, tmiFx=true, landFx=true, catchFx=true;
 var plasmaAcc=0, sparkAcc=0, dustAcc=0, padAcc=0;
 var hudAcc=0, pillAcc=0, pillFrames=0, ringTimer=0, crackleRnd=0;
 var camSnap=true;
-/* MECO / ignition / flip / aerobrake callout flags + thrust-vector gimbal state */
 var mecoCut=false, ignFx=false, flipFx=false, tvGimbal=0;
-var brakeFx=false, steepFx=false;               // 45° aerobrake + steepen callouts
-var boostEngLit=0, shipEngLit=0;                // engine ignition HUD state
-/* Mechazilla catch-arm pivots + fin deploy angle */
+var brakeFx=false, steepFx=false;
+var boostEngLit=0, shipEngLit=0;
 var catchArms=[], FLAP_DEPLOY_ANG=Math.PI/2+0.10;
+var boomAuto=false;              // auto sonic boom on climb (crowd view hears it delayed)
+var camZoom=1;                   // smooth mouse-wheel zoom factor (all cam modes)
+
+/* ============================== LOCAL WEATHER (NO NETWORK CALLS) ============
+   Weather state is chosen once at load with client-side Math.random() only —
+   the simulation never phones home. STORMY conditions carry high gusty winds
+   that push smoke, vapor and every particle pool. A nighttime storm during
+   the T−10 countdown can strike near the tower → thunder/crackle → a weather
+   hold scrubs the launch and recycles the countdown with a multi-day delay. */
+var WX={state:'CLEAR',stormy:false,baseX:0,baseZ:0,gust:0,wxEff:0,kt:0};
+var SCRUB={hold:false,t:0,day:1};
+var boltMesh=null,boltT=0,wxFlashV=0;
+var wxFlashEl=document.getElementById('wxFlash'),scrubEl=document.getElementById('scrubNotice');
+(function(){
+  var r=Math.random();
+  if(r<0.42){ WX.state='CLEAR'; }
+  else if(r<0.62){ WX.state='CLOUDY'; WX.baseX=(Math.random()-0.5)*6; WX.gust=3; }
+  else if(r<0.84){ WX.state='WINDY'; WX.baseX=22+Math.random()*16; WX.baseZ=(Math.random()-0.5)*24; WX.gust=10+Math.random()*8; }
+  else{ WX.state='STORMY'; WX.stormy=true; WX.baseX=38+Math.random()*26; WX.baseZ=(Math.random()-0.5)*34; WX.gust=22+Math.random()*16; }
+})();
+function windEff(){
+  WX.wxEff=WX.baseX+Math.sin(clockT*0.8)*WX.gust+Math.sin(clockT*2.3+1.7)*WX.gust*0.45;
+  WX.kt=Math.abs(WX.wxEff)*1.94;
+}
+function showScrubNotice(day,recycling){
+  scrubEl.innerHTML='⛈ <b>LAUNCH SCRUBBED · LIGHTNING HOLD</b><br>'+
+    'RANGE WEATHER VIOLATION ▸ NEXT WINDOW <b>T+'+day+' DAYS</b><br>'+
+    (recycling?'RECYCLING T−10 COUNTDOWN…':'HOLDING FOR CREW RECOVERY…');
+  scrubEl.style.display='block';
+}
+function hideScrubNotice(){ scrubEl.style.display='none'; }
+function lightningStrike(){
+  /* jagged bolt mesh near the tower, screen flash, delayed thunder + crackle */
+  if(boltMesh){ scene.remove(boltMesh); boltMesh.geometry.dispose(); }
+  var pts=[],sx=26+(Math.random()-0.5)*80,sz=(Math.random()-0.5)*80;
+  for(var i=0;i<=9;i++){
+    var t=i/9;
+    pts.push(new THREE.Vector3(
+      lerp(sx,26,t*t)+(i>0&&i<9?(Math.random()-0.5)*26:0),
+      lerp(520,152,t),
+      lerp(sz,0,t*t)+(i>0&&i<9?(Math.random()-0.5)*26:0)));
+  }
+  boltMesh=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineBasicMaterial({color:0xeaf6ff,transparent:true,opacity:1,fog:false}));
+  scene.add(boltMesh); boltT=0.34;
+  wxFlashV=1;
+  flashEvent('⛈ LIGHTNING STRIKE ▸ TOWER HOLD');
+  if(AU.on&&AU.ctx){
+    auBurst(1900,0.30,0.55,'highpass');                       // crackle
+    setTimeout(function(){ if(AU.on&&AU.ctx){ auBurst(75,1.8,1.0); auBurst(2600,0.6,0.45,'highpass'); } },
+      350+Math.random()*700);                                 // delayed thunder
+  }
+  SCRUB.hold=true; SCRUB.t=0;
+  SCRUB.day+=2+Math.floor(Math.random()*3);                   // multi-day delay
+  CD.active=false;
+  showScrubNotice(SCRUB.day,true);
+}
+function updateWeatherFX(dt){
+  windEff();
+  if(boltT>0){
+    boltT-=dt;
+    if(boltMesh){ boltMesh.material.opacity=boltT>0?(0.35+0.65*Math.random()):0; }
+    if(boltT<=0&&boltMesh){ boltMesh.visible=false; }
+  }
+  if(wxFlashV>0.004){
+    wxFlashV*=Math.exp(-dt*6.5);
+    wxFlashEl.style.opacity=wxFlashV.toFixed(3);
+  }else if(wxFlashEl.style.opacity!=='0'){ wxFlashEl.style.opacity='0'; wxFlashV=0; }
+  if(SCRUB.hold){
+    SCRUB.t+=dt;
+    if(SCRUB.t>7){
+      SCRUB.hold=false; hideScrubNotice();
+      CD.active=true; CD.t=0; CD.next=10;                     // countdown recycle
+      flashEvent('COUNTDOWN RECYCLED ▸ T−10');
+    }
+  }
+}
 
 /* ---------- PRE-LAUNCH COUNTDOWN (synthetic female voice + Web Audio beeps) ---- */
 var CD={active:false,t:0,next:11,voice:null};
@@ -252,7 +355,7 @@ if(window.speechSynthesis){
 }
 function cdSpeak(n){
   try{
-    if(!window.speechSynthesis)return;               // graceful fallback: beeps only
+    if(!window.speechSynthesis)return;
     var u=new SpeechSynthesisUtterance(n===0?'Zero':String(n));
     if(CD.voice)u.voice=CD.voice;
     u.rate=0.95; u.pitch=1.15; u.volume=1; u.lang=(CD.voice&&CD.voice.lang)||'en-US';
@@ -260,7 +363,6 @@ function cdSpeak(n){
   }catch(e){}
 }
 function cdBeep(final){
-  /* Web Audio fallback tick — active whenever audio is enabled */
   if(AU.on&&AU.ctx){ auBurst(final?880:520,final?0.4:0.12,final?0.4:0.22,'bandpass'); }
 }
 function startCountdown(){ CD.active=true; CD.t=0; CD.next=10; }
@@ -274,11 +376,11 @@ var PHASES=[
   {name:'FLIP & LANDING BURN',dur:26}
 ];
 var PSTART=[0,28,50,74,98,116];
-var PAD_TOP=3;               // top of the launch pedestal
-var LAUNCH_Y0=PAD_TOP+2.2;   // booster bells hang ~2.2 m below the origin → they sit ON the deck
-var SHIP_OFF=73;             // ship group sits this far above the rocket origin (booster base)
-var BELLS=2.6;               // engine bells hang this far below their group origin
-var STACK_CY=64;             // centre of the full stack (bells −2.1 … nose +130)
+var PAD_TOP=3;
+var LAUNCH_Y0=PAD_TOP+2.2;
+var SHIP_OFF=73;
+var BELLS=2.6;
+var STACK_CY=64;
 var STACK_H=136;
 
 /* ============================== THREE SETUP ============================== */
@@ -310,6 +412,11 @@ window.addEventListener('resize',function(){
   renderer.setSize(window.innerWidth,window.innerHeight);
 });
 
+/* ---- smooth mouse-wheel zoom across ALL camera modes ---- */
+window.addEventListener('wheel',function(e){
+  camZoom=clamp(camZoom*(e.deltaY>0?0.90:1.10),0.4,2.8);
+},{passive:true});
+
 /* lights */
 var hemi=new THREE.HemisphereLight(0xbfd8ff,0x3a4a3a,0.9); scene.add(hemi);
 var sunLight=new THREE.DirectionalLight(0xfff2dd,1.25); sunLight.position.set(700,900,300); scene.add(sunLight);
@@ -332,6 +439,8 @@ function earthH(x,z){
   var h=(fbm(x*0.003+7,z*0.003+3)-0.5)*80+(fbm(x*0.02,z*0.02)-0.5)*6;
   h*=s01((r-140)/260);
   h+=s01((r-1600)/900)*170*(0.4+0.6*fbm(x*0.004,z*0.004));
+  /* COASTAL SPACEPORT: land shelves down below sea level west of the pad */
+  h-=s01((-x-560)/520)*46;
   return h;
 }
 var CRATERS=[{x:900,z:-1200,r:420,d:90},{x:-1400,z:600,r:520,d:110},{x:600,z:1500,r:300,d:60},
@@ -367,8 +476,14 @@ scene.add(earthGroup);scene.add(transitGroup);scene.add(marsGroup);
 
 /* --- Earth world --- */
 earthGroup.add(makeTerrain(4200,110,earthH,function(h,c){
+  if(h<-4){ c.setRGB(0.16+0.05*s01((h+20)/16),0.30+0.06*s01((h+20)/16),0.34); return; } // seabed / shore
   var t=s01((h+10)/80); c.setRGB(0.26+0.36*t,0.44+0.12*t-0.12*t*t,0.20+0.16*t);
 }));
+(function(){ // OCEAN — coastal spaceport beside the sea (west of the pad)
+  var w=new THREE.Mesh(new THREE.PlaneGeometry(2600,4400),
+    new THREE.MeshStandardMaterial({color:0x1b4d78,roughness:0.22,metalness:0.15,transparent:true,opacity:0.94}));
+  w.rotation.x=-Math.PI/2; w.position.set(-1720,-2.4,0); earthGroup.add(w);
+})();
 (function(){ // launch pad + MECHAZILLA tower with dedicated CATCH ARMS
   var pad=new THREE.Mesh(new THREE.CylinderGeometry(30,34,3,28),new THREE.MeshStandardMaterial({color:0x30353d,roughness:0.8}));
   pad.position.y=1.5; earthGroup.add(pad);
@@ -380,34 +495,50 @@ earthGroup.add(makeTerrain(4200,110,earthH,function(h,c){
   /* --- catch arms ("chopsticks"): hinged at the tower at booster-mid-top
      height. They hang OPEN on approach, then pivot CLAMPED inward around the
      booster's upper section — BELOW the grid fins — so the booster is caught
-     BETWEEN the arms in the cradle, never resting on top of them.          --- */
+     BETWEEN the arms in the cradle, never resting on top of them, and its
+     engines are CUT on catch confirmation.                                --- */
   var armMat=new THREE.MeshStandardMaterial({color:0x8a929e,roughness:0.5,metalness:0.5});
   var pegMat=new THREE.MeshStandardMaterial({color:0xd8b040,roughness:0.5,metalness:0.4});
   var braceMat=new THREE.MeshStandardMaterial({color:0x555c66,roughness:0.6,metalness:0.5});
   catchArms=[];
   function catchArm(zs){
     var piv=new THREE.Group();
-    piv.position.set(-2,128,zs*7);                  // hinge on tower face, arm height
+    piv.position.set(-2,128,zs*7);
     var a=new THREE.Mesh(new THREE.BoxGeometry(15,1.8,2.4),armMat);
-    a.position.set(-7.5,0,0); piv.add(a);           // beam reaches toward booster axis
+    a.position.set(-7.5,0,0); piv.add(a);
     var peg=new THREE.Mesh(new THREE.BoxGeometry(1.6,5.4,2.4),pegMat);
-    peg.position.set(-11,2.6,0); piv.add(peg);      // upturned cradle pin — seats booster
+    peg.position.set(-11,2.6,0); piv.add(peg);
     var shoe=new THREE.Mesh(new THREE.BoxGeometry(3.2,0.9,3.2),pegMat);
-    shoe.position.set(-11,-1.1,0); piv.add(shoe);   // lower cradle shoe under the beam
+    shoe.position.set(-11,-1.1,0); piv.add(shoe);
     towerG.add(piv);
     var br=new THREE.Mesh(new THREE.BoxGeometry(1.4,16,1.6),braceMat);
-    br.position.set(-4.5,120,zs*7); br.rotation.z=0.65; towerG.add(br); // static brace
+    br.position.set(-4.5,120,zs*7); br.rotation.z=0.65; towerG.add(br);
     catchArms.push({p:piv,z:zs});
   }
   catchArm(1); catchArm(-1);
   var rest=new THREE.Mesh(new THREE.BoxGeometry(12,1.4,5),new THREE.MeshStandardMaterial({color:0x666e78,roughness:0.6,metalness:0.4}));
-  rest.position.set(-6,60,0); towerG.add(rest);                        // lower rest arm — clear of booster descent
+  rest.position.set(-6,60,0); towerG.add(rest);
   for(var i=0;i<6;i++){ var rung=new THREE.Mesh(new THREE.BoxGeometry(6,0.6,7.4),new THREE.MeshStandardMaterial({color:0x3a4048})); rung.position.y=10+i*22; towerG.add(rung); }
   earthGroup.add(towerG);
 })();
-(function(){ // clouds
-  for(var i=0;i<9;i++){
-    var m=new THREE.SpriteMaterial({map:softTex,color:0xffffff,transparent:true,opacity:0.42,depthWrite:false});
+(function(){ // crowd of onlookers on the east viewing hill (CROWD cam vantage)
+  var n=90,pos=new Float32Array(n*3),col=new Float32Array(n*3),c=new THREE.Color();
+  for(var i=0;i<n;i++){
+    var x=410+(Math.random()-0.5)*90,z=410+(Math.random()-0.5)*90;
+    pos[i*3]=x; pos[i*3+1]=earthH(x,z)+1+Math.random()*1.4; pos[i*3+2]=z;
+    c.setHSL(Math.random(),0.55,0.55);
+    col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b;
+  }
+  var g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  g.setAttribute('color',new THREE.BufferAttribute(col,3));
+  earthGroup.add(new THREE.Points(g,new THREE.PointsMaterial({size:2.2,vertexColors:true})));
+})();
+(function(){ // clouds — density follows local weather state
+  var n=WX.stormy?16:(WX.state==='CLOUDY'?13:9);
+  for(var i=0;i<n;i++){
+    var m=new THREE.SpriteMaterial({map:softTex,color:WX.stormy?0x8a94a6:0xffffff,transparent:true,
+      opacity:WX.stormy?0.55:0.42,depthWrite:false});
     var s=new THREE.Sprite(m);
     s.position.set((Math.random()-0.5)*2800,650+Math.random()*650,(Math.random()-0.5)*2800);
     var sc=280+Math.random()*420; s.scale.set(sc,sc*0.4,1); earthGroup.add(s);
@@ -445,7 +576,7 @@ sunSpr.position.set(6000,2200,-8000); sunSpr.scale.set(1600,1600,1); transitGrou
 /* --- 3D Earth→Mars transfer arc (Hohmann-style curve, drawn in space) --- */
 var transPath=(function(){
   var a=new THREE.Vector3(-350,-160,-3400), b=new THREE.Vector3(60,30,-9500),
-      c=new THREE.Vector3(-180,140,-5200);          // control point sunward → curved arc
+      c=new THREE.Vector3(-180,140,-5200);
   var pts=[];
   for(var i=0;i<=72;i++){
     var t=i/72,u=1-t;
@@ -458,14 +589,14 @@ var transPath=(function(){
   var L=new THREE.Line(g,new THREE.LineBasicMaterial({color:0x6ee7ff,transparent:true,opacity:0.45,fog:false}));
   transitGroup.add(L); return L;
 })();
-var pathMarker=(function(){                          // glowing marker sliding along the arc
+var pathMarker=(function(){
   var m=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0x8ff2ff,transparent:true,opacity:0.95,
     blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
   m.scale.set(260,260,1); transitGroup.add(m); return m;
 })();
 
-/* --- Mars world --- */
-marsGroup.add(makeTerrain(4600,120,marsH,function(h,c){
+/* --- Mars world (VAST terrain, true day/night handled by updateEnvironment) --- */
+marsGroup.add(makeTerrain(8600,150,marsH,function(h,c){
   var t=s01((h+60)/170); c.setRGB(0.60+0.28*t,0.33+0.22*t,0.17+0.16*t);
 }));
 (function(){ // rocks
@@ -495,7 +626,6 @@ var boosterGroup=new THREE.Group(); rocketGroup.add(boosterGroup); boosterGroup.
   var body=new THREE.Mesh(new THREE.CylinderGeometry(4.5,4.5,70,24),matSteel); body.position.y=35; boosterGroup.add(body);
   var stripe=new THREE.Mesh(new THREE.CylinderGeometry(4.56,4.56,4,24),matDark); stripe.position.y=10; boosterGroup.add(stripe);
   var ring=new THREE.Mesh(new THREE.CylinderGeometry(4.8,4.8,2.6,24),matDark); ring.position.y=70.2; boosterGroup.add(ring);
-  // 13 raptor engines
   var engGeo=new THREE.ConeGeometry(0.78,1.9,10,1,true);
   var inst=new THREE.InstancedMesh(engGeo,matBlack,13);
   var dummy=new THREE.Object3D();
@@ -505,7 +635,6 @@ var boosterGroup=new THREE.Group(); rocketGroup.add(boosterGroup); boosterGroup.
     dummy.rotation.set(0,0,0); dummy.scale.set(1,1,1); dummy.updateMatrix(); inst.setMatrixAt(i,dummy.matrix);
   }
   inst.instanceMatrix.needsUpdate=true; boosterGroup.add(inst);
-  // grid fins
   for(var j=0;j<4;j++){
     var fin=new THREE.Mesh(new THREE.BoxGeometry(0.4,4.5,3.4),matDark);
     var fa=j/4*Math.PI*2;
@@ -524,7 +653,6 @@ var flapPivots=[], legPivots=[];
   var shield=new THREE.Mesh(new THREE.CylinderGeometry(4.58,4.58,46,24,1,true,Math.PI*0.6,Math.PI*0.8),
     new THREE.MeshStandardMaterial({color:0x181a20,metalness:0.3,roughness:0.8,side:THREE.DoubleSide}));
   shield.position.y=24; shipGroup.add(shield);
-  // engines: 3 sea-level + 3 vacuum
   var engGeo=new THREE.ConeGeometry(1.05,2.4,10,1,true);
   var inst=new THREE.InstancedMesh(engGeo,matBlack,6);
   var dummy=new THREE.Object3D();
@@ -534,36 +662,38 @@ var flapPivots=[], legPivots=[];
     dummy.scale.setScalar(i<3?1:0.85); dummy.updateMatrix(); inst.setMatrixAt(i,dummy.matrix);
   }
   inst.instanceMatrix.needsUpdate=true; shipGroup.add(inst);
-  /* ---- FLIPPER FINS — hull-mounted fins on real actuated hinges ----
-     Each fin lives in a root frame on the hull surface (local +z = radially
-     outward) and swings about a TANGENTIAL hinge axis (local x).
+  /* ---- TRUE STARSHIP FLAPPER LAYOUT — 9 & 3 O'CLOCK SIDES ----
+     Both the forward pair (nose side) and the aft pair (base side) sit on the
+     ±X axis of the hull — the 3 o'clock (+X) and 9 o'clock (−X) positions —
+     exactly like the real vehicle. Each fin lives in a root frame on the hull
+     surface (local +z = radially outward) and swings about a TANGENTIAL hinge
+     axis (local x), so it opens like a wide aero-surface.
      Stowed   (flapAngle=0): fin lies flush against the hull.
-     Deployed (flapAngle=1): the fin rotates ~100° so it stands PERPENDICULAR
-     to the body — the real Starship belly-flop / guidance configuration.
-     NOTE: aft fins now use the IDENTICAL geometry, orientation, hinge frame
-     and deploy angle as the forward fins (all built with fwd=true), so the
-     rear pair matches the front pair exactly instead of hanging inverted. */
-  function flap(py,ang,len,w,fwd){
-    var dir=fwd?1:-1;                 // +1: fin extends toward nose, −1: toward base
+     Deployed (flapAngle=1): the fin rotates ~100° perpendicular to the body.
+     Actuation is driven by real aerodynamics (AoA / dynamic pressure /
+     pitch-bank guidance error) in computeFlight — not plain sine waves.     */
+  function flap(py,ang,len,w){
+    var dir=1;                                 // fins extend toward the nose
     var R=4.55;
+    var side=Math.cos(ang)>=0?1:-1;            // +1: 3 o'clock (+X) · −1: 9 o'clock (−X)
     var root=new THREE.Group();
     root.position.set(Math.cos(ang)*R,py,Math.sin(ang)*R);
-    root.rotation.y=Math.PI/2-ang;    // orient local +z radially outward
-    var piv=new THREE.Group();        // rotating hinge — steer/deflect this
+    root.rotation.y=Math.PI/2-ang;             // orient local +z radially outward
+    var piv=new THREE.Group();                 // rotating hinge — aero-driven deflection
     root.add(piv);
     var fin=new THREE.Mesh(new THREE.BoxGeometry(w,len,0.55),matDark);
-    fin.position.set(0,dir*(len*0.5+0.5),0.30);
+    fin.position.set(0,(len*0.5+0.5),0.30);
     piv.add(fin);
     var hub=new THREE.Mesh(new THREE.CylinderGeometry(0.45,0.45,w*0.55,10),matBlack);
     hub.rotation.z=Math.PI/2; root.add(hub);   // fixed actuator hub on the hull
     shipGroup.add(root);
-    flapPivots.push({p:piv,dir:dir,fwd:fwd,
-      amp:0.10+Math.random()*0.08,spd:1.6+Math.random()*1.6,ph:Math.random()*6.283});
+    flapPivots.push({p:piv,dir:dir,side:side,defl:0,
+      gain:0.85+Math.random()*0.3,spd:1.6+Math.random()*1.6,ph:Math.random()*6.283});
   }
-  flap(41.0,  Math.PI/2,  9.0,3.6,true);   // forward flaps (nose)   · ±Z sides
-  flap(41.0, -Math.PI/2,  9.0,3.6,true);
-  flap(12.0,  0,          9.0,3.6,true);   // aft flaps (base) · ±X sides — MATCH forward fins
-  flap(12.0,  Math.PI,    9.0,3.6,true);
+  flap(41.0, 0,          9.0,3.6);   // forward flaps  · 3 o'clock (+X) & 9 o'clock (−X)
+  flap(41.0, Math.PI,    9.0,3.6);
+  flap(12.0, 0,          9.0,3.6);   // aft flaps      · 3 o'clock (+X) & 9 o'clock (−X)
+  flap(12.0, Math.PI,    9.0,3.6);
 })();
 
 /* ============================== FLAME UNITS ============================== */
@@ -585,9 +715,7 @@ var shipFlame=makeFlameUnit(0xffa040,0xcfe8ff,0xffcc66);
 var bowShock=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xffa860,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
 bowShock.visible=false; scene.add(bowShock);
 
-/* ---- true nozzle / hull anchors -------------------------------------------
-   Every flame, plume, ring and shock is pinned to these — never to the rocket
-   origin, which is the BOOSTER BASE, 73 m below the ship.                    */
+/* ---- true nozzle / hull anchors ---- */
 var _wq=new THREE.Quaternion(), _wv=new THREE.Vector3();
 function syncWorld(){
   rocketGroup.updateMatrixWorld(true);
@@ -623,13 +751,15 @@ function spawnP(pool,x,y,z,vx,vy,vz,life,r,g,b){
   pool.col[k]=r;pool.col[k+1]=g;pool.col[k+2]=b;
 }
 function updatePool(pool,dt,drag,grav){
+  /* gusty local wind pushes the particle pools laterally */
+  var wx=WX.wxEff*0.55, wz=WX.baseZ*0.35;
   for(var i=0;i<pool.n;i++){
     if(pool.life[i]<=0)continue;
     pool.life[i]-=dt;
     var k=i*3;
     if(pool.life[i]<=0){ pool.pos[k+1]=-99999; pool.col[k]=pool.col[k+1]=pool.col[k+2]=0; continue; }
     pool.vel[k]*=drag; pool.vel[k+1]=pool.vel[k+1]*drag+grav*dt; pool.vel[k+2]*=drag;
-    pool.pos[k]+=pool.vel[k]*dt; pool.pos[k+1]+=pool.vel[k+1]*dt; pool.pos[k+2]+=pool.vel[k+2]*dt;
+    pool.pos[k]+=(pool.vel[k]+wx)*dt; pool.pos[k+1]+=pool.vel[k+1]*dt; pool.pos[k+2]+=(pool.vel[k+2]+wz)*dt;
     var f=pool.life[i]/pool.max[i];
     pool.col[k]=pool.base[k]*f; pool.col[k+1]=pool.base[k+1]*f; pool.col[k+2]=pool.base[k+2]*f;
   }
@@ -637,7 +767,7 @@ function updatePool(pool,dt,drag,grav){
   pool.geo.attributes.color.needsUpdate=true;
 }
 
-/* smoke sprite pool — enlarged for the heavier launch / MECO / sep / landing smoke */
+/* smoke sprite pool — wind-blown */
 var smokeList=(function(){
   var arr=[];
   for(var i=0;i<220;i++){
@@ -660,11 +790,12 @@ function spawnSmoke(x,y,z,vx,vy,vz,o){
   best.s.visible=true;
 }
 function updateSmoke(dt){
+  var wx=WX.wxEff, wz=WX.baseZ*0.5;           // storm gusts steer the smoke
   for(var i=0;i<smokeList.length;i++){
     var it=smokeList[i]; if(it.life<=0)continue;
     it.life-=dt;
     if(it.life<=0){it.s.visible=false;continue;}
-    it.s.position.x+=it.vx*dt; it.s.position.y+=it.vy*dt; it.s.position.z+=it.vz*dt;
+    it.s.position.x+=(it.vx+wx)*dt; it.s.position.y+=it.vy*dt; it.s.position.z+=(it.vz+wz)*dt;
     it.vx*=0.985; it.vz*=0.985; it.vy*=0.99;
     var sc=it.s.scale.x+it.grow*dt; it.s.scale.set(sc,sc,1);
     it.m.opacity=it.op*(it.life/it.max);
@@ -768,10 +899,8 @@ function toggleAudio(){
 }
 
 /* ============================== PHASE MANAGEMENT ============================== */
-/* catch point: booster base at y=68 → its UPPER body (local y≈60) seats at the
-   chopstick-arm height (world y=128), BELOW the grid fins (local 64) — the
-   booster is clamped BETWEEN the arms, never resting on top of them.          */
 var sepPosV=new THREE.Vector3(), apexV=new THREE.Vector3(), catchV=new THREE.Vector3(15,68,0);
+var prevPosV=new THREE.Vector3(0,LAUNCH_Y0,0), velV=new THREE.Vector3();
 function attachBooster(){
   if(boosterGroup.parent!==rocketGroup)rocketGroup.add(boosterGroup);
   boosterGroup.position.set(0,0,0);
@@ -782,44 +911,40 @@ function detachBooster(){ if(boosterGroup.parent!==scene)scene.add(boosterGroup)
 function setPhase(i){
   phase=clamp(i,0,PHASES.length-1); phaseT=0; landed=false;
   met=PSTART[phase]; plasmaAcc=0;sparkAcc=0;dustAcc=0;ringTimer=0;
-  camSnap=true;                    // hard cut on phase jump instead of flying across
+  camSnap=true;
   sepFx=false; tmiFx=false; landFx=false; catchFx=false;
   mecoCut=false; ignFx=false; flipFx=false; tvGimbal=0;
-  brakeFx=false; steepFx=false;
-  for(var cai=0;cai<catchArms.length;cai++){ catchArms[cai].p.rotation.y=catchArms[cai].z*0.22; } // arms idle OPEN
+  brakeFx=false; steepFx=false; boomAuto=false;
+  for(var cai=0;cai<catchArms.length;cai++){ catchArms[cai].p.rotation.y=catchArms[cai].z*0.22; }
   if(phase===0){
     attachBooster();
     rocketGroup.position.set(0,LAUNCH_Y0,0);
     rocketGroup.rotation.set(0,0,0);
     flapTarget=0; flapAngle=0; legDeploy=0;
-    startCountdown();              // 10 → 9 → … → 0 synthetic voice countdown
+    startCountdown();
   }else if(phase===1){
-    CD.active=false;               // skip countdown if jumping past launch
+    CD.active=false;
     if(boostAttached)detachBooster();
     rocketGroup.position.set(0,LAUNCH_Y0+500,0);
     rocketGroup.rotation.set(0,0,-0.3);
     sepPosV.copy(rocketGroup.position).add(new THREE.Vector3(0,71,0));
-    /* boostback arc control point sits almost directly ABOVE the catch point so
-       the booster's terminal tangent is VERTICAL — it drops cleanly into the
-       chopstick arms instead of sailing over onto the tower top.             */
     apexV.set(19,sepPosV.y+850,-35);
     flapTarget=0;
   }else{
     CD.active=false;
     if(boostAttached)detachBooster();
     boosterGroup.visible=false;
-    /* flaps deploy for entry (3), belly flop (4) and the flip (5) */
     flapTarget=phase>=3?1:0;
-    legDeploy=phase>=5?0:0;
+    legDeploy=0;
   }
   boostRelight=0; throttle=0; heat=0;
+  prevPosV.copy(rocketGroup.position); velV.set(0,0,0);
   updateEnvironment();
 }
 
 /* ============================== ENVIRONMENT ============================== */
 function worldCtx(){ return phase<=1?'earth':(phase===2?'transit':'mars'); }
 function groundAt(x,z){ var c=worldCtx(); return c==='earth'?earthH(x,z):(c==='mars'?marsH(x,z):-10000); }
-/* rocket-origin Y that puts the SHIP's engine bells on the ground at (x,z) */
 function deckY(x,z){ return groundAt(x,z)+BELLS-SHIP_OFF; }
 function updateEnvironment(){
   var ctx=worldCtx();
@@ -847,11 +972,45 @@ function updateEnvironment(){
 
 /* ============================== FLIGHT MODEL ============================== */
 var qEntry=new THREE.Quaternion().setFromEuler(new THREE.Euler(0.15,0,1.05));
-var qAoA45=new THREE.Quaternion().setFromEuler(new THREE.Euler(0.10,0,Math.PI/4)); // 45° aero-brake
+var qAoA45=new THREE.Quaternion().setFromEuler(new THREE.Euler(0.10,0,Math.PI/4));
 var qBelly=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,Math.PI/2-0.12));
 var qLand=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,0));
 var qW=new THREE.Quaternion(), eW=new THREE.Euler(), tmpQ=new THREE.Quaternion(), tmpV=new THREE.Vector3();
-var qTv=new THREE.Quaternion();   // thrust-vector attitude nudge (flip coupling)
+var qTv=new THREE.Quaternion();
+/* aero guidance temps */
+var _avUp=new THREE.Vector3(), _avFwd=new THREE.Vector3(), _avPro=new THREE.Vector3();
+var qInv=new THREE.Quaternion(), qTgt=new THREE.Quaternion();
+var aero={v:0,qd:0,aoa:0,slip:0,cmdP:0,cmdB:0};
+
+function computeAero(dt){
+  /* finite-difference velocity → dynamic pressure, AoA, sideslip, and a
+     quaternion-error guidance command toward the phase target attitude */
+  if(dt>0){ velV.subVectors(rocketGroup.position,prevPosV).multiplyScalar(1/dt); }
+  var v=velV.length();
+  aero.v=v;
+  var rho=1.225*Math.exp(-Math.max(0,rocketGroup.position.y-2)/8500);  // ISA-ish density
+  aero.qd=0.5*rho*v*v;                                                 // dynamic pressure
+  if(v>2){
+    _avUp.set(0,1,0).applyQuaternion(rocketGroup.quaternion);
+    _avFwd.set(0,0,-1).applyQuaternion(rocketGroup.quaternion);
+    _avPro.copy(velV).multiplyScalar(1/v);
+    aero.aoa=Math.acos(clamp(_avPro.dot(_avUp),-1,1));   // prograde vs body axis
+    aero.slip=Math.asin(clamp(_avPro.dot(_avFwd),-1,1)); // lateral flow component
+  }else{ aero.aoa=0; aero.slip=0; }
+  if(phase>=3){
+    if(phase===3)qTgt.copy(qEntry);
+    else if(phase===4)qTgt.copy(qBelly);
+    else{
+      var t5=clamp(phaseT/PHASES[5].dur,0,1);
+      qTgt.copy(qBelly).slerp(qLand,s01(t5/0.22));
+    }
+    qInv.copy(rocketGroup.quaternion).invert();
+    tmpQ.copy(qTgt).multiply(qInv);
+    eW.setFromQuaternion(tmpQ);
+    aero.cmdP=clamp(eW.z*1.6,-0.55,0.55);   // pitch error → fin command
+    aero.cmdB=clamp(eW.x*1.6,-0.55,0.55);   // bank/roll error → fin command
+  }else{ aero.cmdP=0; aero.cmdB=0; }
+}
 
 function quadBez(a,b,c,t,out){
   var u=1-t;
@@ -862,27 +1021,28 @@ function quadBez(a,b,c,t,out){
 function computeFlight(dt){
   var P=PHASES[phase], tN=clamp(phaseT/P.dur,0,1);
   shake*=Math.exp(-dt*2.5);
-  /* ---- PRE-LAUNCH HOLD: rocket stays on the pad while the voice counts down ---- */
   if(CD.active&&phase===0){
     rocketGroup.position.set(0,LAUNCH_Y0,0);
     rocketGroup.rotation.set(0,0,0);
     throttle=0; heat=0; hudVel=0; hudAlt=0;
     return;
   }
-  /* ---- FLIPPER FIN DEPLOYMENT + ACTIVE ACTUATION ----
-     Deploy rotates each fin FLAP_DEPLOY_ANG (~100°) about its tangential
-     hinge so it stands PERPENDICULAR to the hull. Forward and aft fins use
-     identical hinges/geometry now, so they deflect in perfect unison for
-     guidance during entry, belly flop and the flip — then the fins smoothly
-     STOW for the landing burn.                                               */
-  flapTarget=(phase>=3)?((phase===5&&tN>0.34)?0:1):0;   // fold/stow for landing burn
+  computeAero(dt);
+  /* ---- AERO-DRIVEN FIN ACTUATION ----
+     Command = pitch/bank guidance error (toward the landing state) blended
+     with AoA damping, gated by dynamic-pressure control authority, with
+     actuator lag and storm-gust turbulence. Fins cleanly STOW for the burn. */
+  flapTarget=(phase>=3)?((phase===5&&tN>0.34)?0:1):0;
   flapAngle+=(flapTarget-flapAngle)*Math.min(1,dt*2.6);
-  var actGain=(phase===3)?1.0:(phase===4)?1.3:(phase===5)?0.7:0;
+  var ctrlAuth=clamp(aero.qd/4200,0,1)*(phase>=3?1:0);
+  var gustK=1+Math.abs(WX.wxEff)*0.03;
   for(var i=0;i<flapPivots.length;i++){
     var fp=flapPivots[i];
-    var steer=Math.sin(clockT*fp.spd+fp.ph)*fp.amp*actGain*fp.dir*flapAngle;
-    var buzz=Math.sin(clockT*7+fp.ph*2)*0.02*flapAngle;   // hydraulic actuator buzz
-    fp.p.rotation.x=fp.dir*flapAngle*FLAP_DEPLOY_ANG+steer+buzz;
+    var cmd=clamp((aero.cmdP*0.85+aero.cmdB*fp.side*0.5)-aero.aoa*0.05*fp.dir+aero.slip*0.10*fp.side,-0.7,0.7);
+    cmd*=ctrlAuth*fp.gain;
+    cmd+=Math.sin(clockT*fp.spd+fp.ph)*0.03*gustK*ctrlAuth;   // aero turbulence + gusts
+    fp.defl+=(cmd-fp.defl)*Math.min(1,dt*5.0);                // hydraulic actuator lag
+    fp.p.rotation.x=fp.dir*flapAngle*FLAP_DEPLOY_ANG+fp.defl*flapAngle;
   }
   legDeploy=0;
 
@@ -890,7 +1050,6 @@ function computeFlight(dt){
     if(!ignFx){
       ignFx=true;
       flashEvent('LIFTOFF');
-      /* one-shot ignition smoke burst — huge initial billow */
       for(var ig=0;ig<46;ig++){
         var ia=Math.random()*Math.PI*2,isp=30+Math.random()*70;
         spawnSmoke(Math.cos(ia)*(14+Math.random()*36),2+Math.random()*5,Math.sin(ia)*(14+Math.random()*36),
@@ -898,6 +1057,8 @@ function computeFlight(dt){
           {color:0xe8e8e8,life:3.5+Math.random()*3.5,grow:30,scale:14+Math.random()*18,op:0.62});
       }
     }
+    /* automatic transonic crack → CROWD cam hears it as a DELAYED sonic boom */
+    if(!boomAuto&&tN>0.4){ boomAuto=true; triggerBoom(); }
     var y=LAUNCH_Y0+500*Math.pow(tN,2.2);
     rocketGroup.position.set(0,y,0);
     var pitch=tN>0.5?-0.3*Math.pow((tN-0.5)*2,2):0;
@@ -909,7 +1070,6 @@ function computeFlight(dt){
   else if(phase===1){ /* ---------- SEP / MECO / BOOSTBACK / CATCH ---------- */
     if(!sepFx){
       sepFx=true;
-      /* HOT SEP: twin shock rings, plasma flash, clamp-release vapor + smoke */
       spawnRing(sepPosV.x,sepPosV.y,sepPosV.z,55,0.7,0xffe0a0,0);
       spawnRing(sepPosV.x,sepPosV.y,sepPosV.z,82,1.05,0xffb060,0.12);
       for(var f=0;f<70;f++){
@@ -925,8 +1085,6 @@ function computeFlight(dt){
       flashEvent('HOT STAGE SEPARATION');
       auThump(); auBurst(320,0.4,0.5); shake=3.2;
     }
-    /* ---- MECO at ~T+46 s: main engine cutoff — plume collapses, residual
-       vapor puffs vent from the bells, engines coast from here ---- */
     if(!mecoCut&&tN>=0.80){
       mecoCut=true;
       syncWorld(); shipBellWorld(_wv);
@@ -938,28 +1096,23 @@ function computeFlight(dt){
       flashEvent('MECO — MAIN ENGINE CUTOFF · T+00:46');
       auBurst(760,0.28,0.35,'highpass');
     }
-    // Starship climb + pitch-over (coasts after MECO)
     var sy=LAUNCH_Y0+500+900*tN+1300*tN*tN;
     rocketGroup.position.set(0,sy,-220*tN*tN);
     rocketGroup.rotation.set(0,0,-0.3-0.6*s01(tN*1.4));
     throttle=mecoCut?0:1; heat=0.03;
     hudVel=280+2500*tN; hudAlt=10000+70000*tN;
-    /* Booster boostback arc — control point above the catch arms → terminal
-       VERTICAL descent straight into the Mechazilla chopstick cradle        */
     var tB=clamp(tN*1.05,0,1);
     quadBez(sepPosV,apexV,catchV,tB,tmpV);
     boosterGroup.position.copy(tmpV);
-    boosterGroup.rotation.set(0,0,lerp(-0.45,0,s01(tB)));   // ends UPRIGHT in the arms
+    boosterGroup.rotation.set(0,0,lerp(-0.45,0,s01(tB)));
     boostRelight=(tB>0.62&&tB<0.97)?0.55*s01((tB-0.62)/0.15):0;
-    /* MECHAZILLA CATCH-ARM SEQUENCER — arms hang OPEN on approach, then
-       pivot CLAMPED inward around the booster's upper section (below the
-       grid fins) just before it seats in the cradle.                        */
     var armK=s01((tB-0.66)/0.14);
     var armAng=lerp(0.22,-0.18,armK);
     for(var ai=0;ai<catchArms.length;ai++){
       catchArms[ai].p.rotation.y=catchArms[ai].z*armAng;
     }
-    // Catch confirmation — booster clamped BETWEEN the arms, engines CUT
+    /* Catch confirmation — booster clamped BETWEEN the arms below the grid
+       fins, engines CUT, arms hold the cradle.                              */
     if(!catchFx&&tB>0.985){
       catchFx=true;
       boostRelight=0;   // hard engine cutoff on catch
@@ -969,12 +1122,12 @@ function computeFlight(dt){
           (Math.random()-0.5)*50,(Math.random()-0.3)*45,(Math.random()-0.5)*50,
           0.5+Math.random()*0.6,1,0.85+Math.random()*0.15,0.35+Math.random()*0.3);
       }
-      for(var cs=0;cs<26;cs++){   // engine-cutoff + catch dust/smoke burst
+      for(var cs=0;cs<26;cs++){
         spawnSmoke(catchV.x+(Math.random()-0.5)*9,catchV.y-3+(Math.random()-0.5)*7,catchV.z+(Math.random()-0.5)*9,
           (Math.random()-0.5)*34,3+Math.random()*11,(Math.random()-0.5)*34,
           {color:0xd8d2c8,life:2+Math.random()*2.2,grow:18,scale:8+Math.random()*10,op:0.5});
       }
-      flashEvent('BOOSTER CATCH CONFIRMED ✓');
+      flashEvent('BOOSTER CATCH CONFIRMED ✓ · ENGINES CUT');
       auThump(); shake=Math.max(shake,2.5);
     }
   }
@@ -992,21 +1145,18 @@ function computeFlight(dt){
     hudAlt=lerp(1.8e8,1.1e8,tN);
   }
   else if(phase===3){ /* ---------- MARS ENTRY: 45° AEROBRAKE → STEEPENING ---------- */
-    /* First ~5 s: hold a shallow ~45° angle of attack for lift-modulated
-       aerobraking (peak heating). Then SMOOTHLY steepen toward the ~60°
-       entry attitude so the vehicle builds into descent instead of dropping
-       straight down.                                                         */
     var alt3=2050+6950*Math.exp(-2.6*tN);
     rocketGroup.position.set(220-150*tN,alt3,-130+60*tN);
     if(!brakeFx){
       brakeFx=true;
       flashEvent('AEROBRAKE ▸ 45° ANGLE OF ATTACK');
     }
-    var steepK=s01((phaseT-5)/4.5);           // 4.5 s smooth steepen after the 5 s brake
+    var steepK=s01((phaseT-5)/4.5);
     tmpQ.copy(qAoA45);
     if(phaseT>5)tmpQ.copy(qAoA45).slerp(qEntry,steepK);
     if(!steepFx&&phaseT>5){ steepFx=true; flashEvent('AEROBRAKE COMPLETE ▸ STEEPENING FOR DESCENT'); }
-    eW.set(Math.sin(clockT*2.1)*0.05,0,Math.sin(clockT*1.6)*0.06);
+    var turb3=clamp(aero.qd/9000,0,1);       // aero + storm turbulence feeds the wobble
+    eW.set(Math.sin(clockT*2.1)*0.05*(1+turb3),0,Math.sin(clockT*1.6)*0.06*(1+turb3));
     qW.setFromEuler(eW);
     rocketGroup.quaternion.copy(tmpQ).multiply(qW);
     throttle=0; tvGimbal=0;
@@ -1023,13 +1173,12 @@ function computeFlight(dt){
   else if(phase===4){ /* ---------- BELLY FLOP (+ FLIP-PREP TV BURN) ---------- */
     var alt4=400+1650*Math.pow(1-tN,1.6);
     rocketGroup.position.set(70-30*tN,alt4,-70+50*tN);
-    var k4=s01(tN/0.35);                       // smoother roll from steep entry → broadside
+    var k4=s01(tN/0.35);
     tmpQ.copy(qEntry).slerp(qBelly,k4);
-    eW.set(Math.sin(clockT*1.8)*0.06*k4,0,Math.sin(clockT*1.3)*0.07*k4);
+    var turb4=clamp(aero.qd/9000,0,1);
+    eW.set(Math.sin(clockT*1.8)*0.06*k4*(1+turb4),0,Math.sin(clockT*1.3)*0.07*k4*(1+turb4));
     qW.setFromEuler(eW);
     rocketGroup.quaternion.copy(tmpQ).multiply(qW);
-    /* late-belly FLIP-PREP BURN: engines relight and the TV gimbal wakes up
-       so vector thrust is visibly active BEFORE the flip begins            */
     throttle=tN<0.72?0:0.55*s01((tN-0.72)/0.15);
     tvGimbal=throttle>0.01?Math.sin(clockT*4.2)*0.3*s01((tN-0.72)/0.15):0;
     heat=0.30*Math.exp(-1.8*tN)+0.04;
@@ -1049,19 +1198,15 @@ function computeFlight(dt){
     if(!flipFx&&t>=0.01){ flipFx=true; flashEvent('FLIP BURN ▸ THRUST VECTORING'); }
     var tL=clamp((t-0.24)/0.62,0,1);
     var altF=clamp((t-0.05)/0.81,0,1);
-    var deck=deckY(0,0);                       // origin-Y that puts the BELLS on the ground
+    var deck=deckY(0,0);
     var alt5=lerp(400,deck,Math.pow(altF,1.25));
     rocketGroup.position.set(40-40*tL,alt5,-20+20*tL);
-    /* FULL THROTTLE flip burn (t<0.24) blending into the decaying landing burn */
     throttle=(!landed)?(0.35+0.65*Math.exp(-3.2*tL)):0;
-    /* thrust-vector gimbal: hard sweeping deflection torques the vehicle over
-       during the flip, then small corrections hold attitude in the burn     */
     if(!landed){
       tvGimbal=(t<0.24)?(0.12+Math.sin(clockT*5.5)*0.42*(1-flipK*0.6))
                        :(Math.sin(clockT*2.3)*0.14*throttle);
     }else tvGimbal=0;
     tmpQ.copy(qBelly).slerp(qLand,flipK);
-    /* TV couples into attitude: gimbal deflection nudges the pitch-over */
     eW.set(tvGimbal*0.3,0,tvGimbal*0.45);
     qTv.setFromEuler(eW);
     rocketGroup.quaternion.copy(tmpQ).multiply(qTv);
@@ -1077,14 +1222,13 @@ function computeFlight(dt){
         auThump(); shake=4.5;
         spawnRing(rocketGroup.position.x,gy+0.4,rocketGroup.position.z,90,1.2,0xd09060,0);
         flashEvent('TOUCHDOWN ✓');
-        /* heavy touchdown smoke — engines cut, dust cloud rolls out */
         for(var ds=0;ds<64;ds++){
           var a=Math.random()*Math.PI*2,sp=45+Math.random()*85;
           spawnSmoke(rocketGroup.position.x+Math.cos(a)*8,gy+0.4,rocketGroup.position.z+Math.sin(a)*8,
             Math.cos(a)*sp,6+Math.random()*14,Math.sin(a)*sp,
             {color:0xc08050,life:2.4+Math.random()*2.4,grow:26,scale:11+Math.random()*13,op:0.58});
         }
-        for(var dv=0;dv<20;dv++){  // residual vapor around the bells at cutoff
+        for(var dv=0;dv<20;dv++){
           var av=Math.random()*Math.PI*2;
           spawnSmoke(rocketGroup.position.x+Math.cos(av)*4,gy+3,rocketGroup.position.z+Math.sin(av)*4,
             Math.cos(av)*16,8+Math.random()*10,Math.sin(av)*16,
@@ -1094,6 +1238,7 @@ function computeFlight(dt){
     }
     if(phaseT>=P.dur)phaseT=P.dur;
   }
+  prevPosV.copy(rocketGroup.position);
 }
 
 /* ============================== EFFECTS ============================== */
@@ -1118,25 +1263,21 @@ function updateEffects(dt){
   UP.set(0,1,0).applyQuaternion(rocketGroup.quaternion);
   var rp=rocketGroup.position;
 
-  /* --- ship engine flame + plume (with VISIBLE THRUST-VECTOR GIMBAL) --- */
   var shipBurn=(phase===1&&!mecoCut)||(phase===2&&phaseT<PHASES[2].dur*0.22)||
                (phase===4&&throttle>0.03)||(phase===5&&throttle>0.03&&!landed);
   var shipThr=(phase===1&&!mecoCut)?0.9:(phase===2?1:throttle);
   if(shipBurn){
-    shipBellWorld(flamePosV);                 // real nozzle world position
-    shipUpWorld(_sUp);                        // real ship axis
+    shipBellWorld(flamePosV);
+    shipUpWorld(_sUp);
     flamePosV.addScaledVector(_sUp,-1.5);
     placeFlame(shipFlame,flamePosV,shipThr,_sUp);
     shipEngLit=6;
     shipGroup.getWorldQuaternion(_wq);
-    /* gimbal the plume about the ship's transverse axis — the nozzle visibly
-       deflects while TV drives the flip / landing burn */
     if(Math.abs(tvGimbal)>0.005){
       _axisV.set(1,0,0).applyQuaternion(_wq).normalize();
       _qTmp.setFromAxisAngle(_axisV,tvGimbal);
       shipFlame.g.quaternion.multiply(_qTmp);
     }
-    /* plume exhaust direction also swings with the gimbal */
     _axisV.set(1,0,0).applyQuaternion(_wq).multiplyScalar(Math.sin(tvGimbal)*170*shipThr);
     var nShip=Math.round(shipThr*14);
     for(var i=0;i<nShip;i++){
@@ -1151,10 +1292,9 @@ function updateEffects(dt){
     }
   }else{ shipFlame.g.visible=false; shipEngLit=0; }
 
-  /* --- booster flame --- */
   var bThr=(phase===0)?(CD.active?0:1):(phase===1?boostRelight:0);
   if(bThr>0.03){
-    boostBellWorld(flamePosV);               // attached OR free-flight — same anchor
+    boostBellWorld(flamePosV);
     boostUpWorld(_bUp);
     flamePosV.addScaledVector(_bUp,-1.5);
     placeFlame(boostFlame,flamePosV,bThr,_bUp);
@@ -1171,7 +1311,6 @@ function updateEffects(dt){
     }
   }else{ boostFlame.g.visible=false; boostEngLit=0; }
 
-  /* --- BONUS: plasma wash / sparks recirculating around the engines --- */
   if(phase<=1&&!(phase===0&&CD.active)){
     var wash=clamp(1-(rp.y-LAUNCH_Y0-8)/300,0,1);
     if(wash>0.02){
@@ -1189,8 +1328,7 @@ function updateEffects(dt){
     }
   }
 
-  /* --- launch pad smoke & vapor — MUCH heavier (skipped during countdown) --- */
-  if(phase===0&&!CD.active){
+  if(phase===0&&!CD.active&&!SCRUB.hold){
     var low=clamp(1-(rp.y-LAUNCH_Y0)/380,0,1);
     padAcc+=low*300*dt;
     while(padAcc>=1){
@@ -1200,32 +1338,29 @@ function updateEffects(dt){
         Math.cos(a)*sp,4+Math.random()*11,Math.sin(a)*sp,
         {color:0xe8e8e8,life:3.5+Math.random()*3.5,grow:32,scale:17+Math.random()*20,op:0.62});
     }
-    /* dense cryo vent / water-deluge vapor */
     if(Math.random()<dt*20){
       spawnSmoke((Math.random()-0.5)*52,2,(Math.random()-0.5)*52,(Math.random()-0.5)*18,3+Math.random()*5,(Math.random()-0.5)*18,
         {color:0xffffff,life:2.2,grow:16,scale:9+Math.random()*9,op:0.5});
     }
   }
 
-  /* --- entry plasma / bow shock / wake --- */
   var inEntry=(phase===3||phase===4)&&heat>0.05;
   if(inEntry){
     plasmaAcc+=heat*650*dt;
     while(plasmaAcc>=1){
       plasmaAcc--;
-      var pa=Math.random()*Math.PI*2, py=Math.random()*56;   // 0..56 = along the SHIP
+      var pa=Math.random()*Math.PI*2, py=Math.random()*56;
       shipPtWorld(_wv,Math.cos(pa)*5.0,py,Math.sin(pa)*5.0);
       spawnP(plasmaPool,_wv.x,_wv.y,_wv.z,
         (Math.random()-0.5)*30,140+heat*300+Math.random()*120,(Math.random()-0.5)*30,
         0.35+Math.random()*0.5,1,0.45+Math.random()*0.4,0.12);
     }
     bowShock.visible=true;
-    shipPtWorld(bowShock.position,0,58,0);        // nose stagnation point
+    shipPtWorld(bowShock.position,0,58,0);
     var bs=34+heat*80; bowShock.scale.set(bs,bs*0.8,1);
     bowShock.material.opacity=clamp(heat*0.9,0,0.9);
   }else bowShock.visible=false;
 
-  /* --- mars landing dust — heavier --- */
   if(phase===5&&throttle>0.12&&!landed&&rp.y<340){
     var gy=groundAt(rp.x,rp.z);
     dustAcc+=clamp(1-(rp.y-gy)/360,0,1)*throttle*340*dt;
@@ -1238,7 +1373,6 @@ function updateEffects(dt){
     }
   }
 
-  /* --- re-entry crackle audio --- */
   if(AU.on&&heat>0.25){
     crackleRnd-=dt;
     if(crackleRnd<=0){ auCrackle(); crackleRnd=0.04+Math.random()*(0.3/heat); }
@@ -1256,18 +1390,14 @@ var boostWorld=new THREE.Vector3();
 var pipFrame=document.getElementById('pipFrame'), pipLabel=document.getElementById('pipLabel'),
     viewTag=document.getElementById('viewTag');
 
-/* ---- dynamic framing ------------------------------------------------------
-   frameParams(): vertical centre of the subject (rel. to rocket origin) and
-   the frame height that must ALWAYS fit on screen.
-   fitDist(): orbit distance derived from the camera FOV + aspect.            */
 function frameParams(){
   switch(phase){
-    case 0: return {cy:STACK_CY,    ch:STACK_H+10}; // whole stack on the pad
-    case 1: return {cy:SHIP_OFF+22, ch:SHIP_OFF+40}; // ship climbing post-sep
-    case 2: return {cy:SHIP_OFF+10, ch:SHIP_OFF+30}; // trans-Mars coast
-    case 3: return {cy:SHIP_OFF+10, ch:SHIP_OFF+56}; // entry + plasma wake
-    case 4: return {cy:SHIP_OFF+10, ch:SHIP_OFF+82}; // belly flop (broadside)
-    default:return {cy:SHIP_OFF+8,  ch:SHIP_OFF+34}; // flip, burn, touchdown
+    case 0: return {cy:STACK_CY,    ch:STACK_H+10};
+    case 1: return {cy:SHIP_OFF+22, ch:SHIP_OFF+40};
+    case 2: return {cy:SHIP_OFF+10, ch:SHIP_OFF+30};
+    case 3: return {cy:SHIP_OFF+10, ch:SHIP_OFF+56};
+    case 4: return {cy:SHIP_OFF+10, ch:SHIP_OFF+82};
+    default:return {cy:SHIP_OFF+8,  ch:SHIP_OFF+34};
   }
 }
 function fitDist(cam,frameH,margin){
@@ -1276,9 +1406,9 @@ function fitDist(cam,frameH,margin){
   return 0.5*frameH*(margin||1.15)/Math.tan(Math.min(vFov,hFov)*0.5);
 }
 function computeDesired(out,mode,tgt,ang,cam,frameH){
-  var d=fitDist(cam,frameH);
+  var d=fitDist(cam,frameH)/camZoom;      // smooth wheel zoom on orbit cams
   if(mode===0){ /* FPV drone orbit — auto-fit */
-    var el=[0.26,0.55,0.06,1.05][fpvShot];      // low hero / 3-4 / ground / high
+    var el=[0.26,0.55,0.06,1.05][fpvShot];
     var zm=[1.00,1.10,1.32,1.06][fpvShot];
     var D=d*zm, ch=Math.cos(el);
     out.set(tgt.x+Math.cos(ang)*D*ch, tgt.y+D*Math.sin(el), tgt.z+Math.sin(ang)*D*ch);
@@ -1286,11 +1416,16 @@ function computeDesired(out,mode,tgt,ang,cam,frameH){
     out.set(tgt.x, tgt.y+d*0.30, tgt.z+d*1.05);
   }else if(mode===2){ /* side dolly */
     out.set(tgt.x+d*0.98, tgt.y+d*0.22+Math.sin(clockT*0.2)*d*0.06, tgt.z+d*0.38);
+  }else if(mode===4){ /* CROWD grandstand — watching liftoff from the hill */
+    var kz=1/camZoom;
+    var cx=430*kz, cz=430*kz;
+    out.set(cx,Math.max(14,earthH(cx,cz)+12),cz);
   }else{ /* tower / tripod */
+    var kz=1/camZoom;
     var ctx=worldCtx();
-    if(ctx==='earth')out.set(48,168,48);
-    else if(ctx==='mars')out.set(95,26,95);
-    else out.set(tgt.x+d,tgt.y+d*0.3,tgt.z+d);
+    if(ctx==='earth')out.set(48*kz,168*kz,48*kz);
+    else if(ctx==='mars')out.set(95*kz,26*kz,95*kz);
+    else out.set(tgt.x+d*kz,tgt.y+d*0.3*kz,tgt.z+d*kz);
   }
 }
 function updateCamGeneric(cam,lookV,tgt,mode,ang,dt,withShake,frameH){
@@ -1316,7 +1451,6 @@ function splitActive(){
   return splitOverride!==null ? splitOverride : (phase===1||phase===2);
 }
 function pipOn(){
-  /* PiP inset active — in SEP the booster must still be on screen */
   return splitActive()&&(phase!==1||boosterGroup.visible);
 }
 var tmpTgt1=new THREE.Vector3(), tmpTgt2=new THREE.Vector3();
@@ -1325,7 +1459,6 @@ function updateCameras(dt){
   var split=pipOn();
   var f=frameParams();
 
-  // main subject = CENTRE OF THE STACK (never the raw origin = booster base)
   tmpTgt1.set(0,f.cy,0).applyQuaternion(rocketGroup.quaternion).add(rocketGroup.position);
   var fh=f.ch;
   tmpTgt2.copy(tmpTgt1);
@@ -1334,16 +1467,15 @@ function updateCameras(dt){
   if(split&&phase===1){
     boosterGroup.getWorldPosition(boostWorld);
     mainMode=0;
-    tmpTgt1.copy(boostWorld); tmpTgt1.y+=32;   // main watches the booster / the catch
-    fh=104;                                    // booster is ~72 m tall
+    tmpTgt1.copy(boostWorld); tmpTgt1.y+=32;
+    fh=104;
     updateCamGeneric(camera,lookMain,tmpTgt1,mainMode,camAngle,dt,true,fh);
     tmpTgt2.set(0,f.cy,0).applyQuaternion(rocketGroup.quaternion).add(rocketGroup.position);
-    updateCamGeneric(pipCam,lookPip,tmpTgt2,0,pipAngle,dt,false,f.ch);  // PiP = Starship
+    updateCamGeneric(pipCam,lookPip,tmpTgt2,0,pipAngle,dt,false,f.ch);
   }else if(split&&phase===2){
-    /* TRANSIT SPLIT: main = wide coasting view, PiP = vehicle close-up */
     updateCamGeneric(camera,lookMain,tmpTgt1,mainMode,camAngle,dt,false,f.ch*1.35);
     tmpTgt2.copy(tmpTgt1);
-    updateCamGeneric(pipCam,lookPip,tmpTgt2,0,pipAngle,dt,false,f.ch*0.4); // tight close-up
+    updateCamGeneric(pipCam,lookPip,tmpTgt2,0,pipAngle,dt,false,f.ch*0.4);
   }else{
     updateCamGeneric(camera,lookMain,tmpTgt1,mainMode,camAngle,dt,true,fh);
   }
@@ -1392,21 +1524,17 @@ function drawSolar(){
   var w=smCv.width,h=smCv.height;
   smCtx.clearRect(0,0,w,h);
   var cx=w*0.5,cy=h*0.52,rE=38,rM=60;
-  /* orbits */
   smCtx.lineWidth=1;
   smCtx.strokeStyle='rgba(110,231,255,.3)';
   smCtx.beginPath();smCtx.arc(cx,cy,rE,0,6.283);smCtx.stroke();
   smCtx.strokeStyle='rgba(255,150,90,.32)';
   smCtx.beginPath();smCtx.arc(cx,cy,rM,0,6.283);smCtx.stroke();
-  /* sun */
   var g=smCtx.createRadialGradient(cx,cy,0,cx,cy,10);
   g.addColorStop(0,'#fff3c0');g.addColorStop(1,'rgba(255,180,60,0)');
   smCtx.fillStyle=g;smCtx.beginPath();smCtx.arc(cx,cy,10,0,6.283);smCtx.fill();
-  /* planets */
   var aE=Math.PI*0.85, aM=Math.PI*0.85+Math.PI*0.6;
   var ex=cx+Math.cos(aE)*rE, ey=cy+Math.sin(aE)*rE;
   var mx=cx+Math.cos(aM)*rM, my=cy+Math.sin(aM)*rM;
-  /* transfer arc — quadratic bezier pulled sunward (Hohmann-like) */
   var qx=(ex+mx)*0.5+(cx-(ex+mx)*0.5)*0.45, qy=(ey+my)*0.5+(cy-(ey+my)*0.5)*0.45;
   smCtx.strokeStyle='rgba(140,255,190,.55)';smCtx.setLineDash([3,3]);
   smCtx.beginPath();smCtx.moveTo(ex,ey);
@@ -1417,21 +1545,18 @@ function drawSolar(){
     smCtx.lineTo(u*u*ex+2*u*t*qx+t*t*mx,u*u*ey+2*u*t*qy+t*t*my);
   }
   smCtx.stroke();smCtx.setLineDash([]);
-  /* bodies */
   smCtx.fillStyle='#4f8fe8';smCtx.beginPath();smCtx.arc(ex,ey,4,0,6.283);smCtx.fill();
   smCtx.fillStyle='#e07038';smCtx.beginPath();smCtx.arc(mx,my,4.5,0,6.283);smCtx.fill();
   smCtx.font='7px monospace';
   smCtx.fillStyle='#8fd8ea';smCtx.fillText('EARTH',ex-12,ey+13);
   smCtx.fillStyle='#ffb080';smCtx.fillText('MARS',mx-10,my-9);
   smCtx.fillStyle='#ffe9a0';smCtx.fillText('SUN',cx-8,cy-13);
-  /* ship marker riding the arc */
   var u2=1-pp;
   var sx=u2*u2*ex+2*u2*pp*qx+pp*pp*mx, sy=u2*u2*ey+2*u2*pp*qy+pp*pp*my;
   smCtx.fillStyle='#6ee7ff';
   smCtx.beginPath();smCtx.moveTo(sx,sy-4.5);smCtx.lineTo(sx-3,sy+3);smCtx.lineTo(sx+3,sy+3);smCtx.closePath();smCtx.fill();
   smCtx.strokeStyle='rgba(110,231,255,.85)';
   smCtx.beginPath();smCtx.arc(sx,sy,6.5+1.8*Math.sin(clockT*4),0,6.283);smCtx.stroke();
-  /* info readout */
   var dMkm=(1-pp)*78.0;
   smInfo.textContent=(CD.active?'T-MINUS COUNTDOWN':(phase<=1?'PRE-TRANSFER':(phase===2?'IN TRANSIT ▸ '+Math.round(pp*100)+'%':'AT MARS ▸ ENTRY')))+' · '+dMkm.toFixed(1)+'M KM';
 }
@@ -1441,15 +1566,33 @@ var elPhase=document.getElementById('tPhase'),elVel=document.getElementById('tVe
     elVel2=document.getElementById('tVel2'),elAlt=document.getElementById('tAlt'),
     elHeat=document.getElementById('tHeat'),elHeatBar=document.getElementById('tHeatBar'),
     elDelay=document.getElementById('tDelay'),elMet=document.getElementById('tMet'),
-    elFill=document.getElementById('rmFill'),elPill=document.getElementById('v8-gpu-pill');
+    elFill=document.getElementById('rmFill'),elPill=document.getElementById('v8-gpu-pill'),
+    elWx=document.getElementById('wxChip');
 var egBoost=document.getElementById('egBoost'),egShip=document.getElementById('egShip'),
     engBCount=document.getElementById('engBCount'),engSCount=document.getElementById('engSCount');
 var rmEls=[]; for(var ri=0;ri<6;ri++)rmEls.push(document.getElementById('rm'+ri));
-/* build engine ignition dot grids */
-(function(){
-  for(var i=0;i<13;i++){ var d=document.createElement('span'); d.className='edot'; egBoost.appendChild(d); }
-  for(i=0;i<6;i++){ var d2=document.createElement('span'); d2.className='edot'; egShip.appendChild(d2); }
-})();
+/* ---- ENGINE CLUSTER HUD — true circular layouts, dots only (no lines) ----
+   SUPER HEAVY: 1 centre engine + ring of 12 (matches the 3D engine ring).
+   STARSHIP:    3 sea-level inner triangle + 3 vacuum outer ring, offset 60°. */
+function buildCluster(el,n){
+  el.innerHTML='';
+  for(var i=0;i<n;i++){
+    var d=document.createElement('span'); d.className='edot';
+    if(n===13&&i===0){ d.style.left='50%'; d.style.top='50%'; }          // booster centre engine
+    else if(n===6&&i<3){                                                   // ship sea-level inner ring
+      var a1=i/3*Math.PI*2-Math.PI/2;
+      d.style.left=(50+Math.cos(a1)*20)+'%'; d.style.top=(50+Math.sin(a1)*20)+'%';
+    }else if(n===6){                                                        // ship vacuum outer ring
+      var a2=(i-3)/3*Math.PI*2-Math.PI/2+Math.PI/3;
+      d.style.left=(50+Math.cos(a2)*42)+'%'; d.style.top=(50+Math.sin(a2)*42)+'%';
+    }else{                                                                  // booster 12-engine ring
+      var a3=(i-1)/12*Math.PI*2-Math.PI/2;
+      d.style.left=(50+Math.cos(a3)*38)+'%'; d.style.top=(50+Math.sin(a3)*38)+'%';
+    }
+    el.appendChild(d);
+  }
+}
+buildCluster(egBoost,13); buildCluster(egShip,6);
 function setEgrid(el,lit){
   var kids=el.children;
   for(var i=0;i<kids.length;i++){
@@ -1472,11 +1615,11 @@ function updateHUD(dt){
   elAlt.textContent=fmtAlt(hudAlt);
   elHeat.textContent=Math.round(heat*100)+'%';
   elHeatBar.style.width=Math.round(heat*100)+'%';
-  /* engine ignition indicator */
   setEgrid(egBoost,boostEngLit);
   setEgrid(egShip,shipEngLit);
   engBCount.textContent=boostEngLit+'/13';
   engSCount.textContent=shipEngLit+'/6';
+  elWx.textContent='WX '+WX.state+' · '+Math.round(WX.kt)+' KT'+(WX.stormy?' ⛈':'');
   var dist=camera.position.distanceTo(rocketGroup.position);
   var sndSpeed=phase<=1?343:240;
   elDelay.textContent=(dist/sndSpeed).toFixed(2)+' s';
@@ -1516,7 +1659,7 @@ function togglePlush(){ plushOn=!plushOn;
 function toggleHud(){ hudOn=!hudOn;
   document.body.classList.toggle('hud-hidden',!hudOn); }
 function setCam(m){ camMode=m;
-  ['bCam1','bCam2','bCam3','bCam4'].forEach(function(id,i){
+  ['bCam1','bCam2','bCam3','bCam4','bCam5'].forEach(function(id,i){
     document.getElementById(id).classList.toggle('on',camMode===i); }); }
 function toggleSplit(){
   splitOverride=!splitActive();
@@ -1530,12 +1673,13 @@ document.getElementById('bEntry').onclick=function(){setPhase(3);};
 document.getElementById('bBelly').onclick=function(){setPhase(4);};
 document.getElementById('bLand').onclick=function(){setPhase(5);};
 document.getElementById('bNext').onclick=function(){
-  if(CD.active){ CD.active=false; flashEvent('LIFTOFF'); }   // skip countdown
+  if(CD.active){ CD.active=false; flashEvent('LIFTOFF'); }
   else setPhase((phase+1)%PHASES.length); };
 document.getElementById('bCam1').onclick=function(){setCam(0);};
 document.getElementById('bCam2').onclick=function(){setCam(1);};
 document.getElementById('bCam3').onclick=function(){setCam(2);};
 document.getElementById('bCam4').onclick=function(){setCam(3);};
+document.getElementById('bCam5').onclick=function(){setCam(4);};
 document.getElementById('bCamC').onclick=function(){fpvShot=(fpvShot+1)%4;setCam(0);};
 document.getElementById('bBoom').onclick=triggerBoom;
 document.getElementById('bAud').onclick=toggleAudio;
@@ -1547,10 +1691,10 @@ document.getElementById('bSplit').onclick=toggleSplit;
 window.addEventListener('keydown',function(e){
   var k=(e.key||'').toLowerCase();
   if(k==='p'){
-    if(CD.active){ CD.active=false; flashEvent('LIFTOFF'); }  // skip countdown
+    if(CD.active){ CD.active=false; flashEvent('LIFTOFF'); }
     else setPhase((phase+1)%PHASES.length);
   }
-  else if(k>='1'&&k<='4')setCam(+k-1);
+  else if(k>='1'&&k<='5')setCam(+k-1);
   else if(k==='c'){fpvShot=(fpvShot+1)%4;setCam(0);}
   else if(k==='s')toggleSplit();
   else if(k==='b')triggerBoom();
@@ -1577,24 +1721,31 @@ function animate(){
     var dt=clamp((now-lastT)/1000,0,0.05);
     lastT=now;
     clockT+=dt;
-    /* ---- PRE-LAUNCH COUNTDOWN tick (10 → 9 → … → 0, female voice + beeps) ---- */
+    updateWeatherFX(dt);
+    /* ---- PRE-LAUNCH COUNTDOWN tick (10 → … → 0) with storm scrub risk ---- */
     if(CD.active){
       CD.t+=dt;
       if(CD.t>=1){
         CD.t-=1;
         if(CD.next>=0){
-          cdSpeak(CD.next);
-          cdBeep(CD.next===0);
-          if(CD.next===3&&AU.on&&AU.ctx)auBurst(220,0.5,0.3);   // engine-start rumble cue
-          CD.next--;
+          /* NIGHTTIME STORM SCRUB: random lightning near the tower can strike
+             mid-countdown → hold/scrub → multi-day delay → countdown recycle */
+          if(WX.stormy&&night&&CD.next>1&&Math.random()<0.5){
+            lightningStrike();
+          }else{
+            cdSpeak(CD.next);
+            cdBeep(CD.next===0);
+            if(CD.next===3&&AU.on&&AU.ctx)auBurst(220,0.5,0.3);
+            CD.next--;
+          }
         }else{
-          CD.active=false;               // countdown complete → liftoff
+          CD.active=false;
         }
       }
     }
     if(!landed)met+=dt;
     if(phase<PHASES.length-1){
-      if(!CD.active){
+      if(!CD.active&&!SCRUB.hold){
         phaseT+=dt;
         if(phaseT>=PHASES[phase].dur)setPhase(phase+1);
       }
