@@ -1871,7 +1871,7 @@ function updateMachBtn(){
 function cycleMach(dir){
   const prevM=mach;
   if(dir===undefined) dir=1;
-  machIdx=(machIdx+dir*MACH_STEPS.length)%MACH_STEPS.length;
+  machIdx=(machIdx+dir)%MACH_STEPS.length;
   if(machIdx<0) machIdx+=MACH_STEPS.length;
   const newM=MACH_STEPS[machIdx];
   mach=newM;
@@ -1935,7 +1935,7 @@ function setCam(i){
 document.querySelectorAll('[data-cam]').forEach(b=>{
   b.addEventListener('pointerdown',()=>{ ensureAudio(); setCam(+b.dataset.cam); });
 });
-document.getElementById('btnMach').addEventListener('pointerdown',()=>{ ensureAudio(); cycleMach(1); });
+(function(){var _bm=document.getElementById('btnMach'); if(_bm){ _bm.addEventListener('pointerdown',function(){ try{ensureAudio();}catch(e){} cycleMach(1); }); }})();
 document.getElementById('btnDayNight').addEventListener('pointerdown',()=>{ ensureAudio(); cycleT = (nightFactor>0.5)? 0.03 : 0.52; });
 document.getElementById('btnWeather').addEventListener('pointerdown',()=>{
   ensureAudio();
