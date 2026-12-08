@@ -662,38 +662,41 @@ var flapPivots=[], legPivots=[];
     dummy.scale.setScalar(i<3?1:0.85); dummy.updateMatrix(); inst.setMatrixAt(i,dummy.matrix);
   }
   inst.instanceMatrix.needsUpdate=true; shipGroup.add(inst);
-  /* ---- TRUE STARSHIP FLAPPER LAYOUT — 9 & 3 O'CLOCK SIDES ----
-     Both the forward pair (nose side) and the aft pair (base side) sit on the
-     ±X axis of the hull — the 3 o'clock (+X) and 9 o'clock (−X) positions —
-     exactly like the real vehicle. Each fin lives in a root frame on the hull
-     surface (local +z = radially outward) and swings about a TANGENTIAL hinge
-     axis (local x), so it opens like a wide aero-surface.
-     Stowed   (flapAngle=0): fin lies flush against the hull.
-     Deployed (flapAngle=1): the fin rotates ~100° perpendicular to the body.
+  /* ---- STARSHIP FLAP LAYOUT — 9 & 3 O'CLOCK WIDE AERO-SURFACES ----
+     The forward and aft flap pairs sit on the ±X flanks of the hull (the
+     9 o'clock / 3 o'clock positions as seen from the belly/heatshield side).
+     Each fin lives in a root frame on the hull surface (local +z = radial
+     out, +y = toward the nose) and hinges about the BODY-AXIS direction
+     (local y). Deployed (flapAngle=1) the fin stands perpendicular to the
+     hull with its BROAD FACE pointing along the belly axis (−Z), so during
+     belly-first entry it catches the airflow like a wide lifting/drag wing
+     instead of slicing edge-on. The two sides deploy MIRRORED (side=±1),
+     and aero-driven differential deflection (fp.defl) trims pitch and roll.
+     flapAngle=0 stows the fins flush against the hull for the landing burn.
      Actuation is driven by real aerodynamics (AoA / dynamic pressure /
-     pitch-bank guidance error) in computeFlight — not plain sine waves.     */
-  function flap(py,ang,len,w){
-    var dir=1;                                 // fins extend toward the nose
+     pitch-bank guidance error) in computeFlight — not plain sine waves.   */
+  function flap(py,ang,len,wid,dirY){
     var R=4.55;
-    var side=Math.cos(ang)>=0?1:-1;            // +1: 3 o'clock (+X) · −1: 9 o'clock (−X)
+    var side=Math.cos(ang)>=0?1:-1;             // +1: 3 o'clock (+X) · −1: 9 o'clock (−X)
     var root=new THREE.Group();
     root.position.set(Math.cos(ang)*R,py,Math.sin(ang)*R);
-    root.rotation.y=Math.PI/2-ang;             // orient local +z radially outward
-    var piv=new THREE.Group();                 // rotating hinge — aero-driven deflection
+    root.rotation.y=Math.PI/2-ang;              // local +z radially outward, +y toward nose
+    var piv=new THREE.Group();                  // body-axis hinge — broad-wing deployment
     root.add(piv);
-    var fin=new THREE.Mesh(new THREE.BoxGeometry(w,len,0.55),matDark);
-    fin.position.set(0,(len*0.5+0.5),0.30);
+    var fin=new THREE.Mesh(new THREE.BoxGeometry(wid,len,0.5),matDark);
+    fin.position.set(-side*wid*0.30, dirY*(len*0.5+0.6), 0.62);
     piv.add(fin);
-    var hub=new THREE.Mesh(new THREE.CylinderGeometry(0.45,0.45,w*0.55,10),matBlack);
-    hub.rotation.z=Math.PI/2; root.add(hub);   // fixed actuator hub on the hull
+    var hub=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,len*0.62,10),matBlack);
+    hub.position.set(-side*wid*0.06, dirY*(len*0.5+0.6), 0.30);
+    root.add(hub);                              // actuator hub along the ship axis
     shipGroup.add(root);
-    flapPivots.push({p:piv,dir:dir,side:side,defl:0,
+    flapPivots.push({p:piv,side:side,defl:0,
       gain:0.85+Math.random()*0.3,spd:1.6+Math.random()*1.6,ph:Math.random()*6.283});
   }
-  flap(41.0, 0,          9.0,3.6);   // forward flaps  · 3 o'clock (+X) & 9 o'clock (−X)
-  flap(41.0, Math.PI,    9.0,3.6);
-  flap(12.0, 0,          9.0,3.6);   // aft flaps      · 3 o'clock (+X) & 9 o'clock (−X)
-  flap(12.0, Math.PI,    9.0,3.6);
+  flap(41.0, 0,          10.0,4.6, +1);   // forward flaps · 3 o'clock (+X) — extend toward nose
+  flap(41.0, Math.PI,    10.0,4.6, +1);   // forward flaps · 9 o'clock (−X)
+  flap(12.0, 0,          10.0,4.6, -1);   // aft flaps     · 3 o'clock (+X) — extend toward tail
+  flap(12.0, Math.PI,    10.0,4.6, -1);   // aft flaps     · 9 o'clock (−X)
 })();
 
 /* ============================== FLAME UNITS ============================== */
@@ -971,9 +974,16 @@ function updateEnvironment(){
 }
 
 /* ============================== FLIGHT MODEL ============================== */
-var qEntry=new THREE.Quaternion().setFromEuler(new THREE.Euler(0.15,0,1.05));
-var qAoA45=new THREE.Quaternion().setFromEuler(new THREE.Euler(0.10,0,Math.PI/4));
-var qBelly=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,Math.PI/2-0.12));
+/* ---- BELLY-FIRST ATTITUDES ----
+   The heatshield faces local −Z. Descent velocity is ~−Y world, so the
+   relative wind arrives along +Y. Rolling about X by φ aims the belly
+   normal at (0, sinφ, −cosφ): φ=π/4 is the classic 45° angle-of-attack
+   aero-brake glide, φ→π/2 flattens the belly broadly into the flow.
+   This gives a Space Shuttle–style aerobraking pass instead of slicing
+   sideways along the hull edge.                                          */
+var qAoA45=new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI/4,0.06,0.04));        // 45° AoA belly-first entry
+var qEntry=new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI/2-0.18,0.05,0.03));   // steepening, belly near-full into flow
+var qBelly=new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI/2-0.10,0,0));         // level, broad belly-flop glide
 var qLand=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,0));
 var qW=new THREE.Quaternion(), eW=new THREE.Euler(), tmpQ=new THREE.Quaternion(), tmpV=new THREE.Vector3();
 var qTv=new THREE.Quaternion();
@@ -998,7 +1008,7 @@ function computeAero(dt){
     aero.slip=Math.asin(clamp(_avPro.dot(_avFwd),-1,1)); // lateral flow component
   }else{ aero.aoa=0; aero.slip=0; }
   if(phase>=3){
-    if(phase===3)qTgt.copy(qEntry);
+    if(phase===3){ var steepK3=s01((phaseT-5)/4.5); qTgt.copy(qAoA45).slerp(qEntry,steepK3); }
     else if(phase===4)qTgt.copy(qBelly);
     else{
       var t5=clamp(phaseT/PHASES[5].dur,0,1);
@@ -1031,18 +1041,21 @@ function computeFlight(dt){
   /* ---- AERO-DRIVEN FIN ACTUATION ----
      Command = pitch/bank guidance error (toward the landing state) blended
      with AoA damping, gated by dynamic-pressure control authority, with
-     actuator lag and storm-gust turbulence. Fins cleanly STOW for the burn. */
+     actuator lag and storm-gust turbulence. Deployed fins stand BROADSIDE
+     to the belly-side flow as wide lifting/drag wings; they cleanly STOW
+     flush for the landing burn.                                           */
   flapTarget=(phase>=3)?((phase===5&&tN>0.34)?0:1):0;
   flapAngle+=(flapTarget-flapAngle)*Math.min(1,dt*2.6);
   var ctrlAuth=clamp(aero.qd/4200,0,1)*(phase>=3?1:0);
   var gustK=1+Math.abs(WX.wxEff)*0.03;
   for(var i=0;i<flapPivots.length;i++){
     var fp=flapPivots[i];
-    var cmd=clamp((aero.cmdP*0.85+aero.cmdB*fp.side*0.5)-aero.aoa*0.05*fp.dir+aero.slip*0.10*fp.side,-0.7,0.7);
+    var cmd=clamp((aero.cmdP*0.85+aero.cmdB*fp.side*0.5)-aero.aoa*0.04*fp.side+aero.slip*0.12*fp.side,-0.7,0.7);
     cmd*=ctrlAuth*fp.gain;
     cmd+=Math.sin(clockT*fp.spd+fp.ph)*0.03*gustK*ctrlAuth;   // aero turbulence + gusts
     fp.defl+=(cmd-fp.defl)*Math.min(1,dt*5.0);                // hydraulic actuator lag
-    fp.p.rotation.x=fp.dir*flapAngle*FLAP_DEPLOY_ANG+fp.defl*flapAngle;
+    fp.p.rotation.y=fp.side*flapAngle*FLAP_DEPLOY_ANG;        // broad-wing deploy, mirrored L/R
+    fp.p.rotation.x=fp.defl*flapAngle*0.38;                   // differential aero steering (pitch/roll)
   }
   legDeploy=0;
 
@@ -1144,12 +1157,12 @@ function computeFlight(dt){
     else{ hudVel=11200-(11200-7400)*((tN-0.22)/0.78); }
     hudAlt=lerp(1.8e8,1.1e8,tN);
   }
-  else if(phase===3){ /* ---------- MARS ENTRY: 45° AEROBRAKE → STEEPENING ---------- */
+  else if(phase===3){ /* ---------- MARS ENTRY: 45° BELLY-FIRST AEROBRAKE → STEEPENING ---------- */
     var alt3=2050+6950*Math.exp(-2.6*tN);
     rocketGroup.position.set(220-150*tN,alt3,-130+60*tN);
     if(!brakeFx){
       brakeFx=true;
-      flashEvent('AEROBRAKE ▸ 45° ANGLE OF ATTACK');
+      flashEvent('MARS ENTRY ▸ 45° BELLY-FIRST AEROBRAKE');
     }
     var steepK=s01((phaseT-5)/4.5);
     tmpQ.copy(qAoA45);
@@ -1349,7 +1362,8 @@ function updateEffects(dt){
     plasmaAcc+=heat*650*dt;
     while(plasmaAcc>=1){
       plasmaAcc--;
-      var pa=Math.random()*Math.PI*2, py=Math.random()*56;
+      var pa=Math.PI*1.5+(Math.random()-0.5)*2.2, py=Math.random()*56;  // belly-side (windward) shear layer
+      if(Math.random()<0.22)pa=Math.random()*Math.PI*2;                 // occasional wake spill
       shipPtWorld(_wv,Math.cos(pa)*5.0,py,Math.sin(pa)*5.0);
       spawnP(plasmaPool,_wv.x,_wv.y,_wv.z,
         (Math.random()-0.5)*30,140+heat*300+Math.random()*120,(Math.random()-0.5)*30,
