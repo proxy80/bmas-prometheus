@@ -387,6 +387,31 @@ if(window.speechSynthesis){
   CD.voice=pickVoice();
   try{ speechSynthesis.onvoiceschanged=function(){CD.voice=pickVoice();}; }catch(e){}
 }
+
+/* ---- MISSION VOICE — female flight commentator. Graceful fallback when
+   speechSynthesis is unavailable. Queue control: minimum gap between routine
+   callouts; HIGH-PRIORITY callouts cancel anything queued so the speech
+   stack never floods or overlaps. ------------------------------------------ */
+var VOX={last:-99,minGap:2.5,priorityGap:0.35,teleT:-99,mecoCall:false};
+var VoxPhase=['','Stage separation. The booster heads home to Starbase.',
+ 'Trans-Mars coast. Engines off, falling toward Mars.',
+ 'Mars entry. Preparing for aerobraking.',
+ 'Belly flop descent. Heat shield to the wind.',
+ 'Flip and landing burn.'];
+function voxSay(text,priority){
+  try{
+    if(!window.speechSynthesis)return;
+    var gap=priority?VOX.priorityGap:VOX.minGap;
+    if(clockT-VOX.last<gap)return;
+    if(priority&&window.speechSynthesis.speaking)speechSynthesis.cancel();
+    var u=new SpeechSynthesisUtterance(text);
+    if(CD.voice)u.voice=CD.voice;
+    u.rate=priority?1.04:0.97; u.pitch=1.15; u.volume=1;
+    u.lang=(CD.voice&&CD.voice.lang)||'en-US';
+    VOX.last=clockT;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
 function cdSpeak(n){
   try{
     if(!window.speechSynthesis)return;
@@ -943,6 +968,13 @@ function auInit(){
   AU.subG=ctx.createGain(); AU.subG.gain.value=0;
   var sf=ctx.createBiquadFilter(); sf.type='lowpass'; sf.frequency.value=160;
   AU.sub.connect(sf); sf.connect(AU.subG); AU.subG.connect(AU.master); AU.sub.start();
+  /* ---- CROWD AMBIENCE CHAIN — looping noise through band-pass + low-pass
+     = distant, mic-captured spectator roar blended under the engines. ---------- */
+  var csrc=ctx.createBufferSource(); csrc.buffer=buf; csrc.loop=true;
+  var cbp=ctx.createBiquadFilter(); cbp.type='bandpass'; cbp.frequency.value=1400; cbp.Q.value=0.7;
+  var clp=ctx.createBiquadFilter(); clp.type='lowpass'; clp.frequency.value=3000;
+  AU.crowdG=ctx.createGain(); AU.crowdG.gain.value=0;
+  csrc.connect(cbp); cbp.connect(clp); clp.connect(AU.crowdG); AU.crowdG.connect(AU.master); csrc.start();
 }
 function auEngine(thr){
   if(!AU.on||!AU.ctx)return;
@@ -976,6 +1008,21 @@ function auBoom(dist,speed){
   var dly=dist/Math.max(1,speed)*1000;
   setTimeout(function(){ if(!AU.on)return; auBurst(130,0.55,0.9); auThump(); },dly);
 }
+/* ---- CROWD CHEER — swells the distant crowd bed and sprinkles clap bursts
+   (filtered high-pass pops) for that grandstand-microphone feel. ---------------- */
+function auCheer(peak,dur){
+  if(!AU.on||!AU.ctx||!AU.crowdG)return;
+  var t=AU.ctx.currentTime;
+  AU.crowdG.gain.cancelScheduledValues(t);
+  AU.crowdG.gain.setValueAtTime(AU.crowdG.gain.value,t);
+  AU.crowdG.gain.linearRampToValueAtTime(peak,t+0.6);
+  AU.crowdG.gain.setTargetAtTime(0,t+dur*0.55,dur*0.3);
+  for(var c=0;c<6;c++){
+    (function(c){ setTimeout(function(){
+      if(AU.on)auBurst(2200+Math.random()*1400,0.05,peak*0.3,'highpass');
+    },350+c*190+Math.random()*130); })(c);
+  }
+}
 function toggleAudio(){
   AU.on=!AU.on;
   if(AU.on){ auInit(); if(AU.ctx&&AU.ctx.state==='suspended')AU.ctx.resume(); }
@@ -1001,6 +1048,8 @@ function setPhase(i){
   sepFx=false; tmiFx=false; landFx=false; catchFx=false;
   mecoCut=false; ignFx=false; flipFx=false; tvGimbal=0;
   brakeFx=false; steepFx=false; boomAuto=false;
+  VOX.mecoCall=false;
+  if(i>0)voxSay(VoxPhase[i],1);
   tdVel=0; settleT=0;
   THR_BUF.fill(0); crowdShakeV=0; crowdThr=0;
   for(var cai=0;cai<catchArms.length;cai++){ catchArms[cai].p.rotation.y=catchArms[cai].z*0.22; }
@@ -1136,6 +1185,8 @@ function computeFlight(dt){
     if(!ignFx){
       ignFx=true;
       flashEvent('LIFTOFF');
+      voxSay('Liftoff! Starship has a liftoff from Starbase.',1);
+      auCheer(0.5,9);
       for(var ig=0;ig<46;ig++){
         var ia=Math.random()*Math.PI*2,isp=30+Math.random()*70;
         spawnSmoke(Math.cos(ia)*(14+Math.random()*36),2+Math.random()*5,Math.sin(ia)*(14+Math.random()*36),
@@ -1168,6 +1219,8 @@ function computeFlight(dt){
           {color:0xcfd6de,life:1.8+Math.random()*2,grow:20,scale:8+Math.random()*11,op:0.52});
       }
       flashEvent('HOT STAGE SEP ▸ '+APPROACH[approachType].name);
+      voxSay('Hot stage separation. '+APPROACH[approachType].name.toLowerCase()+'.',1);
+      auCheer(0.32,5);
       auThump(); auBurst(320,0.4,0.5); shake=3.2;
     }
     if(!mecoCut&&tN>=0.80){
@@ -1179,7 +1232,12 @@ function computeFlight(dt){
           {color:0xb8c2cc,life:2.2+Math.random()*2.2,grow:16,scale:7+Math.random()*9,op:0.48});
       }
       flashEvent('MECO — MAIN ENGINE CUTOFF · T+00:46');
+      voxSay('Main engine cutoff. Starship continues to Mars.',1);
       auBurst(760,0.28,0.35,'highpass');
+    }
+    if(!VOX.mecoCall&&tN>0.6){
+      VOX.mecoCall=true;
+      voxSay('Approaching main engine cutoff. Booster will fall back to the chopsticks.');
     }
     var sy=LAUNCH_Y0+500+900*tN+1300*tN*tN;
     rocketGroup.position.set(0,sy,-220*tN*tN);
@@ -1221,11 +1279,14 @@ function computeFlight(dt){
           {color:0xd8d2c8,life:2+Math.random()*2.2,grow:18,scale:8+Math.random()*10,op:0.5});
       }
       flashEvent('BOOSTER SOFT-CATCH ✓ · ENGINES CUT');
+      voxSay('Soft catch confirmed. Booster is safe on the chopsticks. Engines cut.',1);
+      auCheer(0.55,8);
       auThump(); shake=Math.max(shake,2.0);
     }
   }
   else if(phase===2){ /* ---------- TRANS-MARS COAST ---------- */
-    if(!tmiFx){ tmiFx=true; auBurst(90,0.7,0.7); spawnRing(0,-10,0,40,0.8,0xffcf90,0); flashEvent('TRANS-MARS INJECTION ✓'); }
+    shake=0; /* zero-space-shake: steady camera in vacuum, no artificial rumble */
+    if(!tmiFx){ tmiFx=true; auBurst(90,0.7,0.7); spawnRing(0,-10,0,40,0.8,0xffcf90,0); flashEvent('TRANS-MARS INJECTION ✓'); voxSay('Trans-Mars injection complete. We are on our way to Mars.',1); }
     throttle=(tN<0.22)?1:0; heat=0;
     rocketGroup.position.set(0,Math.sin(clockT*0.25)*6,0);
     eW.set(Math.sin(clockT*0.2)*0.1,clockT*0.04,-0.15);
@@ -1245,11 +1306,13 @@ function computeFlight(dt){
     if(!brakeFx){
       brakeFx=true;
       flashEvent('MARS ENTRY ▸ 45° BELLY-FIRST AEROBRAKE');
+      voxSay('Mars entry interface. Belly first, aerobraking at forty-five degrees.',1);
     }
     var steepK=s01((phaseT-5)/4.5);
     tmpQ.copy(qAoA45);
     if(phaseT>5)tmpQ.copy(qAoA45).slerp(qEntry,steepK);
-    if(!steepFx&&phaseT>5){ steepFx=true; flashEvent('AEROBRAKE COMPLETE ▸ STEEPENING FOR DESCENT'); }
+    if(!steepFx&&phaseT>5){ steepFx=true; flashEvent('AEROBRAKE COMPLETE ▸ STEEPENING FOR DESCENT');
+      voxSay('Aerobraking complete. Pitching over for descent.',1); }
     var turb3=clamp(aero.qd/9000,0,1);
     eW.set(Math.sin(clockT*2.1)*0.05*(1+turb3),0,Math.sin(clockT*1.6)*0.06*(1+turb3));
     qW.setFromEuler(eW);
@@ -1316,7 +1379,8 @@ function computeFlight(dt){
       if(!landFx){
         landFx=true;
         var gy=groundAt(0,0);
-        auThump(); shake=4.5;
+        auThump(); shake=4.5; auCheer(0.6,9);
+      voxSay('Touchdown! We have landing confirmation on Mars.',1);
         spawnRing(rocketGroup.position.x,gy+0.4,rocketGroup.position.z,90,1.2,0xd09060,0);
         flashEvent('TOUCHDOWN ✓ · 4-PT STANCE · TD VEL '+tdVel.toFixed(1)+' m/s '+(tdVel<3?'NOMINAL':'⚠ TIP-OVER RISK'));
         for(var ds=0;ds<64;ds++){
@@ -1825,6 +1889,19 @@ function updateHUD(dt){
   elDelay.textContent=(dist/sndSpeed).toFixed(2)+' s';
   var mm=Math.floor(met/60),ss=Math.floor(met%60);
   elMet.textContent='T+'+(mm<10?'0':'')+mm+':'+(ss<10?'0':'')+ss;
+  /* ---- VOX telemetry callouts — periodic velocity / altitude / heat ------------ */
+  if(!CD.active&&phase>=1&&phase<=5&&clockT-VOX.teleT>11){
+    VOX.teleT=clockT;
+    var vs=Math.round(hudVel).toLocaleString('en-US');
+    var va=Math.round(hudAlt).toLocaleString('en-US');
+    var vtxt='';
+    if(phase===1)vtxt='Booster velocity '+vs+' meters per second on the return approach.';
+    else if(phase===2)vtxt='Coasting. Closing on Mars at '+vs+' meters per second.';
+    else if(phase===3)vtxt='Entry telemetry. Velocity '+vs+' meters per second. Heat shield at '+Math.round(heat*100)+' percent.';
+    else if(phase===4)vtxt='Belly flop. Altitude '+va+' meters. Velocity '+vs+' meters per second.';
+    else if(phase===5)vtxt='Landing burn. Altitude '+va+' meters. Velocity '+vs+' meters per second.';
+    if(vtxt)voxSay(vtxt,0);
+  }
   elFill.style.width=Math.round(clamp((phase+tN)/5,0,1)*100)+'%';
   for(var i=0;i<6;i++){
     rmEls[i].classList.toggle('active',i===phase);
