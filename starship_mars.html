@@ -1531,7 +1531,13 @@ function computeDesired(out,mode,tgt,ang,cam,frameH){
   }else if(mode===2){
     out.set(tgt.x+d*0.98, tgt.y+d*0.22+Math.sin(clockT*0.2)*d*0.06, tgt.z+d*0.38);
   }else if(mode===4){ /* CROWD grandstand — locked live viewpoint with subtle
-                         handheld sway; works on Earth AND Mars terrain ----- */
+                         handheld sway; works on Earth AND Mars terrain.
+                         In deep space (transit) fall back to chase cam ------ */
+    if(worldCtx()==='transit'){
+      var d0=fitDist(cam,frameH)/camZoom;
+      out.set(tgt.x, tgt.y+d0*0.30, tgt.z+d0*1.05);
+      return;
+    }
     var kz=1/camZoom;
     var cx=560*kz, cz=560*kz;
     var gy=groundAt(cx,cz);
@@ -1581,7 +1587,9 @@ function splitActive(){
   return splitOverride!==null ? splitOverride : (phase===1||phase===2);
 }
 function pipOn(){
-  if(crowdLock)return false;   // crowd view is LOCKED — no split-view hijack
+  /* CROWD FIX: the grandstand cam NO LONGER disables split view. In phase 1
+     the MAIN view is the locked crowd watching the BOOSTER RETURN while the
+     inset PiP tracks STARSHIP climbing toward Mars — the intended split.  */
   return splitActive()&&(phase!==1||boosterGroup.visible);
 }
 var tmpTgt1=new THREE.Vector3(), tmpTgt2=new THREE.Vector3();
@@ -1596,8 +1604,10 @@ function updateCameras(dt){
   if(crowdLock||camMode===4){
     var cctx=worldCtx();
     var csp=cctx==='mars'?240:343;
-    var cdist=camera.position.distanceTo(rocketGroup.position);
-    var thrNow=Math.max(throttle,(phase===1?boostRelight:0));
+    /* CROWD FIX: during boostback the acoustic delay & rumble track the
+       RETURNING BOOSTER — the roar arrives from where the flame actually is. */
+    var cSrc=(crowdLock&&phase===1&&!boostAttached)?boosterGroup.position:rocketGroup.position;
+    var cdist=camera.position.distanceTo(cSrc);
     crowdThr=delayedThrust(cdist,csp);
     crowdShakeV=crowdThr*clamp(1-cdist/1500,0.04,1)*6.5;
   }
@@ -1609,7 +1619,9 @@ function updateCameras(dt){
   var mainMode=camMode;
   if(split&&phase===1){
     boosterGroup.getWorldPosition(boostWorld);
-    mainMode=0;
+    /* CROWD FIX: from the grandstand the MAIN view watches the booster's
+       boostback return into the Mechazilla arms; the PiP keeps Starship. */
+    mainMode=crowdLock?4:0;
     /* ---- CATCH CLOSE-UP: the main camera progressively zooms from the full
        booster down into the Mechazilla chopstick cradle as the soft-catch
        approach completes, so the grab is clearly visible. ---------------- */
@@ -1655,8 +1667,8 @@ function renderScene(){
     pipLabel.textContent='STARSHIP ▸ TRANS-MARS';
     viewTag.textContent='MAIN: TRANS-MARS COAST ▸ GOD\u2019S-EYE MAP (LOWER-LEFT)   ·   INSET: VEHICLE CLOSE-UP';
   }else{
-    pipLabel.textContent='STARSHIP ▸ CLIMB';
-    viewTag.textContent='MAIN: BOOSTBACK ▸ MECHAZILLA SOFT-CATCH   ·   INSET: STARSHIP CONTINUING TO MARS';
+    pipLabel.textContent='STARSHIP ▸ CLIMB TO MARS';
+    viewTag.textContent=(crowdLock?'MAIN: 🎇 CROWD GRANDSTAND ▸ BOOSTER RETURN':'MAIN: BOOSTBACK ▸ MECHAZILLA SOFT-CATCH')+'   ·   INSET: STARSHIP CONTINUING TO MARS';
   }
   viewTag.style.display='block';
 }
@@ -1810,10 +1822,9 @@ function toggleHud(){ hudOn=!hudOn;
 function setCam(m){ camMode=m; crowdLock=(m===4);
   ['bCam1','bCam2','bCam3','bCam4','bCam5'].forEach(function(id,i){
     document.getElementById(id).classList.toggle('on',camMode===i); });
-  if(m===4)flashEvent('🎇 CROWD VIEW ▸ LIVE FROM THE GRANDSTAND');
+  if(m===4)flashEvent('🎇 CROWD VIEW ▸ GRANDSTAND · WATCHING BOOSTER RETURN (INSET: STARSHIP)');
 }
 function toggleSplit(){
-  if(crowdLock)return;   // crowd view stays locked — split disabled
   splitOverride=!splitActive();
   document.getElementById('bSplit').classList.toggle('on',splitOverride);
 }
@@ -1911,7 +1922,8 @@ function animate(){
     var engThr=throttle+(phase===1?boostRelight*0.6:0);
     if(crowdLock){
       var cctx2=worldCtx(), csp2=cctx2==='mars'?240:343;
-      engThr=delayedThrust(camera.position.distanceTo(rocketGroup.position),csp2);
+      var engSrc=(phase===1&&!boostAttached)?boosterGroup.position:rocketGroup.position;
+      engThr=delayedThrust(camera.position.distanceTo(engSrc),csp2);
     }
     auEngine(clamp(engThr,0,1));
 
