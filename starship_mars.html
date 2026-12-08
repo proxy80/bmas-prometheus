@@ -254,6 +254,7 @@ var boostEngLit=0, shipEngLit=0;
 var catchArms=[], FLAP_DEPLOY_ANG=Math.PI/2+0.10;
 var boomAuto=false;
 var camZoom=1;
+var tdVel=0, settleT=0;
 
 /* ---- CROWD LOCK + ACOUSTIC DELAY ENGINE ---------------------------------
    When the CROWD cam is selected it LOCKS the view (no split-view hijack,
@@ -709,7 +710,7 @@ var boosterGroup=new THREE.Group(); rocketGroup.add(boosterGroup); boosterGroup.
 })();
 
 var shipGroup=new THREE.Group(); shipGroup.position.y=SHIP_OFF; rocketGroup.add(shipGroup);
-var flapPivots=[], legPivots=[];
+var flapPivots=[], legPivots=[], legRoots=[];
 (function(){
   var body=new THREE.Mesh(new THREE.CylinderGeometry(4.5,4.5,48,24),matSteel); body.position.y=24; shipGroup.add(body);
   var ring=new THREE.Mesh(new THREE.CylinderGeometry(4.75,4.75,2,24),matDark); ring.position.y=1; shipGroup.add(ring);
@@ -748,6 +749,25 @@ var flapPivots=[], legPivots=[];
   flap(41.0, Math.PI,    10.0,4.6, +1);
   flap(12.0, 0,          10.0,4.6, -1);
   flap(12.0, Math.PI,    10.0,4.6, -1);
+})();
+(function(){ // SIX LANDING LEGS with gold crush-core pistons + footpads
+  var padMat=new THREE.MeshStandardMaterial({color:0x555c66,metalness:0.6,roughness:0.5});
+  var coreMat=new THREE.MeshStandardMaterial({color:0xd8b040,metalness:0.4,roughness:0.5});
+  for(var i=0;i<6;i++){
+    var a=i/6*Math.PI*2+Math.PI/6;
+    var root=new THREE.Group();
+    root.position.set(Math.cos(a)*4.2,8,Math.sin(a)*4.2);
+    root.rotation.y=Math.PI/2-a;
+    var piv=new THREE.Group(); root.add(piv);
+    var up=new THREE.Mesh(new THREE.BoxGeometry(0.9,13,1.1),padMat);
+    up.position.set(0,-6.5,0); piv.add(up);
+    var core=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,6,10),coreMat);
+    core.position.set(0,-16,0); piv.add(core);
+    var pad=new THREE.Mesh(new THREE.CylinderGeometry(1.7,1.9,0.5,12),padMat);
+    pad.position.set(0,-19.2,0); piv.add(pad);
+    shipGroup.add(root);
+    legRoots.push({piv:piv,core:core,pad:pad});
+  }
 })();
 
 /* ============================== FLAME UNITS ============================== */
@@ -975,6 +995,7 @@ function setPhase(i){
   sepFx=false; tmiFx=false; landFx=false; catchFx=false;
   mecoCut=false; ignFx=false; flipFx=false; tvGimbal=0;
   brakeFx=false; steepFx=false; boomAuto=false;
+  tdVel=0; settleT=0;
   THR_BUF.fill(0); crowdShakeV=0; crowdThr=0;
   for(var cai=0;cai<catchArms.length;cai++){ catchArms[cai].p.rotation.y=catchArms[cai].z*0.22; }
   if(phase===0){
@@ -1263,6 +1284,7 @@ function computeFlight(dt){
     var t=tN;
     var flipK=s01(t/0.22);
     legDeploy=flipK;
+    for(var li=0;li<legRoots.length;li++)legRoots[li].piv.rotation.z=lerp(0.05,1.32,flipK);
     if(!flipFx&&t>=0.01){ flipFx=true; flashEvent('FLIP BURN ▸ THRUST VECTORING'); }
     var tL=clamp((t-0.24)/0.62,0,1);
     var altF=clamp((t-0.05)/0.81,0,1);
@@ -1283,13 +1305,14 @@ function computeFlight(dt){
     hudAlt=landed?0:1500*(1-tL);
     if(!landed&&alt5<=deck+0.8){
       landed=true;
+      settleT=0; tdVel=hudVel;
       rocketGroup.position.y=deck;
       if(!landFx){
         landFx=true;
         var gy=groundAt(0,0);
         auThump(); shake=4.5;
         spawnRing(rocketGroup.position.x,gy+0.4,rocketGroup.position.z,90,1.2,0xd09060,0);
-        flashEvent('TOUCHDOWN ✓');
+        flashEvent('TOUCHDOWN ✓ · TD VEL '+tdVel.toFixed(1)+' m/s '+(tdVel<3?'NOMINAL':'⚠ TIP-OVER RISK'));
         for(var ds=0;ds<64;ds++){
           var a=Math.random()*Math.PI*2,sp=45+Math.random()*85;
           spawnSmoke(rocketGroup.position.x+Math.cos(a)*8,gy+0.4,rocketGroup.position.z+Math.sin(a)*8,
@@ -1303,6 +1326,14 @@ function computeFlight(dt){
             {color:0xd8d8d8,life:1.8+Math.random()*1.6,grow:16,scale:6+Math.random()*7,op:0.45});
         }
       }
+    }
+    /* ---- crush-core settle: vehicle sinks 0.35u as the gold pistons
+       compress into the soft Martian regolith ---------------------------- */
+    if(landed){
+      settleT=Math.min(1,settleT+dt*1.6);
+      rocketGroup.position.y=deckY(0,0)-0.35*s01(settleT);
+      var crs=1-0.45*s01(settleT);
+      for(var lc=0;lc<legRoots.length;lc++)legRoots[lc].core.scale.y=crs;
     }
     if(phaseT>=P.dur)phaseT=P.dur;
   }
@@ -1769,6 +1800,7 @@ function updateHUD(dt){
   elPhase.textContent=CD.active?('T\u2212'+Math.max(0,CD.next)):((phase===5&&landed)?'TOUCHDOWN ✓':P.name);
   elVel.textContent=Math.round(hudVel).toLocaleString('en-US')+' m/s';
   elVel2.textContent=Math.round(hudVel*3.6).toLocaleString('en-US')+' km/h';
+  if(landed&&phase===5)elVel2.textContent='TD '+tdVel.toFixed(1)+' m/s';
   elAlt.textContent=fmtAlt(hudAlt);
   elHeat.textContent=Math.round(heat*100)+'%';
   elHeatBar.style.width=Math.round(heat*100)+'%';
