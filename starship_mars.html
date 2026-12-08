@@ -246,6 +246,7 @@ var camMode=0, fpvShot=0, camAngle=0, pipAngle=2.1;
 var night=false, plushOn=false, hudOn=true, splitOverride=null;
 var boostAttached=true, sepFx=true, tmiFx=true, landFx=true, catchFx=true;
 var plasmaAcc=0, sparkAcc=0, dustAcc=0, padAcc=0, trailAcc=0;
+var bellyGlowMat=null, entryEmberAcc=0;
 var hudAcc=0, pillAcc=0, pillFrames=0, ringTimer=0, crackleRnd=0;
 var postT=-1, POSTFrep1=false, POSTFrep2=false;
 var camSnap=true;
@@ -744,6 +745,14 @@ var flapPivots=[], legPivots=[], legRoots=[];
   var shield=new THREE.Mesh(new THREE.CylinderGeometry(4.58,4.58,46,24,1,true,Math.PI*0.6,Math.PI*0.8),
     new THREE.MeshStandardMaterial({color:0x181a20,metalness:0.3,roughness:0.8,side:THREE.DoubleSide}));
   shield.position.y=24; shipGroup.add(shield);
+  /* ---- RE-ENTRY HEAT GLOW — emissive shell over the belly heat shield.
+     Kinetic energy of the vehicle bleeds into the atmosphere as frictional
+     heating; opacity + color are driven each frame by the aero heat value. -- */
+  var bellyGlow=new THREE.Mesh(new THREE.CylinderGeometry(4.72,4.72,47,24,1,true,Math.PI*0.58,Math.PI*0.84),
+    new THREE.MeshBasicMaterial({color:0xff3808,transparent:true,opacity:0,
+      blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));
+  bellyGlow.position.y=24; shipGroup.add(bellyGlow);
+  bellyGlowMat=bellyGlow.material;
   var engGeo=new THREE.ConeGeometry(1.05,2.4,10,1,true);
   var inst=new THREE.InstancedMesh(engGeo,matBlack,6);
   var dummy=new THREE.Object3D();
@@ -1561,6 +1570,33 @@ function updateEffects(dt){
 
   var inEntry=(phase===3||phase===4)&&heat>0.05;
   if(inEntry){
+    /* ---- belly heat glow: incandescent → orange → deep red as kinetic
+       heating decays with descent; flicker = turbulent boundary layer ------- */
+    var gh=clamp(heat*1.15,0,1);
+    var flick=0.82+0.18*Math.sin(clockT*47)*Math.random();
+    bellyGlowMat.opacity=gh*flick*0.9;
+    if(heat>0.66){
+      bellyGlowMat.color.setRGB(1,0.55+(heat-0.66)*0.9,0.18);          // white-hot orange
+    }else if(heat>0.3){
+      bellyGlowMat.color.setRGB(0.6+heat*0.6,0.16+heat*0.55,0.03);     // orange-red
+    }else{
+      bellyGlowMat.color.setRGB(0.45+heat*0.5,0.06+heat*0.3,0.02);     // deep cooling red
+    }
+    /* ---- embers: glowing gas streaming AFT off the belly, each particle
+       cooling from white → red along its trail as the air slows it --------- */
+    entryEmberAcc+=heat*260*dt;
+    while(entryEmberAcc>=1){
+      entryEmberAcc--;
+      var ea=Math.PI*1.5+(Math.random()-0.5)*2.6, ey=Math.random()*56;
+      shipPtWorld(_wv,Math.cos(ea)*5.1,ey,Math.sin(ea)*5.1);
+      var hot=Math.random()*heat;
+      spawnP(plasmaPool,_wv.x,_wv.y,_wv.z,
+        -UP.x*(170+heat*220)+(Math.random()-0.5)*50,
+        -UP.y*(170+heat*220)+(Math.random()-0.5)*50,
+        -UP.z*(170+heat*220)+(Math.random()-0.5)*50,
+        0.45+Math.random()*0.7,
+        0.7+hot*0.3, 0.12+hot*0.75, 0.03+hot*0.25);
+    }
     plasmaAcc+=heat*900*dt;                        // denser entry plasma
     while(plasmaAcc>=1){
       plasmaAcc--;
@@ -1578,8 +1614,11 @@ function updateEffects(dt){
     /* NIGHT FIX: entry point light makes the plasma fireball illuminate the
        surrounding terrain so re-entry blazes even in Mars night ------------ */
     entryLight.position.copy(bowShock.position);
-    entryLight.intensity=heat*7;
-  }else{ bowShock.visible=false; entryLight.intensity=0; }
+    entryLight.intensity=heat*7*flick;
+  }else{ bowShock.visible=false; entryLight.intensity=0;
+    if(bellyGlowMat&&bellyGlowMat.opacity>0)
+      bellyGlowMat.opacity=Math.max(0,bellyGlowMat.opacity-dt*2);   // cool-off fade
+  }
 
   if(phase===5&&throttle>0.12&&!landed&&rp.y<340){
     var gy=groundAt(rp.x,rp.z);
