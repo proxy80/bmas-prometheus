@@ -1554,7 +1554,7 @@ function frameParams(){
 function fitDist(cam,frameH,margin){
   var vFov=cam.fov*Math.PI/180;
   var hFov=2*Math.atan(Math.tan(vFov*0.5)*cam.aspect);
-  return 0.5*frameH*(margin||1.15)/Math.tan(Math.min(vFov,hFov)*0.5);
+  return 0.5*frameH*(margin||1.35)/Math.tan(Math.min(vFov,hFov)*0.5);
 }
 function computeDesired(out,mode,tgt,ang,cam,frameH){
   var d=fitDist(cam,frameH)/camZoom;
@@ -1659,20 +1659,21 @@ function updateCameras(dt){
     /* CROWD FIX: from the grandstand the MAIN view watches the booster's
        boostback return into the Mechazilla arms; the PiP keeps Starship. */
     mainMode=crowdLock?4:0;
-    /* ---- CATCH CLOSE-UP: the main camera progressively zooms from the full
-       booster down into the Mechazilla chopstick cradle as the soft-catch
-       approach completes, so the grab is clearly visible. ---------------- */
-    var zc=s01((curTB-0.55)/0.35);
-    tmpTgt1.copy(boostWorld); tmpTgt1.y+=32;
-    tmpTgt1.lerp(catchV,zc*0.85);
-    fh=lerp(104,60,zc);
+    /* ---- WIDE OBSERVATION SHOT (carrier-deck style): frame the whole
+       Mechazilla tower, chopstick arms AND the descending booster together
+       so the catch is watched from a distance — like watching jets trap on
+       a carrier — instead of a zoomed close-up of the grab. -------------- */
+    tmpTgt1.copy(boostWorld);
+    tmpTgt1.lerp(catchV,0.45);
+    tmpTgt1.y=lerp(boostWorld.y+20,catchV.y+40,0.5);
+    fh=300;
     updateCamGeneric(camera,lookMain,tmpTgt1,mainMode,camAngle,dt,true,fh);
     tmpTgt2.set(0,f.cy,0).applyQuaternion(rocketGroup.quaternion).add(rocketGroup.position);
-    updateCamGeneric(pipCam,lookPip,tmpTgt2,0,pipAngle,dt,false,f.ch);
+    updateCamGeneric(pipCam,lookPip,tmpTgt2,0,pipAngle,dt,false,f.ch*1.25);
   }else if(split&&phase===2){
     updateCamGeneric(camera,lookMain,tmpTgt1,mainMode,camAngle,dt,false,f.ch*1.35);
     tmpTgt2.copy(tmpTgt1);
-    updateCamGeneric(pipCam,lookPip,tmpTgt2,0,pipAngle,dt,false,f.ch*0.4);
+    updateCamGeneric(pipCam,lookPip,tmpTgt2,0,pipAngle,dt,false,f.ch*1.15);
   }else{
     updateCamGeneric(camera,lookMain,tmpTgt1,mainMode,camAngle,dt,true,fh);
   }
