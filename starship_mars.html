@@ -247,6 +247,7 @@ var night=false, plushOn=false, hudOn=true, splitOverride=null;
 var boostAttached=true, sepFx=true, tmiFx=true, landFx=true, catchFx=true;
 var plasmaAcc=0, sparkAcc=0, dustAcc=0, padAcc=0, trailAcc=0;
 var hudAcc=0, pillAcc=0, pillFrames=0, ringTimer=0, crackleRnd=0;
+var postT=-1, POSTFrep1=false, POSTFrep2=false;
 var camSnap=true;
 var mecoCut=false, ignFx=false, flipFx=false, tvGimbal=0;
 var brakeFx=false, steepFx=false;
@@ -357,7 +358,7 @@ function updateWeatherFX(dt){
   }else if(wxFlashEl.style.opacity!=='0'){ wxFlashEl.style.opacity='0'; wxFlashV=0; }
   if(SCRUB.hold){
     SCRUB.t+=dt;
-    if(SCRUB.t>7){
+    if(SCRUB.t>4){
       SCRUB.hold=false; hideScrubNotice();
       CD.active=true; CD.t=0; CD.next=10;
       flashEvent('COUNTDOWN RECYCLED ▸ T−10');
@@ -1048,6 +1049,7 @@ function setPhase(i){
   sepFx=false; tmiFx=false; landFx=false; catchFx=false;
   mecoCut=false; ignFx=false; flipFx=false; tvGimbal=0;
   brakeFx=false; steepFx=false; boomAuto=false;
+  postT=-1; POSTFrep1=false; POSTFrep2=false;
   VOX.mecoCall=false;
   if(i>0)voxSay(VoxPhase[i],1);
   tdVel=0; settleT=0;
@@ -1059,6 +1061,15 @@ function setPhase(i){
     rocketGroup.rotation.set(0,0,0);
     flapTarget=0; flapAngle=0; legDeploy=0;
     startCountdown();
+    /* ---- 1-in-5 RANGE WEATHER DELAY: hold the attempt, jump 3-5 days
+       forward, recycle the countdown after a 4-second hold. ------------------ */
+    if(Math.random()<0.2){
+      CD.active=false;
+      SCRUB.hold=true; SCRUB.t=0;
+      SCRUB.day+=3+Math.floor(Math.random()*3);
+      showScrubNotice(SCRUB.day,true);
+      flashEvent('\u26c8 LAUNCH DELAY \u25b8 WEATHER HOLD \u00b7 T+'+SCRUB.day+' DAYS');
+    }
   }else if(phase===1){
     CD.active=false;
     if(boostAttached)detachBooster();
@@ -1381,6 +1392,7 @@ function computeFlight(dt){
         var gy=groundAt(0,0);
         auThump(); shake=4.5; auCheer(0.6,9);
       voxSay('Touchdown! We have landing confirmation on Mars.',1);
+      postT=0;
         spawnRing(rocketGroup.position.x,gy+0.4,rocketGroup.position.z,90,1.2,0xd09060,0);
         flashEvent('TOUCHDOWN ✓ · 4-PT STANCE · TD VEL '+tdVel.toFixed(1)+' m/s '+(tdVel<3?'NOMINAL':'⚠ TIP-OVER RISK'));
         for(var ds=0;ds<64;ds++){
@@ -1890,7 +1902,7 @@ function updateHUD(dt){
   var mm=Math.floor(met/60),ss=Math.floor(met%60);
   elMet.textContent='T+'+(mm<10?'0':'')+mm+':'+(ss<10?'0':'')+ss;
   /* ---- VOX telemetry callouts — periodic velocity / altitude / heat ------------ */
-  if(!CD.active&&phase>=1&&phase<=5&&clockT-VOX.teleT>11){
+  if(!CD.active&&!landed&&phase>=1&&phase<=5&&clockT-VOX.teleT>11){
     VOX.teleT=clockT;
     var vs=Math.round(hudVel).toLocaleString('en-US');
     var va=Math.round(hudAlt).toLocaleString('en-US');
@@ -2028,6 +2040,26 @@ function animate(){
     }else phaseT=Math.min(phaseT+dt,PHASES[phase].dur);
 
     computeFlight(dt);
+    /* ---- POST-FLIGHT REPORT + MISSION RECYCLE -------------------------------
+       After Mars touchdown the commentator delivers the mission summary while
+       the crowd cheers, credits the sponsor — Bare Metal Applied Science —
+       then the whole mission recycles back to launch and the cycle starts over. */
+    if(postT>=0&&phase===5&&landed){
+      postT+=dt;
+      if(!POSTFrep1&&postT>3.5){
+        POSTFrep1=true; auCheer(0.55,9);
+        voxSay('Mission summary. Booster soft caught at Starbase. Ship crossed interplanetary space, survived Mars entry, belly flop descent, flip and landing burn — and touched down clean on Mars. What a flight!',1);
+      }
+      if(!POSTFrep2&&postT>12){
+        POSTFrep2=true; auCheer(0.65,10);
+        voxSay('This live broadcast from Mars is sponsored by Bare Metal Applied Science. Thank you for watching — see you at the next launch!',1);
+      }
+      if(postT>21){
+        postT=-1;
+        setPhase(0);
+        flashEvent('\ud83d\ude80 NEW MISSION \u25b8 RECYCLING TO LAUNCH');
+      }
+    }
     /* ---- sample thrust into the acoustic-delay buffer every frame ------- */
     sampleThrust(dt,Math.max(throttle,(phase===1?boostRelight:0)));
     updateEffects(dt);
