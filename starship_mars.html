@@ -193,7 +193,7 @@
   <div class="bgrp"><span class="blabel">CAM</span>
     <button id="bCam1">FPV <kbd>1</kbd></button><button id="bCam2">CHASE <kbd>2</kbd></button>
     <button id="bCam3">SIDE <kbd>3</kbd></button><button id="bCam4">TOWER <kbd>4</kbd></button>
-    <button id="bCam5">CROWD <kbd>5</kbd></button>
+    <button id="bCam5">🎇 CROWD <kbd>5</kbd></button>
     <button id="bCamC">CYCLE <kbd>C</kbd></button>
   </div>
   <div class="bgrp"><span class="blabel">SYS</span>
@@ -254,6 +254,34 @@ var boostEngLit=0, shipEngLit=0;
 var catchArms=[], FLAP_DEPLOY_ANG=Math.PI/2+0.10;
 var boomAuto=false;
 var camZoom=1;
+
+/* ---- CROWD LOCK + ACOUSTIC DELAY ENGINE ---------------------------------
+   When the CROWD cam is selected it LOCKS the view (no split-view hijack,
+   no camera changes across phases) and the viewer experiences the launch
+   with true sound delay: shake and rumble are driven by the thrust as it
+   was (distance / speed-of-sound) seconds ago, so the roar and the frame
+   shake arrive AFTER the flame is visible — thunderous and realistic. ---- */
+var crowdLock=false;
+var THR_BUF=new Float32Array(720);            // 12 s history @ 60 Hz
+var thrBufHead=0, thrSampleAcc=0;
+function sampleThrust(dt,thr){
+  thrSampleAcc+=dt;
+  var step=1/60;
+  while(thrSampleAcc>=step){
+    thrSampleAcc-=step;
+    THR_BUF[thrBufHead]=thr;
+    thrBufHead=(thrBufHead+1)%THR_BUF.length;
+  }
+}
+function delayedThrust(dist,speed){
+  var n=Math.round(dist/Math.max(1,speed)*60);
+  if(n<0)n=0;
+  if(n>=THR_BUF.length)n=THR_BUF.length-1;
+  var i0=(thrBufHead-1-n+THR_BUF.length*2)%THR_BUF.length;
+  var i1=(i0+1)%THR_BUF.length;
+  return THR_BUF[i0]*0.6+THR_BUF[i1]*0.4;     // slight smoothing
+}
+
 /* ---- BOOSTBACK APPROACH VARIANTS — every launch returns via a different
    randomized trajectory so the soft-catch into the Mechazilla arms is never
    the same geometry twice (high loft, low skip, north/south loops) ------- */
@@ -947,6 +975,7 @@ function setPhase(i){
   sepFx=false; tmiFx=false; landFx=false; catchFx=false;
   mecoCut=false; ignFx=false; flipFx=false; tvGimbal=0;
   brakeFx=false; steepFx=false; boomAuto=false;
+  THR_BUF.fill(0); crowdShakeV=0; crowdThr=0;
   for(var cai=0;cai<catchArms.length;cai++){ catchArms[cai].p.rotation.y=catchArms[cai].z*0.22; }
   if(phase===0){
     attachBooster();
@@ -1501,10 +1530,13 @@ function computeDesired(out,mode,tgt,ang,cam,frameH){
     out.set(tgt.x, tgt.y+d*0.30, tgt.z+d*1.05);
   }else if(mode===2){
     out.set(tgt.x+d*0.98, tgt.y+d*0.22+Math.sin(clockT*0.2)*d*0.06, tgt.z+d*0.38);
-  }else if(mode===4){ /* CROWD grandstand — pulled back for the long-range view */
+  }else if(mode===4){ /* CROWD grandstand — locked live viewpoint with subtle
+                         handheld sway; works on Earth AND Mars terrain ----- */
     var kz=1/camZoom;
     var cx=560*kz, cz=560*kz;
-    out.set(cx,Math.max(14,earthH(cx,cz)+12),cz);
+    var gy=groundAt(cx,cz);
+    var bob=Math.sin(clockT*1.3)*0.35+Math.sin(clockT*2.9+1.1)*0.18;
+    out.set(cx,Math.max(14,gy+12+bob),cz+bob*0.6);
   }else{
     var kz=1/camZoom;
     var ctx=worldCtx();
@@ -1513,6 +1545,8 @@ function computeDesired(out,mode,tgt,ang,cam,frameH){
     else out.set(tgt.x+d*kz,tgt.y+d*0.3*kz,tgt.z+d*kz);
   }
 }
+/* ---- CROWD RUMBLE STATE — computed each frame in updateCameras ---------- */
+var crowdShakeV=0, crowdThr=0;
 function updateCamGeneric(cam,lookV,tgt,mode,ang,dt,withShake,frameH){
   computeDesired(camDesired,mode,tgt,ang,cam,frameH);
   var ctx=worldCtx();
@@ -1531,11 +1565,23 @@ function updateCamGeneric(cam,lookV,tgt,mode,ang,dt,withShake,frameH){
     cam.position.y+=(Math.random()-0.5)*shake;
     cam.position.z+=(Math.random()-0.5)*shake;
   }
+  /* ---- CROWD THUNDER — delayed-thrust shake: high-frequency rumble jitter
+     plus a low-frequency grandstand sway, scaled by distance falloff. The
+     whole frame rattles when the sound front arrives from the pad. -------- */
+  if((crowdLock||camMode===4)&&crowdShakeV>0.02){
+    var t8=clockT*37, t9=clockT*3.1;
+    var jx=(Math.sin(t8)*0.6+Math.sin(t8*2.7+0.9)*0.4)*crowdShakeV;
+    var jy=(Math.sin(t8*1.3+2.1)*0.6+Math.sin(t8*3.1)*0.4)*crowdShakeV;
+    var sway=Math.sin(t9)*crowdShakeV*0.45;
+    cam.position.x+=jx; cam.position.y+=jy*0.7; cam.position.z+=jx*0.5+sway;
+    cam.rotation.z+=Math.sin(t8*0.7)*crowdShakeV*0.0015;
+  }
 }
 function splitActive(){
   return splitOverride!==null ? splitOverride : (phase===1||phase===2);
 }
 function pipOn(){
+  if(crowdLock)return false;   // crowd view is LOCKED — no split-view hijack
   return splitActive()&&(phase!==1||boosterGroup.visible);
 }
 var tmpTgt1=new THREE.Vector3(), tmpTgt2=new THREE.Vector3();
@@ -1543,6 +1589,18 @@ function updateCameras(dt){
   camAngle+=dt*0.3; pipAngle+=dt*0.47;
   var split=pipOn();
   var f=frameParams();
+
+  /* ---- crowd acoustic delay: read the thrust as it was dist/sound seconds
+     ago and convert to a shake amplitude with distance falloff ------------ */
+  crowdShakeV=0;
+  if(crowdLock||camMode===4){
+    var cctx=worldCtx();
+    var csp=cctx==='mars'?240:343;
+    var cdist=camera.position.distanceTo(rocketGroup.position);
+    var thrNow=Math.max(throttle,(phase===1?boostRelight:0));
+    crowdThr=delayedThrust(cdist,csp);
+    crowdShakeV=crowdThr*clamp(1-cdist/1500,0.04,1)*6.5;
+  }
 
   tmpTgt1.set(0,f.cy,0).applyQuaternion(rocketGroup.quaternion).add(rocketGroup.position);
   var fh=f.ch;
@@ -1749,10 +1807,13 @@ function togglePlush(){ plushOn=!plushOn;
   document.getElementById('bPlush').classList.toggle('on',plushOn); }
 function toggleHud(){ hudOn=!hudOn;
   document.body.classList.toggle('hud-hidden',!hudOn); }
-function setCam(m){ camMode=m;
+function setCam(m){ camMode=m; crowdLock=(m===4);
   ['bCam1','bCam2','bCam3','bCam4','bCam5'].forEach(function(id,i){
-    document.getElementById(id).classList.toggle('on',camMode===i); }); }
+    document.getElementById(id).classList.toggle('on',camMode===i); });
+  if(m===4)flashEvent('🎇 CROWD VIEW ▸ LIVE FROM THE GRANDSTAND');
+}
 function toggleSplit(){
+  if(crowdLock)return;   // crowd view stays locked — split disabled
   splitOverride=!splitActive();
   document.getElementById('bSplit').classList.toggle('on',splitOverride);
 }
@@ -1840,11 +1901,18 @@ function animate(){
     }else phaseT=Math.min(phaseT+dt,PHASES[phase].dur);
 
     computeFlight(dt);
+    /* ---- sample thrust into the acoustic-delay buffer every frame ------- */
+    sampleThrust(dt,Math.max(throttle,(phase===1?boostRelight:0)));
     updateEffects(dt);
     updateCameras(dt);
     updateHUD(dt);
 
+    /* ---- audio follows the crowd's sound delay: the roar arrives LATE --- */
     var engThr=throttle+(phase===1?boostRelight*0.6:0);
+    if(crowdLock){
+      var cctx2=worldCtx(), csp2=cctx2==='mars'?240:343;
+      engThr=delayedThrust(camera.position.distanceTo(rocketGroup.position),csp2);
+    }
     auEngine(clamp(engThr,0,1));
 
     renderScene();
