@@ -120,6 +120,43 @@ def verify_code_blocks(text):
     return (len(errors) == 0), ("\n\n".join(errors) if errors else "ok")
 
 
+
+# --- BMAS BLENDER MCP AUDIT TRANSLATOR & ONLINE SEARCH GATE ---
+ONLINE_SEARCH_ENABLED = False
+MCP_CONSOLE_URL = "http://127.0.0.1:8088"
+
+def probe_blender_mcp_version(timeout=1.0):
+    for path in ("/api/version", "/api/status", "/health"):
+        try:
+            with urllib.request.urlopen(f"{MCP_CONSOLE_URL}{path}", timeout=timeout) as r:
+                raw = r.read().decode("utf-8", errors="ignore").strip()
+                if raw:
+                    return raw[:200]
+        except Exception:
+            continue
+    return "Blender 5.1 (default)"
+
+def build_bpy_idiom_header():
+    ver = probe_blender_mcp_version()
+    return (
+        f"[BMAS AUDIT TRANSLATOR | TARGET: {ver}]\n"
+        "MANDATORY BPY SYNTAX RULES:\n"
+        "1. NEVER use 'SQUARE_ROOT' or 'SQRT' on ShaderNodeMath; use 'POWER' with exponent 0.5.\n"
+        "2. NEVER pass raw Python color/vector tuples into NodeLinks.new(); assign .default_value or link a NodeSocket.\n"
+        "3. Use clean Cycles node wiring (ShaderNodeTexNoise, ShaderNodeValToRGB, ShaderNodeMapRange, "
+        "ShaderNodeMixShader, ShaderNodeBsdfPrincipled, ShaderNodeBsdfTransparent, ShaderNodeBump).\n"
+        "4. Respect the user's configured OUT_DIR / working directory without hardcoding invalid paths."
+    )
+
+def audit_bpy_idioms(code):
+    errs = []
+    if re.search(r"operation\s*=\s*['\"]SQUARE_ROOT['\"]", code):
+        errs.append("Invalid Blender 5.1+ ShaderNodeMath enum 'SQUARE_ROOT' (use 'POWER' with 0.5).")
+    if re.search(r"\.links\.new\s*\([^\n]*\(\s*[0-9.]+\s*,\s*[0-9.]+\s*,\s*[0-9.]+", code):
+        errs.append("Raw color/vector tuple passed into NodeLinks.new() (assign .default_value instead).")
+    return errs
+
+
 def post_upstream(port, path, payload_dict, timeout=300):
     url = f"http://127.0.0.1:{port}{path}"
     req = urllib.request.Request(
@@ -253,7 +290,21 @@ class PrometheusProxyHandler(BaseHTTPRequestHandler):
             return self._send_json(200 if res.get("ok") else 400, res)
 
         # OpenAI-compatible chat completions with Smart Gate + Auto-Heal
+        if self.path == "/api/proxy/online_search":
+            global ONLINE_SEARCH_ENABLED
+            if "enabled" in body:
+                ONLINE_SEARCH_ENABLED = bool(body["enabled"])
+                log_audit("toggle", f"Online Search Gate={'ON' if ONLINE_SEARCH_ENABLED else 'OFF'}")
+            return self._send_json(200, {"enabled": ONLINE_SEARCH_ENABLED})
+
         if self.path.startswith("/v1/chat/completions"):
+            msgs = body.get("messages") or []
+            joined = " ".join(str(m.get("content", "")) for m in msgs).lower()
+            if ("bpy" in joined or "blender" in joined) and not any("[BMAS AUDIT TRANSLATOR" in str(m.get("content", "")) for m in msgs):
+                msgs.insert(0, {"role": "system", "content": build_bpy_idiom_header()})
+                body["messages"] = msgs
+                raw = json.dumps(body).encode("utf-8")
+                log_audit("info", "Injected BMAS Blender MCP Audit Translator header into 35B request")
             pid = str(self.headers.get("X-BMAS-Partition") or body.get("partition_id") or "1")
             with STATE_LOCK:
                 gpu_idx = STATE["selected_gpu"]
