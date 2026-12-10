@@ -155,6 +155,7 @@ def build_bpy_idiom_header():
     )
 
 def audit_bpy_idioms(code):
+    import ast as _ast
     errs = []
     if re.search(r"operation\s*=\s*['\"](?:SQUARE_ROOT|SQRT)['\"]", code):
         errs.append("Blender 5.1 Idiom Error: ShaderNodeMath does not accept SQUARE_ROOT/SQRT (use operation='POWER' with exponent 0.5).")
@@ -166,6 +167,30 @@ def audit_bpy_idioms(code):
         errs.append("Headless 5.1 Warning: bpy.ops.import_scene.gltf crashes on rigged armatures without bpy.context.window; use pure bpy or pre-converted non-glTF assets.")
     if "bpy.ops.render.render" in code and not re.search(r"\.camera\s*=", code):
         errs.append("Render Idiom Error: bpy.ops.render.render() called without explicitly locking scene.camera = cam.")
+    # AST check: catch bare Node objects passed into links.new() instead of NodeSocket (.outputs[...] / .inputs[...])
+    try:
+        tree = _ast.parse(code)
+        node_vars = set()
+        for st in _ast.walk(tree):
+            if isinstance(st, _ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], _ast.Name):
+                v = st.value
+                if isinstance(v, _ast.Call):
+                    fn = v.func
+                    if (isinstance(fn, _ast.Attribute) and fn.attr == "new" and isinstance(fn.value, _ast.Attribute) and fn.value.attr == "nodes") or (
+                        isinstance(fn, _ast.Name) and fn.id in ("_math", "_noise", "_value", "_maprange", "_mix", "_ramp", "_node")
+                    ):
+                        node_vars.add(st.targets[0].id)
+        for st in _ast.walk(tree):
+            if isinstance(st, _ast.Call) and isinstance(st.func, _ast.Attribute) and st.func.attr == "new":
+                val = st.func.value
+                if (isinstance(val, _ast.Attribute) and val.attr == "links") or (isinstance(val, _ast.Name) and "link" in val.id.lower()):
+                    for idx_arg, arg in enumerate(st.args[:2], 1):
+                        if isinstance(arg, _ast.Name) and arg.id in node_vars:
+                            errs.append(
+                                f"Blender 5.1 Idiom Error (line {st.lineno}): Bare Node '{arg.id}' passed as arg {idx_arg} to links.new() — expected NodeSocket ({arg.id}.outputs[0] or .inputs[0])."
+                            )
+    except SyntaxError:
+        pass
     return errs
 
 
