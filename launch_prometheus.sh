@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bare Metal Applied Science LLC - Project Prometheus v1.2.0 Launcher
+# Bare Metal Applied Science LLC - Project Prometheus v1.3.0 Launcher
 # Proprietary & Confidential - All Rights Reserved
 
 set -euo pipefail

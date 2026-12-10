@@ -4,7 +4,7 @@
 
 <p align="center">Also see: <a href="#mach-20-shinkansen--local-35b--human-in-the-loop-webgl-benchmark"><strong>Mach 2.0 Shinkansen WebGL Benchmark (bullettrain_v7.html)</strong></a> &amp; <a href="./assets/bullettrain_mach2_banner.svg">Animated SVG Banner</a>.</p>
 
-# BMAS Project Prometheus (`bmas-prometheus`) v1.2.2 — Sovereign Telemetry & Oxmini Copilot
+# BMAS Project Prometheus (`bmas-prometheus`) v1.3.0 — Sovereign Telemetry & Oxmini Copilot
 **Cython-Compiled (`.so`) Bare-Metal Mixture-of-Experts (MoE) `/dev/shm` Zero-Copy Orchestrator, PKI/mTLS Gateway & Live Silicon Telemetry Suite**
 
 Engineered by **Bare Metal Applied Science LLC (BMAS)**, Project Prometheus is a commercial-grade bare-metal AI infrastructure appliance built to eliminate storage I/O starvation, orphaned shared-memory locks, and blind inference execution when running large Mixture-of-Experts (MoE) models (`Qwen3.6-35B-A3B`, `Qwen3.8-27B`, `Apodex-1.1-mini`, `Ternary-Bonsai-2.5-27B`, `OLMoE`, `GLM`, `DeepSeek`, `Llama-3.3`) across **AMD (EPYC/Ryzen)**, **Intel (Xeon/Core)**, and **ARM64 (Neoverse/Ampere/Grace)** servers.
@@ -259,3 +259,22 @@ Built on a bare-metal **NVIDIA RTX 3070 (8 GB VRAM)** using **Prometheus** runni
 ---
 
 **Estimated Capacity (Single 8-GPU License):** On a reference bare-metal node equipped with 8× NVIDIA RTX 5090 GPUs (256 GB aggregate VRAM) running a 35B-class hybrid-attention model, a single Prometheus license is estimated to support up to 1M-token context windows and roughly 50–100 concurrent active API connections (typically serving 500–1,000 organizational seats under standard staggered workloads). Actual throughput and concurrency depend on quantization, active context length, and prefix caching. For high-availability (N+1) or larger seat counts, multiple 8-GPU nodes can be scaled horizontally behind a standard load balancer.
+
+---
+
+## Blender 5.1 GPU MCP Bridge (`:8088` / `:9876`) — New in v1.3.0
+
+Project Prometheus `v1.3.0` adds a Cython-compiled Blender 5.1 Cycles CUDA bridge (`prometheus_pkg/blender_mcp_bridge.cpython-312-x86_64-linux-gnu.so`) with automatic VRAM orchestration:
+
+- **Automatic VRAM Eviction & Reload:** When a Blender GPU render starts on `:8088`, Prometheus evicts the active `llama-server` on `:8000` to free GPU VRAM for Cycles CUDA rendering, then reloads the inference engine automatically on completion.
+- **Headless LXC Render Runtime (`:9876`):** Runs Blender 5.1.1 inside an NVIDIA-enabled LXC container (`blender-mcp`) with a shared host/container render mount (`/home/<user>/blender_renders`) and built-in Blender 5.1/CUDA sanitizers.
+- **Built-In Diagnostics:** Click **Run Diagnostics** in the `:8088` UI to verify `systemd` services, GPU VRAM, LXC CUDA runtime, `:9876` responsiveness, and a 1-frame CUDA hybrid smoke test.
+
+### Installing the Blender MCP Services
+After running `./install_prometheus.sh`:
+```bash
+sudo cp /opt/bmas-prometheus/systemd/blender-mcp-*.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now blender-mcp-container.service blender-mcp-8088.service
+curl -s [http://127.0.0.1:8088/api/version](http://127.0.0.1:8088/api/version)
+```

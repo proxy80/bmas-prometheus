@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bare Metal Applied Science LLC - Project Prometheus v1.2.0 Pre-Flight & Installer
+# Bare Metal Applied Science LLC - Project Prometheus v1.3.0 Pre-Flight & Installer
 # Proprietary & Confidential - All Rights Reserved
 
 set -euo pipefail
@@ -43,7 +43,7 @@ done
 export PROMETHEUS_HOME="$TARGET_DIR"
 export BMAS_HOME="$TARGET_DIR"
 
-echo "=== Project Prometheus v1.2.0 Pre-Flight Check ==="
+echo "=== Project Prometheus v1.3.0 Pre-Flight Check ==="
 echo "Source Dir : $SCRIPT_DIR"
 echo "Target Dir : $TARGET_DIR"
 
@@ -185,4 +185,43 @@ if [ "$CONFIGURE_NETWORK" -eq 1 ] && [ -x "$TARGET_DIR/bmas_net_manager.sh" ]; t
     "$TARGET_DIR/bmas_net_manager.sh"
 fi
 
-echo "=== Project Prometheus v1.2.0 installed at $TARGET_DIR ==="
+mkdir -p "$TARGET_DIR/systemd"
+cat <<UNIT_EOF > "$TARGET_DIR/systemd/blender-mcp-8088.service"
+[Unit]
+Description=BMAS Prometheus v1.3.0 Blender HTTP MCP Bridge on Port 8088
+After=network-online.target blender-mcp-container.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=${SUDO_USER:-$USER}
+WorkingDirectory=${TARGET_DIR}
+ExecStart=${VENV_DIR}/bin/python3 ${TARGET_DIR}/blender_mcp_launcher.py
+Restart=always
+RestartSec=2
+StandardOutput=append:${TARGET_DIR}/blender_mcp_http_8088.log
+StandardError=append:${TARGET_DIR}/blender_mcp_http_8088.log
+
+[Install]
+WantedBy=multi-user.target
+UNIT_EOF
+
+cat <<UNIT_EOF > "$TARGET_DIR/systemd/blender-mcp-container.service"
+[Unit]
+Description=BMAS Prometheus v1.3.0 Blender MCP LXC Container & Blender Runtime
+After=network-online.target lxd.service
+Wants=network-online.target lxd.service
+Before=blender-mcp-8088.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/ensure-blender-mcp.sh
+ExecStop=/bin/true
+
+[Install]
+WantedBy=multi-user.target
+UNIT_EOF
+echo "[OK] Generated Blender MCP systemd unit templates in $TARGET_DIR/systemd/"
+
+echo "=== Project Prometheus v1.3.0 installed at $TARGET_DIR ==="
