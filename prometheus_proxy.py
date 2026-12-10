@@ -117,6 +117,11 @@ def verify_code_blocks(text):
             if p.returncode != 0:
                 errors.append(f"Block #{idx} Bash syntax error:\n{p.stderr.strip()}")
 
+        # BMAS Blender 5.1 BPY Idiom Audit
+    for _m in re.finditer(r"```(?:python|py)?\s*\n([\s\S]*?)```", text, re.IGNORECASE):
+        _blk = _m.group(1)
+        if "bpy" in _blk:
+            errors.extend(audit_bpy_idioms(_blk))
     return (len(errors) == 0), ("\n\n".join(errors) if errors else "ok")
 
 
@@ -140,20 +145,27 @@ def build_bpy_idiom_header():
     ver = probe_blender_mcp_version()
     return (
         f"[BMAS AUDIT TRANSLATOR | TARGET: {ver}]\n"
-        "MANDATORY BPY SYNTAX RULES:\n"
-        "1. NEVER use 'SQUARE_ROOT' or 'SQRT' on ShaderNodeMath; use 'POWER' with exponent 0.5.\n"
-        "2. NEVER pass raw Python color/vector tuples into NodeLinks.new(); assign .default_value or link a NodeSocket.\n"
-        "3. Use clean Cycles node wiring (ShaderNodeTexNoise, ShaderNodeValToRGB, ShaderNodeMapRange, "
-        "ShaderNodeMixShader, ShaderNodeBsdfPrincipled, ShaderNodeBsdfTransparent, ShaderNodeBump).\n"
-        "4. Respect the user's configured OUT_DIR / working directory without hardcoding invalid paths."
+        "MANDATORY BLENDER 5.1 HEADLESS BPY IDIOMS:\n"
+        "1. ShaderNodeMath: NEVER use 'SQUARE_ROOT' or 'SQRT'; use 'POWER' with exponent 0.5.\n"
+        "2. NodeLinks.new(): NEVER pass raw Python color/vector tuples; assign .default_value or link a NodeSocket.\n"
+        "3. Cycles Device: ALWAYS use 'CUDA' (NEVER 'OPTIX' — absent in headless LXC container) with GPU + CPU hybrid.\n"
+        "4. Headless Safety: AVOID bpy.ops.import_scene.gltf on rigged armatures (crashes in headless 5.1 io_scene_gltf2 without bpy.context.window/object).\n"
+        "5. Camera Lock: ALWAYS set scene.camera = cam and bpy.context.scene.camera = cam before bpy.ops.render.render(write_still=True).\n"
+        "6. Respect the user's configured OUT_DIR / working directory (/home/<user>/blender_renders) without hardcoding invalid paths."
     )
 
 def audit_bpy_idioms(code):
     errs = []
-    if re.search(r"operation\s*=\s*['\"]SQUARE_ROOT['\"]", code):
-        errs.append("Invalid Blender 5.1+ ShaderNodeMath enum 'SQUARE_ROOT' (use 'POWER' with 0.5).")
+    if re.search(r"operation\s*=\s*['\"](?:SQUARE_ROOT|SQRT)['\"]", code):
+        errs.append("Blender 5.1 Idiom Error: ShaderNodeMath does not accept SQUARE_ROOT/SQRT (use operation='POWER' with exponent 0.5).")
     if re.search(r"\.links\.new\s*\([^\n]*\(\s*[0-9.]+\s*,\s*[0-9.]+\s*,\s*[0-9.]+", code):
-        errs.append("Raw color/vector tuple passed into NodeLinks.new() (assign .default_value instead).")
+        errs.append("Blender 5.1 Idiom Error: Raw color/vector tuple passed into NodeLinks.new() (assign .default_value instead).")
+    if re.search(r"compute_device_type\s*=\s*['\"]OPTIX['\"]", code):
+        errs.append("Headless LXC Idiom Error: compute_device_type='OPTIX' is absent in blender-mcp container (use 'CUDA').")
+    if re.search(r"bpy\.ops\.import_scene\.gltf\s*\(", code):
+        errs.append("Headless 5.1 Warning: bpy.ops.import_scene.gltf crashes on rigged armatures without bpy.context.window; use pure bpy or pre-converted non-glTF assets.")
+    if "bpy.ops.render.render" in code and not re.search(r"\.camera\s*=", code):
+        errs.append("Render Idiom Error: bpy.ops.render.render() called without explicitly locking scene.camera = cam.")
     return errs
 
 
