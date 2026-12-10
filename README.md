@@ -276,5 +276,5 @@ After running `./install_prometheus.sh`:
 sudo cp /opt/bmas-prometheus/systemd/blender-mcp-*.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now blender-mcp-container.service blender-mcp-8088.service
-curl -s [http://127.0.0.1:8088/api/version](http://127.0.0.1:8088/api/version)
+curl -s http://127.0.0.1:8088/api/version
 ```
