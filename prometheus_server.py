@@ -42,10 +42,22 @@ def _bmas_partition_spawn(cmd, **kwargs):
         env["CUDA_VISIBLE_DEVICES"] = gpu_ids
 
     req_port = data.get("port")
-    if req_port and "--port" in cmd:
+    pub_port = 8000
+    if "--port" in cmd:
         idx = cmd.index("--port")
         if idx + 1 < len(cmd):
-            cmd[idx + 1] = str(req_port)
+            try:
+                pub_port = int(req_port or cmd[idx + 1])
+            except Exception:
+                pub_port = 8000
+            if pub_port in (8085, 5000):
+                pub_port = 8000
+            backend_port = pub_port + 10000 if pub_port < 10000 else pub_port
+            cmd[idx + 1] = str(backend_port)
+    if "--host" in cmd:
+        h_idx = cmd.index("--host")
+        if h_idx + 1 < len(cmd):
+            cmd[h_idx + 1] = "127.0.0.1"
 
     engine = str(data.get("engine") or "").strip()
     if engine.startswith("prism") and "_find_prism_llama_server" in globals():
@@ -68,7 +80,74 @@ def _bmas_partition_spawn(cmd, **kwargs):
     except Exception:
         pass
 
-    return subprocess.Popen(cmd, env=env, **kwargs)
+    proc = subprocess.Popen(cmd, env=env, **kwargs)
+
+    # Auto-ensure Smart Proxy (:8085) is live and synced to the spawned GPU without flipping Kill Switch
+    def _bmas_sync_smart_proxy(_gpu_str, _part_name, _pub_port=8000):
+        import json as _json, time as _time, urllib.request as _ur
+        try:
+            primary_gpu = int(str(_gpu_str).split(",")[0].strip()) if _gpu_str else 0
+        except Exception:
+            primary_gpu = 0
+        proxy_base = "http://127.0.0.1:8085"
+        status_data = None
+        try:
+            with _ur.urlopen(f"{proxy_base}/api/proxy/status", timeout=0.8) as r:
+                status_data = _json.loads(r.read().decode("utf-8"))
+        except Exception:
+            try:
+                proxy_py = "/home/jeff/bmas_ai/prometheus/prometheus_proxy.py"
+                py_bin = "/home/jeff/venv/bin/python3"
+                with open("/tmp/prometheus_proxy.log", "a") as _plog:
+                    subprocess.Popen(
+                        [py_bin, proxy_py, "--host", "0.0.0.0", "--port", "8085"],
+                        stdout=_plog, stderr=_plog, start_new_session=True
+                    )
+                for _ in range(10):
+                    _time.sleep(0.25)
+                    try:
+                        with _ur.urlopen(f"{proxy_base}/api/proxy/status", timeout=0.8) as r:
+                            status_data = _json.loads(r.read().decode("utf-8"))
+                            break
+                    except Exception:
+                        pass
+            except Exception:
+                pass
+        if status_data is not None:
+            try:
+                payload = _json.dumps({
+                    "enabled": bool(status_data.get("enabled", True)),
+                    "selected_gpu": primary_gpu
+                }).encode("utf-8")
+                req = _ur.Request(
+                    f"{proxy_base}/api/proxy/toggle",
+                    data=payload,
+                    headers={"Content-Type": "application/json"},
+                    method="POST"
+                )
+                with _ur.urlopen(req, timeout=1.5):
+                    pass
+                bind_payload = _json.dumps({
+                    "public_port": int(_pub_port),
+                    "backend_port": int(_pub_port) + 10000 if int(_pub_port) < 10000 else int(_pub_port),
+                    "gpu": primary_gpu
+                }).encode("utf-8")
+                breq = _ur.Request(
+                    f"{proxy_base}/api/proxy/bind",
+                    data=bind_payload,
+                    headers={"Content-Type": "application/json"},
+                    method="POST"
+                )
+                with _ur.urlopen(breq, timeout=1.5):
+                    pass
+                with open("/tmp/colibri.log", "a") as _lf:
+                    _lf.write(f"[BMAS-SMART-PROXY] Auto-routed {_part_name} (GPU {primary_gpu}) -> :8085 (enabled={status_data.get('enabled', True)})\n")
+            except Exception:
+                pass
+
+    import threading as _bmas_th
+    _bmas_th.Thread(target=_bmas_sync_smart_proxy, args=(gpu_ids, part_name, pub_port), daemon=True).start()
+    return proc
 
 
 log = logging.getLogger("werkzeug")

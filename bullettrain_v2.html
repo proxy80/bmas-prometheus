@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shinkansen Bullet Train in Three.js</title>
+<style>
+body { margin: 0; }
+canvas { display: block; }
+#status { position: absolute; top: 10px; left: 10px; color: white; font-family: monospace; }
+</style>
+</head>
+<body>
+<div id="status">Loading...</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/128/three.min.js"></script>
+<script>
+let scene, camera, renderer, clock, stats;
+let train, viaduct, clouds, castle, waterfalls, shockwaves;
+
+init();
+animate();
+
+function init() {
+    clock = new THREE.Clock();
+    stats = new Stats();
+    document.body.appendChild(stats.dom);
+
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 500, 1000);
+
+    renderer = new THREE.WebGLRenderer();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    // Sky viaduct
+    viaduct = new THREE.Mesh(
+        new THREE.BoxGeometry(2000, 10, 200),
+        new THREE.MeshBasicMaterial({ color: 0x333333 })
+    );
+    viaduct.position.y = 5;
+    scene.add(viaduct);
+
+    // Train
+    train = new THREE.Mesh(
+        new THREE.BoxGeometry(50, 50, 10),
+        new THREE.MeshBasicMaterial({ color: 0xff0000 })
+    );
+    train.position.y = 10;
+    scene.add(train);
+
+    // Clouds
+    clouds = new THREE.Group();
+    for (let i = 0; i < 100; i++) {
+        let cloud = new THREE.Mesh(
+            new THREE.SphereGeometry(20, 32, 32),
+            new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        cloud.position.set(Math.random() * 2000 - 1000, 100, Math.random() * 2000 - 1000);
+        cloud.velocity = Math.random() * 0.1 + 0.1;
+        clouds.add(cloud);
+    }
+    scene.add(clouds);
+
+    // Castle
+    castle = new THREE.Mesh(
+        new THREE.BoxGeometry(200, 200, 100),
+        new THREE.MeshBasicMaterial({ color: 0xccccff })
+    );
+    castle.position.set(0, 100, -1000);
+    scene.add(castle);
+
+    // Waterfalls
+    waterfalls = new THREE.Group();
+    for (let i = 0; i < 5; i++) {
+        let waterfall = new THREE.Mesh(
+            new THREE.CylinderGeometry(5, 5, 100, 32),
+            new THREE.MeshBasicMaterial({ color: 0x0000ff })
+        );
+        waterfall.rotation.x = -Math.PI / 2;
+        waterfall.position.set(i * 50 - 100, 50, -1000);
+        waterfalls.add(waterfall);
+    }
+    scene.add(waterfalls);
+
+    // Sonic Boom
+    shockwaves = new THREE.Group();
+    scene.add(shockwaves);
+
+    animate();
+}
+
+function animate() {
+    requestAnimationFrame(animate);
+    stats.update();
+
+    let delta = clock.getDelta();
+    let time = clock.getElapsedTime();
+
+    clouds.children.forEach(cloud => {
+        cloud.position.y -= cloud.velocity * delta;
+        if (cloud.position.y < -100) {
+            cloud.position.y = 100;
+            cloud.position.x = Math.random() * 2000 - 1000;
+            cloud.position.z = Math.random() * 2000 - 1000;
+        }
+    });
+
+    // Sonic Boom effect
+    if (time % 10 < 0.1) {
+        let shockwave = new THREE.Mesh(
+            new THREE.SphereGeometry(50, 32, 32),
+            new THREE.MeshBasicMaterial({ color: 0xff0000, transparent: true, opacity: 0.5 })
+        );
+        shockwave.position.set(train.position.x, train.position.y, train.position.z);
+        shockwave.scale.set(1, 1, 1);
+        shockwaves.add(shockwave);
+        setTimeout(() => {
+            shockwave.material.opacity = 0;
+            setTimeout(() => {
+                shockwaves.remove(shockwave);
+            }, 1000);
+        }, 500);
+    }
+
+    renderer.render(scene, camera);
+}
+</script>
+</body>
+</html>
