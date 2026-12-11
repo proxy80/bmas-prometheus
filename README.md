@@ -269,6 +269,8 @@ Project Prometheus `v1.3.0` adds a Cython-compiled Blender 5.1 Cycles CUDA bridg
 - **Automatic VRAM Eviction & Reload:** When a Blender GPU render starts on `:8088`, Prometheus evicts the active `llama-server` on `:8000` to free GPU VRAM for Cycles CUDA rendering, then reloads the inference engine automatically on completion.
 - **Headless LXC Render Runtime (`:9876`):** Runs Blender 5.1.1 inside an NVIDIA-enabled LXC container (`blender-mcp`) with a shared host/container render mount (`/home/<user>/blender_renders`) and built-in Blender 5.1/CUDA sanitizers.
 - **Built-In Diagnostics:** Click **Run Diagnostics** in the `:8088` UI to verify `systemd` services, GPU VRAM, LXC CUDA runtime, `:9876` responsiveness, and a 1-frame CUDA hybrid smoke test.
+- **Smart Proxy (`:8085`) GPU Protection & Multi-GPU Auto-Recommend:** On multi-GPU nodes (GPUs `0–7`), `:8088` queries `:8085/api/proxy/status` to automatically shield the active Smart Proxy / Audit GPU and recommend all remaining idle GPUs as a parallel Cycles render pool—zero VRAM eviction and zero interruption to LLM inference or passive code-correction.
+- **Classroom & Lab Text-to-Video Workflow (1080p → 4K):** Extends Prometheus from text-only chat into a full text-to-3D-to-video appliance. Students and teams generate 1080p Cycles/EEVEE clips, preview and mux audio into MP4 on the CPU without GPU contention, and export clean 1080p masters ready for external 4K upscaling (scaling to 60–90+ concurrent students across 2–3 classrooms on an 8-GPU node).
 
 ### Installing the Blender MCP Services
 After running `./install_prometheus.sh`:
