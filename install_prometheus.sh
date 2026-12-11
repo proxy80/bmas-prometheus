@@ -224,4 +224,12 @@ WantedBy=multi-user.target
 UNIT_EOF
 echo "[OK] Generated Blender MCP systemd unit templates in $TARGET_DIR/systemd/"
 
+# Preflight check for BMAS Media / MP4 Previewer (CPU-only ffmpeg muxing)
+if command -v ffmpeg >/dev/null 2>&1; then
+    echo "[OK] ffmpeg detected: $(ffmpeg -version | head -n 1)"
+else
+    echo "[WARN] ffmpeg not found — BMAS Media / MP4 Previewer requires ffmpeg for live MP4 & audio muxing."
+    echo "       Install via: sudo apt install -y ffmpeg   (Ubuntu/Debian) or   sudo dnf install -y ffmpeg   (RHEL/Rocky 9)"
+fi
+
 echo "=== Project Prometheus v1.3.0 installed at $TARGET_DIR ==="

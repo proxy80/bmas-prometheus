@@ -278,3 +278,11 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now blender-mcp-container.service blender-mcp-8088.service
 curl -s http://127.0.0.1:8088/api/version
 ```
+
+### Floating Live Media, Audio Mux & MP4 Previewer (`:5000` -> `:8088`)
+The **BMAS Blender MCP Console v2.1** (`:8088`) integrates a Cython-compiled media previewer (`bmas_media_preview.cpython-312-x86_64-linux-gnu.so`) served via Prometheus (`:5000/api/preview/*`):
+
+- **Zero-GPU-Impact Rolling MP4 Stitch:** Compiles rendered `.png`/`.jpg` frames into `live_preview.mp4` on the CPU (`ffmpeg -preset ultrafast` with atomic `os.replace`) while the GPU continues Cycles rendering uninterrupted.
+- **Auto-Detected Active Job & Manual Override:** Automatically detects the active render directory under `~/blender_renders` (overridable via `BMAS_RENDERS_ROOT`) and supports `.png`, `.jpg`, `.gif`, and `.mp4` playback in a draggable, resizable, fullscreen-capable window.
+- **Audio Muxing, Export & Download:** Automatically detects `.wav`/`.mp3`/`.m4a`/`.aac` tracks in the working directory for one-click AAC muxing, server-side **Export MP4** to custom archive paths, and direct browser **Download**.
+- **Preflight Dependency:** Requires `ffmpeg` on the host (`install_prometheus.sh` automatically checks for `ffmpeg` during installation).

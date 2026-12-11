@@ -1,11 +1,16 @@
+import os
 from setuptools import setup, Extension
 from Cython.Build import cythonize
 
+candidates = [
+    ("prometheus_pkg.blender_mcp_bridge", "prometheus_pkg/blender_mcp_bridge.py"),
+    ("bmas_media_preview", "bmas_media_preview.py"),
+]
+
 extensions = [
-    Extension(
-        "prometheus_pkg.blender_mcp_bridge",
-        ["prometheus_pkg/blender_mcp_bridge.py"],
-    ),
+    Extension(name, [src])
+    for name, src in candidates
+    if os.path.exists(src)
 ]
 
 setup(

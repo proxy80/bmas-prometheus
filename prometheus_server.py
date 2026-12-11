@@ -1684,6 +1684,9 @@ def api_oxmini_chat():
             "error": f"Engine on :{port} unreachable ({e}). Load a model in Prometheus first.",
         }), 503
 
+from bmas_media_preview import preview_bp
+app.register_blueprint(preview_bp)
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="BMAS Project Prometheus Server")
     parser.add_argument("--host", default=os.environ.get("BMAS_BIND_HOST", os.environ.get("BMAS_HOST", "::")), help="Controller bind host (default: :: dual-stack all NICs/VLANs)")
