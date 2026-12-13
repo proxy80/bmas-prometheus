@@ -288,3 +288,9 @@ The **BMAS Blender MCP Console v2.1** (`:8088`) integrates a Cython-compiled med
 - **Auto-Detected Active Job & Manual Override:** Automatically detects the active render directory under `~/blender_renders` (overridable via `BMAS_RENDERS_ROOT`) and supports `.png`, `.jpg`, `.gif`, and `.mp4` playback in a draggable, resizable, fullscreen-capable window.
 - **Audio Muxing, Export & Download:** Automatically detects `.wav`/`.mp3`/`.m4a`/`.aac` tracks in the working directory for one-click AAC muxing, server-side **Export MP4** to custom archive paths, and direct browser **Download**.
 - **Preflight Dependency:** Requires `ffmpeg` on the host (`install_prometheus.sh` automatically checks for `ffmpeg` during installation).
+
+### 2026-12-13 — Blender MCP Auto-Heal & Persistent Visual Audit Hardening
+- **Whole-Line `[AUTO-HEAL]` + Syntax Gate (`blender_mcp_http_8088.py`):** Replaced raw mid-line `code.replace()` with whole-line matching and a `compile()` syntax gate to prevent duplicated token tails and broken Python from reaching Blender.
+- **Persistent Critique Hardening (`bmas_persistent.py`):** Switched JSON extraction from greedy regex to `json.JSONDecoder().raw_decode()` to eliminate `Extra data` critique skips, and added whole-line matching + `compile()` validation for visual-audit patches.
+- **Dynamic CME Pipeline (`scene_mercury_sun_v8b.py`):** Added staggered NURBS/Bezier `bevel_factor` animation for erupting solar plasma loops; verified `lfm3-vl:latest` CPU-only visual audit integration.
+- **Binaries Rebuilt:** Recompiled Cython `.so` artifacts via `setup_prometheus_cython.py`.
