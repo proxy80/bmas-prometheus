@@ -8,7 +8,7 @@ candidates = [
 ]
 
 extensions = [
-    Extension(name, [src])
+    Extension(name, [src], extra_compile_args=["-g0"])
     for name, src in candidates
     if os.path.exists(src)
 ]

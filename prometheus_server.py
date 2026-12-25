@@ -96,8 +96,8 @@ def _bmas_partition_spawn(cmd, **kwargs):
                 status_data = _json.loads(r.read().decode("utf-8"))
         except Exception:
             try:
-                proxy_py = "/home/jeff/bmas_ai/prometheus/prometheus_proxy.py"
-                py_bin = "/home/jeff/venv/bin/python3"
+                proxy_py = os.path.join(os.path.dirname(os.path.abspath(__file__)), "prometheus_proxy.py")
+                py_bin = sys.executable
                 with open("/tmp/prometheus_proxy.log", "a") as _plog:
                     subprocess.Popen(
                         [py_bin, proxy_py, "--host", "0.0.0.0", "--port", "8085"],

@@ -294,3 +294,15 @@ The **BMAS Blender MCP Console v2.1** (`:8088`) integrates a Cython-compiled med
 - **Persistent Critique Hardening (`bmas_persistent.py`):** Switched JSON extraction from greedy regex to `json.JSONDecoder().raw_decode()` to eliminate `Extra data` critique skips, and added whole-line matching + `compile()` validation for visual-audit patches.
 - **Dynamic CME Pipeline (`scene_mercury_sun_v8b.py`):** Added staggered NURBS/Bezier `bevel_factor` animation for erupting solar plasma loops; verified `lfm3-vl:latest` CPU-only visual audit integration.
 - **Binaries Rebuilt:** Recompiled Cython `.so` artifacts via `setup_prometheus_cython.py`.
+
+
+---
+
+## BMAS Optics Engine & Blender MCP v2.2 (Multi-Pass Compositing)
+
+Upgraded from MCP v2.1 to **v2.2.0** following the **GT Car -> F-47 -> Starship Flight 16 (`BMAS-FLT16-001`, 180s / 4,320 frames)** headless Blender 5.1 benchmark run:
+
+- **Multi-Pass View Layer Compositing (`bmas_optics_v22.py`):** Splits scenes into independent transparent RGBA layers (Stage, Props, Hero STL islands, Volumetrics) using Blender Cycles **Holdout**, **Indirect Only** shadow/light bounce, and **Cryptomatte** object IDs—allowing single-object relighting, swaps, or 2D overlay tweaks in seconds without full-scene GPU re-renders.
+- **9-Rule STL Ingestion & GPL-Safe Shim:** Preserves proprietary Cython logic outside Blender's GPL process via the `:8088` -> `:9876` thin bridge.
+- **Production Hardening (v2.2):** Per-frame Camera & Anchor Telemetry Sidecar JSON, automatic FFmpeg/compositor Resolution Guard, SHA-256 hashed TTS voice cache keys, and fail-fast render/stale-backup integrity verification.
+- **Built-In Multi-Pass Verification:** One-click `POST /api/multipass/apple_test` renders 3 isolated layers (Walnut Table, Porcelain Saucer, procedural grain-textured Red Apple) + `telemetry_sidecar.json` + 4-panel proof sheet (`apple_multipass_proof.jpg`).

@@ -64,5 +64,8 @@ echo "=================================================================="
 # Auto-start Prometheus Smart Proxy (:8085) for Online Search gate
 pkill -f "prometheus_proxy.py" 2>/dev/null || true
 sleep 1
-(cd /home/jeff/bmas_ai/prometheus && nohup /home/jeff/venv/bin/python3 /home/jeff/bmas_ai/prometheus/prometheus_proxy.py --host 0.0.0.0 --port 8085 > /tmp/prometheus_proxy.log 2>&1 &)
+mkdir -p "${APP_DIR}/logs"
+PROXY_PY="${APP_DIR}/venv/bin/python3"
+[ -x "$PROXY_PY" ] || PROXY_PY="$(command -v python3)"
+(cd "$APP_DIR" && nohup "$PROXY_PY" "${APP_DIR}/prometheus_proxy.py" --host 0.0.0.0 --port 8085 > "${APP_DIR}/logs/prometheus_proxy.log" 2>&1 &)
 sleep 1

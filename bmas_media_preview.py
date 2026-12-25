@@ -1,3 +1,7 @@
+import os as _mp_os
+_BMAS_PREVIEW_HOME = _mp_os.path.abspath(_mp_os.environ.get("PROMETHEUS_HOME") or _mp_os.environ.get("BMAS_HOME") or _mp_os.path.dirname(_mp_os.path.abspath(__file__)))
+_BMAS_PREVIEW_RENDER_DIR = _mp_os.path.abspath(_mp_os.environ.get("BMAS_RENDER_DIR") or _mp_os.path.join(_BMAS_PREVIEW_HOME, "renders"))
+
 # ==============================================================================
 # BARE METAL APPLIED SCIENCE LLC (BMAS) - CONFIDENTIAL & PROPRIETARY
 # Module  : BMAS Floating Media, Audio Mux & Live MP4 Previewer Blueprint v1.2
@@ -164,10 +168,16 @@ def api_preview_build_mp4():
         os.makedirs(os.path.dirname(final_mp4), exist_ok=True)
         tmp_mp4 = final_mp4 + ".tmp.mp4"
         out_name = os.path.basename(final_mp4)
-    else:
+    elif os.access(d, os.W_OK):
         out_name = "live_preview.mp4"
         tmp_mp4 = os.path.join(d, "live_preview.tmp.mp4")
         final_mp4 = os.path.join(d, out_name)
+    else:
+        os.makedirs(EXPORTS_ROOT, exist_ok=True)
+        folder_tag = os.path.basename(d.rstrip(os.sep)) or "render"
+        out_name = f"{folder_tag}_live_preview.mp4"
+        final_mp4 = os.path.join(EXPORTS_ROOT, out_name)
+        tmp_mp4 = os.path.join(EXPORTS_ROOT, f"{folder_tag}_live_preview.tmp.mp4")
 
     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as lf:
         list_path = lf.name
@@ -183,7 +193,7 @@ def api_preview_build_mp4():
         if audio_full:
             cmd += ["-i", audio_full, "-map", "0:v:0", "-map", "1:a:0"]
         cmd += [
-            "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+            "-vf", f"setpts=N/({max(1, fps)}*TB),scale=trunc(iw/2)*2:trunc(ih/2)*2", "-r", str(max(1, fps)),
             "-c:v", "libx264", "-preset", "ultrafast", "-crf", "22",
             "-pix_fmt", "yuv420p", "-movflags", "+faststart",
         ]
@@ -191,7 +201,7 @@ def api_preview_build_mp4():
             cmd += ["-c:a", "aac", "-b:a", "192k", "-shortest"]
         cmd.append(tmp_mp4)
 
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=1200)
         if res.returncode != 0:
             return jsonify({"error": res.stderr[-400:]}), 500
         os.replace(tmp_mp4, final_mp4)
@@ -204,6 +214,7 @@ def api_preview_build_mp4():
     return jsonify({
         "ok": True,
         "file": out_name,
+        "saved_dir": os.path.dirname(final_mp4),
         "saved_path": final_mp4,
         "frames": len(imgs),
         "audio": audio_name if audio_full else None,
@@ -592,8 +603,8 @@ WIDGET_JS = r"""
       msgEl.textContent = `Exported (${j.frames}f${j.audio ? ' + audio' : ''}) -> ${j.saved_path}`;
     } else {
       msgEl.textContent = `Built ${j.file} (${j.frames} frames${j.audio ? ' + ' + j.audio : ''})`;
-      await scanDir(dir);
-      showMedia(dir, j.file);
+      await scanDir(j.saved_dir || dir);
+      showMedia(j.saved_dir || dir, j.file);
     }
   }
 
@@ -602,7 +613,7 @@ WIDGET_JS = r"""
     const dir = dirIn.value.trim();
     if (!dir) return;
     const base = dir.split('/').filter(Boolean).pop() || 'render';
-    const defPath = `/home/jeff/blender_renders/exports/${base}_export.mp4`;
+    const defPath = `renders/exports/${base}_export.mp4`;
     const chosen = prompt("Export MP4 destination path on workstation:", defPath);
     if (chosen && chosen.trim()) buildMp4(chosen.trim());
   };

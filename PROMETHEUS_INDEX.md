@@ -15,7 +15,7 @@
 2. **Smart Proxy & Inference Front Door (`:8000` / `:8085`)**
    - `prometheus_proxy.py` -> transparent front door (`:8000`) and control plane (`:8085`) with passive final audit.
    - Routes standard GGUF models to `bin/llama-server` and ternary `PTQ1_0` models to `bin/llama-server-prism`.
-3. **Blender 5.1 GPU MCP Bridge (`:8088` / `:9876`) — Added in v1.3.0**
+3. **Blender 5.1 GPU MCP Bridge (`:8088` / `:9876`) — Upgraded to MCP v2.2.0 (Multi-Pass Compositing)**
    - `blender_mcp_launcher.py` -> loads compiled `prometheus_pkg/blender_mcp_bridge.cpython-312-x86_64-linux-gnu.so`.
    - Evicts `llama-server` on `:8000` to free GPU VRAM, dispatches Cycles CUDA jobs to headless Blender 5.1.1 inside the `blender-mcp` LXC container (`:9876`), and reloads `llama-server` on completion.
    - Shared host/container render mount: `/home/<user>/blender_renders`.
@@ -67,3 +67,16 @@
    - Commit and push updates to GitHub (`git push origin main`) to update the Prometheus page.
    - Verify local repo state with `git status`.
    - Create a timestamped `tar.gz` archive of `prometheus/` and sync it to OneDrive.
+
+
+---
+
+## 5. BMAS Optics Engine & Blender MCP v2.2.0 Upgrade Notes
+
+- **Multi-Pass View Layer Compositing (`bmas_optics_v22.py`):** Renders isolated transparent RGBA View Layers (`Holdout` + `Indirect Only` + `Cryptomatte` object IDs) and composites them non-destructively via `POST /api/multipass/composite` and `POST /api/multipass/apple_test`.
+- **Starship v16 Hardening Suite (4 Built-In Protections):**
+  1. Per-frame **Camera & Anchor Telemetry Sidecar JSON** (`world_to_camera_view` projection — zero 2D/3D overlay drift).
+  2. **Resolution Guard** (`ensure_resolution`) protecting every composite and FFmpeg pipe.
+  3. **Hashed TTS Audio Cache Keys** (`sha256(voice_id|rate|text)`) preventing stale voice clip replay.
+  4. **Fail-Fast Render & Stale-Backup Audit** (`verify_render_integrity`).
+- **Validated Benchmarks:** GT Car (modular STL islands) -> F-47 -> Starship Flight 16 (`BMAS-FLT16-001`, 180s / 4,320 frames ringside Mars catch) -> Red Apple on Saucer Multi-Pass Proof (`multipass_apple_v22`).
