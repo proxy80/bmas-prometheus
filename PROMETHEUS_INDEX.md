@@ -1,82 +1,108 @@
-# BMAS Project Prometheus — Architecture & File Index (v1.3.0)
+# BMAS Project Prometheus — Master Repository & Architecture Index
 
-**Owner:** Bare Metal Applied Science LLC (BMAS)  
-**Repo:** `proxy80/bmas-prometheus` (`main`)  
-**Standard Install Root:** `$PROMETHEUS_HOME` (`/opt/bmas-prometheus`)
-
----
-
-## 1. Entry Points & Execution Flow
-
-1. **Main Control Plane (`:5000`)**
-   - `launch_prometheus.sh` -> loads `network.env`, selects `venv/bin/python`, launches `prometheus_server.py`.
-   - `prometheus_server.py` -> imports compiled `prometheus_pkg/prometheus_core.cpython-312-x86_64-linux-gnu.so`, `gpu_telemetry.py`, `gpu_workers.py`, and `gguf_preflight.py`.
-   - Serves the web UI from `index.html`, `gpu_orchestrator_panel.html`, and `demo.html`.
-2. **Smart Proxy & Inference Front Door (`:8000` / `:8085`)**
-   - `prometheus_proxy.py` -> transparent front door (`:8000`) and control plane (`:8085`) with passive final audit.
-   - Routes standard GGUF models to `bin/llama-server` and ternary `PTQ1_0` models to `bin/llama-server-prism`.
-3. **Blender 5.1 GPU MCP Bridge (`:8088` / `:9876`) — Upgraded to MCP v2.2.0 (Multi-Pass Compositing)**
-   - `blender_mcp_launcher.py` -> loads compiled `prometheus_pkg/blender_mcp_bridge.cpython-312-x86_64-linux-gnu.so`.
-   - Evicts `llama-server` on `:8000` to free GPU VRAM, dispatches Cycles CUDA jobs to headless Blender 5.1.1 inside the `blender-mcp` LXC container (`:9876`), and reloads `llama-server` on completion.
-   - Shared host/container render mount: `/home/<user>/blender_renders`.
+**Release:** `v2.2.1` (Commit baseline: `1613268`, Tag: `v2.2.1`)  
+**Repository:** `https://github.com/proxy80/bmas-prometheus`  
+**Owner:** Bare Metal Applied Science LLC (BMAS) — Confidential & Proprietary  
+**Architecture:** Environment-agnostic (`PROMETHEUS_HOME` / `BMAS_HOME`), zero hardcoded user paths, stripped Cython `.so` binaries (`-g0`).
 
 ---
 
-## 2. Port & Service Map
+## 1. Runtime Topology & Port Map
 
-| Port / Service | Component | Notes |
+| Port | Service / Component | Primary Entrypoint / Binary | Role |
+| :--- | :--- | :--- | :--- |
+| **:5000** | Prometheus Control Plane | `prometheus_server.py` -> `prometheus_pkg/prometheus_core*.so` | Bare-metal `/dev/shm` MoE staging, 8-GPU telemetry, KV-cache governor, Oxmini Copilot, PKI/mTLS vault, `/api/preview/*` media proxy |
+| **:8000** | Inference Front Door | `llama-server` / `llama-server-prism` / `coli` (behind proxy) | Active LLM inference endpoint (standard GGUF + PTQ1_0 ternary models) |
+| **:8085** | Smart Proxy Control Plane | `prometheus_proxy.py` | Passive static syntax gate, audit translator, active inference GPU shield (`/api/proxy/status`) |
+| **:8088** | Blender MCP HTTP Console (v2.2.1) | `blender_mcp_launcher.py` -> `prometheus_pkg/blender_mcp_bridge*.so` | Web UI, Auto-Heal, Persistent visual/scene-graph audit, multi-pass compositing API, VRAM eviction/reload |
+| **:9876** | Headless Blender 5.1 Worker | LXC `blender-mcp` (`addon.py` TCP socket) | Isolated NVIDIA CUDA Cycles headless execution inside container |
+
+---
+
+## 2. Environment Variables & Portable Directory Layout
+
+All shipped scripts and `.so` binaries resolve paths dynamically with zero hardcoded usernames:
+
+| Variable | Default Resolution | Purpose |
 | :--- | :--- | :--- |
-| `:5000` | `prometheus_server.py` | Main Web Controller & telemetry API |
-| `:8000` | `prometheus_proxy.py` / `llama-server` | Active LLM inference front door (evicted during Blender renders) |
-| `:8085` | `prometheus_proxy.py` | Smart Proxy control plane |
-| `:8088` | `blender-mcp-8088.service` | Blender HTTP MCP bridge & diagnostics UI (`blender_mcp_launcher.py`) |
-| `:9876` | `blender-mcp-container.service` | Headless Blender 5.1.1 MCP addon inside `blender-mcp` LXC container (CUDA + CPU hybrid; no OptiX) |
+| `PROMETHEUS_HOME` / `BMAS_HOME` | Script directory (or `/opt/bmas-prometheus`) | Application root & helper module import path |
+| `BMAS_LOG_DIR` / `BMAS_MCP_LOG` | `${BMAS_HOME}/logs/blender_mcp_8088.log` | Designated MCP service log (served cleanly as `logs/blender_mcp_8088.log` via `/api/log_tail`) |
+| `BMAS_RENDER_DIR` | `${BMAS_HOME}/renders` | Active working render directory (`Set Dir`), synced to host env, `bmas_persistent.RENDER_DIR`, and injected into every Blender script |
+| `BMAS_ASSET_DIR` | `${BMAS_HOME}/assets_3d` | Local 3D asset library path |
+| `BMAS_BRIDGE_PATH` | `${BMAS_HOME}/blender_mcp_launcher.py` | Diagnostic bridge target path |
+| `BMAS_CONTROLLER_PORT` / `BMAS_ENGINE_PORT` | `5000` / `8000` | Overridable controller and inference ports |
 
 ---
 
-## 3. Repository File Map
+## 3. Complete File-by-File Inventory
 
-| File / Directory | Purpose |
-| :--- | :--- |
-| `prometheus_server.py` | Core Flask/HTTP controller, `/dev/shm` staging, licensing gate, and telemetry endpoints |
-| `prometheus_proxy.py` | Smart Proxy (`:8000` / `:8085`) with passive final audit |
-| `gpu_telemetry.py` | Per-GPU `nvidia-smi` telemetry & active session discovery |
-| `gpu_workers.py` | Multi-GPU worker orchestration |
-| `gguf_preflight.py` | Preflight Ruleset 1.0 binary GGUF header auditor |
-| `prometheus_pkg/` | Compiled Cython `.so` extensions (`prometheus_core*.so`, `blender_mcp_bridge*.so`) |
-| `blender_mcp_launcher.py` | Thin entry-point stub that imports and runs `prometheus_pkg.blender_mcp_bridge` |
-| `setup_prometheus_cython.py` | Cython build script (`python3 setup_prometheus_cython.py build_ext --inplace`) |
-| `install_prometheus.sh` | v1.3.0 pre-flight check, `venv` setup, `network.env`, and `systemd/` unit template generator |
-| `launch_prometheus.sh` | v1.3.0 detached launcher for `prometheus_server.py` |
-| `bmas_net_manager.sh` | Dual-stack IPv6/IPv4, multi-NIC, and 802.1Q VLAN manager |
-| `bmas_reset_prometheus.sh` | Sterile `lsof` / `pgrep` port & `/dev/shm` process reaper |
-| `mcp-reset.sh` | Kills stray `:8088` processes, restarts `blender-mcp-8088.service`, verifies `/api/version` |
-| `package_engines.sh` | Packages `bin/llama-server`, `bin/llama-server-prism`, and CUDA `.so` libs into `dist/` |
-| `requirements.txt` | Python dependencies for isolated `venv` |
-| `index.html`, `demo.html`, `gpu_orchestrator_panel.html` | Control plane UI, interactive sandbox, and GPU panel |
-| `README.md` | Customer-facing documentation & GitHub Pages overview |
+### Core Compiled Binaries & Build System
+* **`prometheus_pkg/prometheus_core.cpython-312-x86_64-linux-gnu.so`** — Compiled Cython core orchestrator, hardware-bound license gate, `/dev/shm` zero-copy staging, and telemetry engine.
+* **`prometheus_pkg/blender_mcp_bridge.cpython-312-x86_64-linux-gnu.so`** — Compiled Cython Blender MCP v2.2.1 HTTP server, UI, Auto-Heal, VRAM orchestrator, Multi-Pass API, and `Set Dir` permission/ownership enforcer (stripped, `0` user path leaks).
+* **`bmas_media_preview.cpython-312-x86_64-linux-gnu.so`** & **`bmas_media_preview.py`** — Cython-compiled floating live media viewer, CPU `ffmpeg` rolling MP4 stitcher (`-preset ultrafast`), AAC audio muxer, and export tool.
+* **`setup_prometheus_cython.py`** — Cython extension builder (`extra_compile_args=["-g0"]`) preventing GCC debug path leaks into `.so` binaries.
+* **`requirements.txt`** — Python dependencies for isolated venv deployment.
+
+### Prometheus Control Plane, Inference & GPU Orchestration
+* **`prometheus_server.py`** — Main Flask control plane (`:5000`); resolves `prometheus_proxy.py` and `sys.executable` dynamically.
+* **`prometheus_proxy.py`** — Smart Proxy (`:8085` / `:8000`) providing syntax gating and GPU shielding.
+* **`gguf_preflight.py`** — Deterministic Preflight Ruleset 1.0 binary GGUF header validator (blocks incompatible runtime builds and pre-2026-09-10 DeepSeek V4.1 conversions).
+* **`gpu_telemetry.py`** — Per-GPU session telemetry and live tok/s tracking.
+* **`gpu_workers.py`** — Multi-GPU worker allocation and pool management.
+* **`gpu_orchestrator_panel.html`** — Multi-GPU orchestration frontend panel.
+
+### Blender 5.1 MCP, Optics Engine v2.2 & Diagnostics
+* **`blender_mcp_launcher.py`** — Thin Python entrypoint launching the compiled `prometheus_pkg.blender_mcp_bridge` module.
+* **`bmas_optics_v22.py`** — BMAS Optics Engine v2.2: multi-pass Cycles View Layer compositor (Holdout, Indirect Only, Cryptomatte), `build_apple_multipass_bpy()` deterministic proof builder, PIL RGBA stacker (`composite_multipass_stack`), Camera & Bounding-Box Anchor Telemetry Sidecar JSON, Resolution Guard, hashed TTS cache, and fail-fast render auditor.
+* **`bmas_persistent.py`** — Persistent visual/scene-graph audit engine (`json.JSONDecoder().raw_decode()`, whole-line patching, `compile()` syntax gate, dynamically synced with `BMAS_RENDER_DIR`).
+* **`bmas_assets.py`** — Dynamic 3D asset resolver (`BMAS_ASSET_DIR`).
+* **`diag_blender_mcp.py`** — Built-in diagnostic suite auditing systemd services, GPU VRAM, LXC CUDA availability, `:9876` responsiveness, and 1-frame CUDA hybrid smoke tests.
+
+### Deployment, Reset & Operations Scripts
+* **`install_prometheus.sh`** — Bare-metal installer provisioning isolated `venv` (PEP 668 compliant, `--wheels-dir` offline support), `ffmpeg` preflight check, and dual-stack network config.
+* **`launch_prometheus.sh`** — Detached control plane launcher supporting `BMAS_CONTROLLER_PORT` / `BMAS_ENGINE_PORT`.
+* **`bmas_reset_prometheus.sh`** — Sterile `lsof`/`pgrep` process reaper, `/tmp/colibri.log` reset, and clean restart of `:5000` + `:8085` (logs to `${APP_DIR}/logs/prometheus_proxy.log`).
+* **`mcp-reset.sh`** — Portable Blender MCP `:8088` reset script that clears `${BMAS_MCP_LOG}` before restarting `blender-mcp-8088.service` and querying `/api/version`.
+* **`bmas_net_manager.sh`** — Idempotent dual-stack IPv6/IPv4, multi-home NIC, 802.1Q VLAN, and DHCP administration utility (`nmcli` / Netplan).
+* **`package_engines.sh`** — CUDA inference engine packaging script.
+
+### Documentation, Directories & Release Metadata
+* **`README.md`** — Executive overview, 27B/8GB VRAM benchmarks (`55.08 tok/s`), DISA STIG FAQ, networking guide, and showcase catalog.
+* **`PROMETHEUS_INDEX.md`** — This master repository index and progress log.
+* **`docs/`** — Technical specifications including the BMAS Blender MCP v2.1 9-Rule STL Ingestion standard.
+* **`assets/`** — Static SVG banners and visual showcase assets.
+* **`dist/`** — Packaged release archives and checksums.
+* **`.gitignore`** — Excludes `logs/`, `renders/`, `*.bak*`, and transient build artifacts.
+* **`.nojekyll`** — Enables raw static GitHub Pages serving.
+
+### Interactive WebGL Showcases & Benchmark References
+* **`index.html`** & **`demo.html`** — GitHub Pages landing page and interactive Prometheus v1.2.2 sandbox (CPU candlestick ticker, `/dev/shm` gauge, 8-GPU switcher, 3D P1–P4 MLP Reactor).
+* **`blackhole.html`** — 1-shot Three.js/GLSL Schwarzschild black hole (Gargantua) showcase.
+* **`summer_palace.html`** — Yiheyuan Kunming Lake 3D astronomical ephemeris, GLSL water, and Web Audio showcase.
+* **`bullet-train.html`**, **`bullettrain_v2.html`–`bullettrain_v8.html`**, **`aether-train-prometheus.html`** — Iterative Mach 2.0 Shinkansen WebGL simulations (`v7` benchmark, `v8` FPV drone showrunner).
+* **`starship_mars.html`** & **`expanse-battle.html`** — Aerospace and orbital combat WebGL demos.
+* **`three.min.js`** — Bundled Three.js runtime for offline/Pages rendering.
+* **`castle_35b.png`**, **`castle_ff.png`**, **`castle_test.png`**, **`fins-wrong.png`** — Visual benchmark and regression reference renders.
+
+### Historical / Dev Patch Utilities (Non-Runtime)
+* **`patch_bellyglow.py`**, **`patch_commentary.py`**, **`patch_crowd.py`**, **`patch_mcp_8088.py`**, **`patch_postflight.py`**, **`patch_proxy_audit_translator.py`**, **`patch_splitviews.py`**, **`patch_starship.py`**, **`patch_starship_falconlegs.py`**, **`patch_starship_legs.py`**, **`prometheus_build.py`** — Historical scene/build patchers (not invoked by customer runtime services).
 
 ---
 
-## 4. Cython Build & Release Workflow
+## 4. Verified Progress & Release Milestones
 
-1. **Rebuild Cython `.so` extensions:**
-   - Run `python3 setup_prometheus_cython.py build_ext --inplace` inside `venv`.
-   - Remove temporary `.py` / `.c` build artifacts inside `prometheus_pkg/` so only compiled `.so` binaries remain tracked.
-2. **Release & Backup Protocol:**
-   - Commit and push updates to GitHub (`git push origin main`) to update the Prometheus page.
-   - Verify local repo state with `git status`.
-   - Create a timestamped `tar.gz` archive of `prometheus/` and sync it to OneDrive.
-
+* **v1.2.0 – v1.2.2:** Zero-copy `/dev/shm` MoE staging, Preflight Ruleset 1.0 (`gguf_preflight.py`), dual-stack IPv6/VLAN networking (`bmas_net_manager.sh`), single-slot `-np 1` KV-cache optimization (`55.08 tok/s` on 8 GB RTX 3070 with Ternary-Bonsai-2.5-27B), 3D Cortex Grid, and CPU candlestick ticker.
+* **v1.3.0 – v2.1.0:** Cython-compiled Blender 5.1 GPU MCP bridge (`:8088` / `:9876`), automatic VRAM eviction/reload, Smart Proxy GPU shielding, floating CPU `ffmpeg` MP4 previewer (`bmas_media_preview.so`), whole-line `[AUTO-HEAL]` with `compile()` gate, and `bmas_persistent.py` JSON/visual audit hardening.
+* **v2.2.0 (`e39dc46`, tag `v2.2.0`):**
+  * Added **BMAS Optics Engine v2.2** (`bmas_optics_v22.py`) with multi-pass Cycles View Layer compositing (Holdout, Indirect Only, Cryptomatte), PIL RGBA stacking, `telemetry_sidecar.json`, Resolution Guard, hashed TTS cache, and fail-fast render auditing.
+  * Added `/api/workdir`, `/api/multipass/composite`, `/api/multipass/apple_test`, and `/api/multipass/file/<relpath>` routes plus automatic **3-Frame Previews** Multi-Pass viewer.
+  * Fixed `count_renders()` `FileNotFoundError` race guard (`_safe_mtime`) and automatic log truncation on MCP reset.
+  * Completed full portability scrub across all runtime Python files, UI console headers (`logs/blender_mcp_8088.log`), and reset scripts; added `-g0` + `strip --strip-debug` verifying **`SO_LEAK_COUNT=0`**.
+* **v2.2.1 (`1613268`, tag `v2.2.1`):**
+  * Hardened `POST /api/workdir` (`Set Dir`) with `_ensure_render_dir_perms()` write-probe validation, safe `0o777` staging (protecting system/home roots), and `_sync_render_dir_env()` syncing `os.environ["BMAS_RENDER_DIR"]` and `bmas_persistent.RENDER_DIR`.
+  * Wrapped `send_to_blender()` via `_bmas_wrap_bpy_perms()` so every Async, Preview, Auto-Heal, and Persistent execution automatically injects `os.umask(0)`, live `BMAS_RENDER_DIR`, and post-render `chown(UID, GID)` ownership transfer (verified: Blender outputs now write as invoking user `UID:GID` instead of `root:root`).
+  * Validated end-to-end with 3-layer Slate/Brass Ring/Emerald Sphere Async + Persistent 2x run (`Scene passed visual/scene-graph check on pass 1`) and 4-panel Apple Multi-Pass proof.
 
 ---
 
-## 5. BMAS Optics Engine & Blender MCP v2.2.0 Upgrade Notes
-
-- **Multi-Pass View Layer Compositing (`bmas_optics_v22.py`):** Renders isolated transparent RGBA View Layers (`Holdout` + `Indirect Only` + `Cryptomatte` object IDs) and composites them non-destructively via `POST /api/multipass/composite` and `POST /api/multipass/apple_test`.
-- **Starship v16 Hardening Suite (4 Built-In Protections):**
-  1. Per-frame **Camera & Anchor Telemetry Sidecar JSON** (`world_to_camera_view` projection — zero 2D/3D overlay drift).
-  2. **Resolution Guard** (`ensure_resolution`) protecting every composite and FFmpeg pipe.
-  3. **Hashed TTS Audio Cache Keys** (`sha256(voice_id|rate|text)`) preventing stale voice clip replay.
-  4. **Fail-Fast Render & Stale-Backup Audit** (`verify_render_integrity`).
-- **Validated Benchmarks:** GT Car (modular STL islands) -> F-47 -> Starship Flight 16 (`BMAS-FLT16-001`, 180s / 4,320 frames ringside Mars catch) -> Red Apple on Saucer Multi-Pass Proof (`multipass_apple_v22`).
+*Copyright (c) 2026 Bare Metal Applied Science LLC. Confidential & Proprietary. All Rights Reserved.*
