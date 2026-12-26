@@ -31,3 +31,26 @@ dist/*.sha256
 prometheus.log
 logs/
 renders/
+
+# BMAS Internal IP & Dev Scripts
+PROMETHEUS_INDEX.md
+bmas_media_preview.py
+setup_prometheus_cython.py
+prometheus_build.py
+patch_*.py
+inspect_stl_islands*.py
+run_island_inspector.py
+bmas_optics_v22.py
+bmas_persistent.py
+
+# Legacy Test Clutter (Local Only)
+bullet-train.html
+bullettrain_v2.html
+bullettrain_v3.html
+bullettrain_v4.html
+bullettrain_v5.html
+bullettrain_v6.html
+castle_35b.png
+castle_ff.png
+castle_test.png
+fins-wrong.png
